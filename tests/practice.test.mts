@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { act, newMatch, worth, type Match } from "../lib/practice.ts";
+import { act, botAction, newMatch, worth, type Match } from "../lib/practice.ts";
 import { ROUNDS, START_CASH, TILES, tileRent, upgradeCost } from "../lib/board.ts";
+import { botProfile } from "../lib/bots.ts";
 
 test("the original board has 24 unique tiles and buys, upgrades, and charges upgraded rent", () => {
   assert.equal(TILES.length,24);
@@ -68,4 +69,24 @@ test("eight full rounds resolve one winner with deterministic tie-breaking", () 
   assert.equal(game.winner,0);
   assert.equal(worth(game,0),worth(game,1));
   assert.equal(act(game,{type:"roll",dice:[1,1]}),game);
+});
+
+test("practice opponents make different decisions with the same legal board position", () => {
+  const game = newMatch();
+  game.turn=1;
+  game.phase="buy";
+  game.players[1].position=3;
+  const spendingBuffer = Math.floor((botProfile("victor",1).reserve + botProfile("victoria",1).reserve) / 2);
+  game.players[1].cash=TILES[3].price+spendingBuffer;
+  game.players[1].botId="victor";
+  assert.deepEqual(botAction(game),{type:"buy"});
+  game.players[1].botId="victoria";
+  assert.deepEqual(botAction(game),{type:"end"});
+
+  game.players[1].botId="isabella";
+  game.players[1].cash=START_CASH;
+  game.owners[3]=1;
+  game.phase="manage";
+  assert.deepEqual(botAction(game),{type:"upgrade",tile:3});
+  assert.deepEqual(botAction(act(game,{type:"upgrade",tile:3})),{type:"end"});
 });

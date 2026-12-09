@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, BookOpen, Building2, ChevronDown, Dice5, Gamepad2, Gavel, Handshake, House, Landmark, LockKeyhole, LogOut, Search, Settings, ShieldCheck, TrendingUp, Trophy, UsersRound, X } from "lucide-react";
 import { Dashboard, modes } from "./Dashboard";
 import { Online, useWallet } from "./Online";
+import { QuickPlayLaunch } from "./QuickPlay";
 import { Practice } from "./Practice";
 import { cash, TILES, tileRent } from "../lib/board";
 import { ACTIVE_ROOM_KEY, CONTRACT, describe, readRoom, shortAddress } from "../lib/chain";
@@ -63,9 +64,10 @@ function Heading({title,description}: {title:string;description:string}) {
   return <div className="page-heading"><div><h1>{title}</h1><p>{description}</p></div></div>;
 }
 
-function Play({match,room}: {match:Match|null;room:bigint|null}) {
+function Play({match,room,walletState}: {match:Match|null;room:bigint|null;walletState:ReturnType<typeof useWallet>}) {
   return <main id="main" className="inner"><Heading title="Play MOGUL" description="Choose how you want to enter Emerald City."/>
-    <div className="screen-grid">
+    <QuickPlayLaunch walletState={walletState}/>
+    <div className="screen-grid play-heading">
       <article className="card play-card"><img src="/art/city.webp" alt="Emerald City"/><div><span className="pill">Classic · Practice</span><h2>Play against AI</h2><p>Learn the board with three rivals. Your practice match is saved in this browser.</p><Link className="button primary" href="/app/match">{match?.phase==="complete"?"View Practice Result":match?"Resume Practice":"Start Practice"} <ArrowRight size={17}/></Link></div></article>
       <article className="card play-card"><img src="/art/corporate.webp" alt="City skyscrapers"/><div><span className="pill">Classic · Sepolia</span><h2>Play with friends</h2><p>Invite three wallets to a contract-enforced match. The economy uses Zama encryption.</p><Link className="button primary" href={room?`/app/lobby?room=${room}`:"/app/lobby"}>{room?"Resume Online Room":"Open Online Lobby"} <ArrowRight size={17}/></Link></div></article>
     </div>
@@ -185,7 +187,7 @@ export function Launcher({section}: {section:string}) {
   const online = section==="lobby" || section==="match" && !!explicit || matchFeature && !!room;
   let content;
   if (section==="home") content=<Dashboard match={match}/>;
-  else if (section==="play") content=<Play match={match} room={room}/>;
+  else if (section==="play") content=<Play match={match} room={room} walletState={walletState}/>;
   else if (section==="privacy") content=<Privacy/>;
   else if (section==="guide") content=<Guide/>;
   else if (section==="settings") content=<SettingsPage walletState={walletState}/>;

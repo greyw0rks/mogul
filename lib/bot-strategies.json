@@ -1,0 +1,44 @@
+{
+  "victor": {
+    "reserve": 300,
+    "district": 75,
+    "auctionRatio": 1.25,
+    "development": 0.85,
+    "tradeRatio": 1.1
+  },
+  "victoria": {
+    "reserve": 1400,
+    "district": 0,
+    "auctionRatio": 0.55,
+    "development": 0.15,
+    "tradeRatio": 0.8
+  },
+  "adrian": {
+    "reserve": 500,
+    "district": 100,
+    "auctionRatio": 1.4,
+    "development": 0.4,
+    "tradeRatio": 0.95
+  },
+  "isabella": {
+    "reserve": 650,
+    "district": 500,
+    "auctionRatio": 0.85,
+    "development": 0.8,
+    "tradeRatio": 1
+  },
+  "marcus": {
+    "reserve": 800,
+    "district": 200,
+    "auctionRatio": 0.7,
+    "development": 0.5,
+    "tradeRatio": 1.35
+  },
+  "scarlett": {
+    "reserve": 450,
+    "district": 250,
+    "auctionRatio": 1.05,
+    "development": 0.6,
+    "tradeRatio": 1.2
+  }
+}

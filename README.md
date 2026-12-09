@@ -17,11 +17,31 @@ Open [localhost:3000/app](http://localhost:3000/app) and choose **Play Now**, th
 
 For a production-style preview, run `npm run build`, then `npm run serve`. The static export is in `out/`. It serves the Zama client bundles and WebAssembly assets from the same origin.
 
+## Practice bot profiles
+
+Practice seats three opponents from a six-character roster. Profiles influence cash reserves, purchases, sealed bids, development and trade acceptance. Classic game rules still determine legal actions and settlement.
+
+To regenerate the strategy weights through Otari, set `OTARI_API_KEY` in the gitignored `.env.local` file, set `OTARI_REGION=eu` for an EU-scoped key, optionally set `OTARI_MODEL`, then run:
+
+```sh
+npm run bots:generate
+```
+
+The generator makes one authenticated request to Otari for six bounded profiles. Inspect `lib/bot-strategies.json` before using the weights. The browser reads the saved profiles and makes turn decisions locally.
+
 ## Start a Sepolia match
 
 The hosted build uses [MOGUL on Ethereum Sepolia](https://sepolia.etherscan.io/address/0xFb4eE5Af42D03A8c419c34C1bBc72f5e6AA53A13), chain ID 11155111. Connect a funded Sepolia wallet and use the online lobby to create or join a room.
 
-### Reproduce the deployment
+### Quick Play against three bots
+
+Open [Play MOGUL](https://mogul-hackathon-preview.vercel.app/app/play/) and choose **Start Quick Play**. Connect a funded Sepolia wallet, confirm the room creation transaction and sign the room authorization. Victor Sterling, Victoria Chase and Adrian Blackwood take the other three seats through live Sepolia transactions. Keep the game tab open to advance bot turns. **Resume Bots** renews the room authorization when needed.
+
+The Node.js function limits requests to a signed room intent, validates the caller against the onchain room host and uses the public board plus each bot's authorized Zama values. Bot keys are held in the sensitive Vercel variable `MOGUL_QUICK_PLAY_KEYS` as a JSON array of three dedicated Sepolia signer keys. The Otari-generated numeric profiles are bundled with the bot runner. Each bot needs an available testnet gas balance.
+
+To reproduce the Quick Play build, set `NEXT_PUBLIC_MOGUL_ADDRESS` to the live deployment and `NEXT_PUBLIC_MOGUL_QUICK_PLAY=1`, run `npm run build`, then run `node scripts/stage-quick-play.mjs <empty-directory>`. Deploy the staged directory as a Vercel project with the signer variable configured for that environment.
+
+### Reproduce the contract deployment
 
 The [Sepolia integration guide](https://docs.zama.org/protocol/solidity-guides/getting-started/quick-start-tutorial/turn_it_into_fhevm) describes the FHEVM network configuration.
 

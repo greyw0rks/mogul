@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, Building2, Dice5, Gavel, Handshake, Landmark, LockKeyhole, Trophy } from "lucide-react";
 import { Board } from "./Board";
+import { botProfile } from "../lib/bots";
 import { cash, DISTRICTS, ROUNDS, TILES, tileRent, upgradeCost } from "../lib/board";
 import { act, botAction, dice, newMatch, readPractice, storePractice, worth, type Action, type Match } from "../lib/practice";
 
@@ -71,7 +72,7 @@ export function Practice({initial, onSave, startTile}: {initial: Match | null; o
       </div>
     </section> : <>
       <div className="player-row">{game.players.map((p,i) => <div className={`player-card card ${i===game.turn?"current":""}`} key={p.name}>
-        <span className="avatar" style={{background:p.color}}>{p.name[0]}</span><div><strong>{p.name}</strong><small>{p.out ? "Bankrupt" : i===game.turn ? "Taking a turn" : i===0 ? "Human" : "AI rival"}</small></div>
+        <span className="avatar" style={{background:p.color}}>{p.name[0]}</span><div><strong>{p.name}</strong><small>{p.out ? "Bankrupt" : i===game.turn ? "Taking a turn" : i===0 ? "Human" : botProfile(p.botId, i).style}</small></div>
       </div>)}</div>
       <div className="match-grid">
         <div>

@@ -1,0 +1,25 @@
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { resolve, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root=dirname(dirname(fileURLToPath(import.meta.url)));
+const arg=process.argv[2];
+if (!arg) throw new Error("Pass an empty deployment directory.");
+const destination=resolve(arg);
+if (existsSync(destination)&&readdirSync(destination).length) throw new Error("Use an empty deployment directory.");
+const frontend=join(root,"out");
+if (!existsSync(join(frontend,"app","play","index.html"))) throw new Error("Build the Sepolia static export before staging.");
+mkdirSync(destination,{recursive:true});
+cpSync(frontend,join(destination,"public"),{recursive:true});
+for (const relative of ["api/quick-play.js","server/quick-play.mjs","lib/quick-intent.mjs","lib/bot-strategies.json","lib/mogul.abi.json"]) {
+  const target=join(destination,relative);
+  mkdirSync(dirname(target),{recursive:true});
+  cpSync(join(root,relative),target);
+}
+const manifest=JSON.parse(readFileSync(join(root,"package.json"),"utf8"));
+const lock=JSON.parse(readFileSync(join(root,"package-lock.json"),"utf8"));
+const dependencies=Object.fromEntries(["ethers","@zama-fhe/relayer-sdk"].map(name=>[name,lock.packages["node_modules/"+name].version]));
+const write=(name,body)=>writeFileSync(join(destination,name),JSON.stringify(body,null,2)+"\n",{flag:"wx"});
+write("package.json",{name:"mogul-live-quick-play",version:"1.0.0",private:true,type:"module",engines:{node:"22.x"},dependencies,overrides:manifest.overrides});
+write("vercel.json",{"$schema":"https://openapi.vercel.sh/vercel.json",framework:null,functions:{"api/quick-play.js":{maxDuration:300}}});
+console.log("Staged the public frontend and one Node.js function. Configure the sensitive bot signer variable in Vercel.")

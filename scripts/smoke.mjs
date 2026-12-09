@@ -40,7 +40,7 @@ try {
   await page.getByRole("button",{name:"Offer a Trade"}).click();
   await page.getByLabel("Asking price (M$)").fill("630");
   await page.getByRole("button",{name:"Send Offer"}).click();
-  await page.getByText("A private deal transferred Paper Lantern Market to Maya.").first().waitFor();
+  await page.getByText(/^A private deal transferred Paper Lantern Market to /).first().waitFor();
 
   if (process.env.MOGUL_SCREENSHOTS) {
     await page.screenshot({path:process.env.MOGUL_SCREENSHOTS+"/match.png",fullPage:true});

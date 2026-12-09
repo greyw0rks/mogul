@@ -1,13 +1,15 @@
 import { COLORS, ROUNDS, START_CASH, TILES, propertyValue, tileRent, upgradeCost } from "./board.ts";
 
+import { botProfile, pickPracticeBots, type BotId } from "./bots.ts";
+
 export const PRACTICE_KEY = "mogul-practice-v1";
-export type Player = { name: string; color: string; cash: number; position: number; out: boolean };
+export type Player = { name: string; color: string; cash: number; position: number; out: boolean; botId?: BotId };
 export type Auction = { tile: number; bids: (number | null)[] };
 export type Match = {
   id: string;
   players: Player[]; owners: number[]; levels: number[]; turn: number; turns: number;
   phase: "roll" | "buy" | "manage" | "auction" | "complete"; dice: [number, number] | null;
-  auction: Auction | null; winner: number | null; log: string[];
+  botUpgraded?: boolean; auction: Auction | null; winner: number | null; log: string[];
   stats: { acquired: number; rent: number; auctions: number };
 };
 export type Action =
@@ -22,7 +24,9 @@ const practiceId = () => Array.from(crypto.getRandomValues(new Uint32Array(3)),n
 export function newMatch(name = "You"): Match {
   return {
     id: practiceId(),
-    players: [name, "Maya", "Jules", "Ari"].map((name, i) => ({ name, color: COLORS[i], cash: START_CASH, position: 0, out: false })),
+    players: [{ name, id: undefined }, ...pickPracticeBots()].map((player, i) => ({
+      name: player.name, botId: player.id, color: COLORS[i], cash: START_CASH, position: 0, out: false
+    })),
     owners: TILES.map(() => -1), levels: TILES.map(() => 0), turn: 0, turns: 0, phase: "roll", dice: null,
     auction: null, winner: null, log: ["Welcome to Emerald City. Your move."], stats: { acquired: 0, rent: 0, auctions: 0 }
   };
@@ -86,6 +90,13 @@ function obligation(game: Match, amount: number, owner = -1) {
   }
 }
 
+function botReserve(game: Match, seat: number, tileId: number) {
+  const profile = botProfile(game.players[seat].botId, seat);
+  const district = TILES[tileId].district;
+  const neighboring = game.owners.filter((owner, id) => id !== tileId && owner === seat && TILES[id].district === district).length;
+  return Math.max(200, profile.reserve - neighboring * profile.district);
+}
+
 export function act(previous: Match, action: Action): Match {
   if (previous.phase === "complete") return previous;
   const game: Match = structuredClone(previous);
@@ -128,8 +139,11 @@ export function act(previous: Match, action: Action): Match {
       auction.bids[0] = action.amount;
       game.players.forEach((bidder, index) => {
         if (index === 0 || bidder.out) return;
-        const estimate = Math.floor(TILES[auction.tile].price * (0.55 + Math.random() * 0.53));
-        auction.bids[index] = bidder.cash >= estimate ? estimate : 0;
+        const profile = botProfile(bidder.botId, index);
+        const budget = bidder.cash - botReserve(game, index, auction.tile);
+        const valuation = Math.floor(TILES[auction.tile].price * profile.auctionRatio);
+        const bid = Math.min(budget, valuation);
+        auction.bids[index] = bid >= reserve ? bid : 0;
       });
       let best = -1;
       auction.bids.forEach((bid, i) => {
@@ -148,14 +162,17 @@ export function act(previous: Match, action: Action): Match {
       if (player.cash < cost) return previous;
       player.cash -= cost;
       game.levels[action.tile]++;
+      if (game.turn !== 0) game.botUpgraded = true;
       note(game, `${player.name} developed ${TILES[action.tile].name}.`);
       break;
     }
     case "trade": {
       const buyer = game.players[action.buyer];
       if (game.turn !== 0 || game.phase !== "manage" || game.owners[action.tile] !== 0 || !buyer || buyer.out || action.buyer === 0) return previous;
-      if (!Number.isSafeInteger(action.amount) || action.amount < 1 || action.amount > buyer.cash ||
-          action.amount > propertyValue(action.tile, game.levels[action.tile]) * 1.25) return previous;
+      const profile = botProfile(buyer.botId, action.buyer);
+      const budget = buyer.cash - botReserve(game, action.buyer, action.tile);
+      const valuation = propertyValue(action.tile, game.levels[action.tile]) * profile.tradeRatio;
+      if (!Number.isSafeInteger(action.amount) || action.amount < 1 || action.amount > Math.min(budget, valuation)) return previous;
       buyer.cash -= action.amount;
       player.cash += action.amount;
       game.owners[action.tile] = action.buyer;
@@ -165,6 +182,7 @@ export function act(previous: Match, action: Action): Match {
     case "end": {
       if (game.phase !== "manage" && game.phase !== "buy") return previous;
       game.turns++;
+      game.botUpgraded = false;
       const remaining = game.players.map((p, i) => p.out ? -1 : i).filter(i => i >= 0);
       do {
         game.turn = (game.turn + 1) % 4;
@@ -184,7 +202,26 @@ export function act(previous: Match, action: Action): Match {
 
 export function botAction(game: Match): Action {
   if (game.phase === "roll") return { type: "roll", dice: dice() };
-  if (game.phase === "buy" && game.players[game.turn].cash > TILES[game.players[game.turn].position].price + 350) return { type: "buy" };
+  const seat = game.turn;
+  const player = game.players[seat];
+  const tile = TILES[player.position];
+  if (game.phase === "buy" && player.cash - tile.price >= botReserve(game, seat, tile.id)) {
+    return { type: "buy" };
+  }
+  if (game.phase === "manage" && !player.out && !game.botUpgraded) {
+    const profile = botProfile(player.botId, seat);
+    const roundsLeft = Math.max(0, ROUNDS - Math.floor(game.turns / 4) - 1);
+    const options = TILES.flatMap(property => {
+      const level = game.levels[property.id];
+      if (game.owners[property.id] !== seat || level >= 4) return [];
+      const cost = upgradeCost(property.id, level);
+      if (player.cash - cost < botReserve(game, seat, property.id)) return [];
+      const expectedRent = property.rent * roundsLeft * profile.development;
+      return expectedRent >= cost ? [{ tile: property.id, score: expectedRent / cost }] : [];
+    });
+    const best = options.sort((a,b) => b.score-a.score || a.tile-b.tile)[0];
+    if (best) return { type: "upgrade", tile: best.tile };
+  }
   return { type: "end" };
 }
 
