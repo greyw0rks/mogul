@@ -1,6 +1,7 @@
 import { BrowserProvider, Contract, JsonRpcProvider, Interface, hexlify, isAddress, zeroPadValue, ZeroAddress, type Eip1193Provider, type TransactionReceipt } from "ethers";
 import abi from "./mogul.abi.json";
 import rankedAbi from "./ranked.abi.json";
+import tournamentAbi from "./tournament.abi.json";
 
 export const SEPOLIA = 11155111;
 export const RPC = process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || "https://ethereum-sepolia-rpc.publicnode.com";
@@ -12,12 +13,17 @@ const timedBundled = process.env.NEXT_PUBLIC_MOGUL_QUICK_TIMED_ADDRESS || "";
 export const QUICK_TIMED_CONTRACT = isAddress(timedBundled) && timedBundled !== ZeroAddress ? timedBundled : "";
 const rankedBundled = process.env.NEXT_PUBLIC_MOGUL_RANKED_ADDRESS || "";
 export const RANKED_CONTRACT = isAddress(rankedBundled) && rankedBundled !== ZeroAddress ? rankedBundled : "";
+const tournamentBundled = process.env.NEXT_PUBLIC_MOGUL_TOURNAMENT_ADDRESS || "";
+export const TOURNAMENT_CONTRACT = isAddress(tournamentBundled) && tournamentBundled !== ZeroAddress ? tournamentBundled : "";
 export type QuickMode = "" | "1" | "2";
-export type RoomMode = QuickMode | "ranked";
-export const roomContract = (mode:RoomMode) => mode==="ranked" ? RANKED_CONTRACT : mode==="2" ? QUICK_TIMED_CONTRACT : mode==="1" ? QUICK_WAIT_CONTRACT : CONTRACT;
-export const roomQuery = (id:bigint,mode:RoomMode) => `room=${id}${mode==="ranked"?"&ranked=1":mode?`&quick=${mode}`:""}`;
+export type RoomMode = QuickMode | "ranked" | "tournament";
+export const roomContract = (mode:RoomMode) => mode==="tournament" ? TOURNAMENT_CONTRACT : mode==="ranked" ? RANKED_CONTRACT : mode==="2" ? QUICK_TIMED_CONTRACT : mode==="1" ? QUICK_WAIT_CONTRACT : CONTRACT;
+export const roomQuery = (id:bigint,mode:RoomMode) => `room=${id}${mode==="tournament"?"&tournament=1":mode==="ranked"?"&ranked=1":mode?`&quick=${mode}`:""}`;
 export function readRoomMode(value:string|null):RoomMode {
-  return value==="ranked" ? value : value==="2" ? "2" : value==="1" || value==="quick" ? "1" : "";
+  return value==="ranked" || value==="tournament" ? value : value==="2" ? "2" : value==="1" || value==="quick" ? "1" : "";
+}
+export function queryRoomMode(params:{get(name:string):string|null}):RoomMode {
+  return readRoomMode(params.get("tournament")==="1"?"tournament":params.get("ranked")==="1"?"ranked":params.get("quick"));
 }
 type PlayedRoom = { id:bigint; mode:RoomMode };
 export function rememberRoom(address: string, id: bigint, mode:RoomMode) {
@@ -34,7 +40,7 @@ export function walletRoom(address: string): PlayedRoom | null {
   try {
     const params=new URLSearchParams(localStorage.getItem(`mogul-wallet-room-v1:${address.toLowerCase()}`) || "");
     const id=readRoom(params.get("room"));
-    return id ? {id,mode:readRoomMode(params.get("ranked")==="1"?"ranked":params.get("quick"))}:null;
+    return id ? {id,mode:queryRoomMode(params)}:null;
   } catch {
     return null;
   }
@@ -43,7 +49,8 @@ export const ACTIVE_ROOM_MODE_KEY = "mogul-online-room-mode";
 export const ACTIVE_ROOM_KEY = "mogul-online-room";
 const reader = new JsonRpcProvider(RPC, SEPOLIA, { staticNetwork: true });
 const rankedMatchAbi = [...abi,...rankedAbi];
-const matchAbi = (target:string) => target===RANKED_CONTRACT ? rankedMatchAbi : abi;
+const tournamentMatchAbi = [...abi,...tournamentAbi];
+const matchAbi = (target:string) => target===TOURNAMENT_CONTRACT ? tournamentMatchAbi : target===RANKED_CONTRACT ? rankedMatchAbi : abi;
 
 type Wallet = Eip1193Provider & { on?: (event: string, listener: () => void) => void; removeListener?: (event: string, listener: () => void) => void };
 export const wallet = () => (window as Window & {ethereum?:Wallet}).ethereum;
@@ -94,7 +101,17 @@ export async function writeAt(target: string, name: string, ...args: unknown[]):
   const provider = new BrowserProvider(injected);
   if (Number((await provider.getNetwork()).chainId)!==SEPOLIA) throw new Error("Switch your wallet to Sepolia.");
   const contract = new Contract(target,matchAbi(target),await provider.getSigner());
-  const receipt = await (await contract.getFunction(name)(...args)).wait();
+  const action = contract.getFunction(name);
+  const startsRooms = target===TOURNAMENT_CONTRACT && ["signUpTournament","concedeTournament","resolve","endTurn"].includes(name);
+  let gasLimit:bigint|undefined;
+  if (startsRooms) {
+    const estimated=await action.estimateGas(...args);
+    // Another sign-up or semifinal can confirm before this transaction is mined.
+    // Budget for the room initialization that may follow the ordinary action.
+    const reserve=name==="signUpTournament"?4_000_000n:1_500_000n;
+    gasLimit=estimated+reserve;
+  }
+  const receipt = await (await action(...args,...(gasLimit?[{gasLimit}]:[]))).wait();
   if (!receipt) throw new Error("The transaction is still unconfirmed.");
   return receipt as TransactionReceipt;
 }
@@ -106,7 +123,7 @@ export async function connectedAddress() {
 }
 
 export async function findRecentRoom(address: string): Promise<PlayedRoom|null> {
-  const modes: RoomMode[]=["","1","2","ranked"];
+  const modes: RoomMode[]=["","1","2","ranked","tournament"];
   const contracts=modes.map(mode=>({mode,target:roomContract(mode)})).filter(entry=>entry.target);
   if (!contracts.length) return null;
   const event=new Interface(abi).getEvent("PlayerJoined");
@@ -176,10 +193,16 @@ function matchHoldings(view: {owners:Iterable<bigint>;levels:Iterable<bigint>}) 
   return {owners:Array.from(view.owners,value=>Number(value)-1),levels:Array.from(view.levels,Number)};
 }
 
+function verifyRoomMode(ranked:boolean,tournament:{bracket:bigint}|null) {
+  if (!ranked) throw new Error("This room was not created through ranked matchmaking.");
+  if (tournament?.bracket===0n) throw new Error("This room is outside the tournament bracket.");
+}
+
 export async function readPortfolio(id:bigint,mode:RoomMode) {
   const contract=chainContract(roomContract(mode));
-  const [view,ranked]=await Promise.all([contract.viewMatch(id),mode==="ranked"?contract.rankedMatches(id):true]);
-  if (!ranked) throw new Error("This room was not created through ranked matchmaking.");
+  const [view,ranked,tournament]=await Promise.all([contract.viewMatch(id),mode==="ranked"?contract.rankedMatches(id):true,
+    mode==="tournament"?contract.tournamentRooms(id):null]);
+  verifyRoomMode(ranked,tournament);
   return {...matchHoldings(view),players:Array.from(view.players) as string[],phase:Number(view.phase),
     round:Math.floor(Number(view.turns)/4)+1};
 }
@@ -188,9 +211,9 @@ export async function fetchRoom(id: bigint, address: string, dealPage: number | 
   const contract = chainContract(target);
   const blockTag = await reader.getBlockNumber();
   const at = {blockTag};
-  const [view,job,ranked] = await Promise.all([contract.viewMatch(id,at),contract.pendingJob(id,at),
-    target===RANKED_CONTRACT?contract.rankedMatches(id,at):true]);
-  if (!ranked) throw new Error("This room was not created through ranked matchmaking.");
+  const [view,job,ranked,tournament] = await Promise.all([contract.viewMatch(id,at),contract.pendingJob(id,at),
+    target===RANKED_CONTRACT?contract.rankedMatches(id,at):true,target===TOURNAMENT_CONTRACT?contract.tournamentRooms(id,at):null]);
+  verifyRoomMode(ranked,tournament);
   const phase = Number(view.phase);
   const players = Array.from(view.players) as string[];
   const seat = address ? players.findIndex(p=>p.toLowerCase()===address.toLowerCase()) : -1;
@@ -214,9 +237,18 @@ export async function fetchRoom(id: bigint, address: string, dealPage: number | 
     deadline:Number(view.deadline), job:Number(job.kind), jobHandle:job.handle as string,
     auction:{tile:Number(auction?.tile ?? 0), mask:Number(auction?.submittedMask ?? 0), resolved:Boolean(auction?.resolved),
       winner:Number(auction?.winner ?? 0)-1, refunds:Number(auction?.refundCursor ?? 0)},
-    triedPurchase:Boolean(triedPurchase), score:Number(score), deals, balanceHandles
+    triedPurchase:Boolean(triedPurchase), score:Number(score), deals, balanceHandles, tournamentId:(tournament?.bracket??0n) as bigint
   };
 }
+export async function readTournament(requested:bigint|null) {
+  const [id,current,bracket]=await chainContract(TOURNAMENT_CONTRACT).viewTournament(requested??0n);
+  return {
+    id:id as bigint,current:current as bigint,
+    entrants:Array.from(bracket.entrants) as string[],signedUp:Number(bracket.signedUp),
+    rooms:Array.from(bracket.rooms) as bigint[],winners:Array.from(bracket.winners) as string[]
+  };
+}
+
 export async function readRankedQueue(address:string) {
   const [room,active,expires,waiting] = await chainContract(RANKED_CONTRACT).rankedQueue(address);
   return {room:room as bigint,active:Boolean(active),expires:Number(expires),waiting:Number(waiting)};

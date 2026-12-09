@@ -1,6 +1,11 @@
 const fs = require("node:fs");
 const { abi } = require("../artifacts/contracts/Mogul.sol/Mogul.json");
 const { abi: ranked } = require("../artifacts/contracts/RankedMogul.sol/RankedMogul.json");
+const { abi: tournaments } = require("../artifacts/contracts/TournamentMogul.sol/TournamentMogul.json");
+const tournamentNames = new Set([
+  "viewTournament", "signUpTournament", "withdrawTournament", "tournamentRooms", "concedeTournament",
+  "TournamentSignedUp", "TournamentWithdrew", "TournamentRoomOpened", "TournamentAdvanced", "TournamentCompleted"
+]);
 const rankedNames = new Set([
   "rankedMatches", "rankedQueue", "rankedStandings", "joinRankedQueue", "leaveRankedQueue", "concedeRanked",
   "RankedMatchCreated", "RankedResult", "RankedQueueJoined", "RankedQueueLeft", "RankedConceded"
@@ -8,3 +13,4 @@ const rankedNames = new Set([
 
 fs.writeFileSync("lib/mogul.abi.json", JSON.stringify(abi, null, 2) + "\n");
 fs.writeFileSync("lib/ranked.abi.json", JSON.stringify(ranked.filter(item=>rankedNames.has(item.name)), null, 2) + "\n");
+fs.writeFileSync("lib/tournament.abi.json", JSON.stringify(tournaments.filter(item=>tournamentNames.has(item.name)), null, 2) + "\n");

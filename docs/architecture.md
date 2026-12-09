@@ -14,6 +14,10 @@ The ranked deployment extends the Classic game with a separate onchain queue. Ea
 
 Only ranked rooms invoke the standings update. The match finalizer increments each wallet's appearance count and the verified winner's win count in the same transaction as match completion. The browser reads paged counters at a common block, sorts by points and win rate, and highlights the connected wallet. Ranking uses wallet addresses and first-come matchmaking.
 
+## Tournament bracket
+
+A dedicated contract records eight wallet sign-ups, accepts withdrawals before the bracket fills, and opens two four-seat semifinals in sign-up order. Only their onchain match finalizers update the bracket. The second semifinal result seats both verified winners in a two-wallet final in the same transaction. The final uses ordinary Classic turn and settlement rules with two inactive board positions. The next cup opens when a champion is recorded. The site polls the public bracket and keeps a spectator on their selected cup while its results change.
+
 ## Timed Quick Play
 
 The human seat starts each turn without a deadline. Only the human wallet can activate its current turn. Once activated, the deadline is the timestamp of the activation block plus 60 seconds and stays fixed through dice resolution and financial actions. Auctions initiated on that turn close by the same deadline. Settlement finishes before a pass so submitted bids and escrow are handled by the ordinary auction rules.

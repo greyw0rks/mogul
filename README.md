@@ -49,6 +49,14 @@ The leaderboard reads the ranked contract's public counters and refreshes automa
 
 Run `npm run compile` to export both contract ABIs. To deploy another ranked contract, set `MOGUL_DEPLOY_CONTRACT=RankedMogul` in the deployer's local environment and run `npm run deploy:sepolia`. Set `NEXT_PUBLIC_MOGUL_RANKED_ADDRESS` to the resulting address when building the site. Ranked room links carry `ranked=1`.
 
+### Emerald City Cup
+
+Open [Tournaments](https://mogul-hackathon-preview.vercel.app/app/tournaments/) and sign up with a funded Sepolia wallet. You can withdraw until eight wallets have signed up. The eight entrants are seated in sign-up order across two four-player semifinals. The bracket shows confirmed semifinal results. Once both semifinal winners are verified, the game contract opens a two-wallet final with those winners. The final result records the champion and opens registration for the next cup.
+
+Spectators can open the bracket and watch any tournament room. Entrants use the same wallet to reopen their matches. From a match or results page, choose **Tournament Bracket** to return to the cup. The bracket can also be shared with `?bracket=<id>`.
+
+To deploy another instance, set `MOGUL_DEPLOY_CONTRACT=TournamentMogul` in the deployer's local environment and run `npm run deploy:sepolia`. Build the hosted site with `NEXT_PUBLIC_MOGUL_TOURNAMENT_ADDRESS` set to that deployment. Tournament room links include `tournament=1`.
+
 ### View your Sepolia portfolio
 
 Open **My Empire** from the match navigation, or visit [My Empire](https://mogul-hackathon-preview.vercel.app/app/empire/) with your match wallet connected. The page uses onchain ownership and development data for the selected room. Choose **Practice** to see your browser-saved holdings. The **Private Vault** needs a separate wallet authorization to reveal your cash.

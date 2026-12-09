@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, BookOpen, Building2, ChevronDown, Dice5, Gamepad2, Gavel, Handshake, House, Landmark, LockKeyhole, LogOut, Search, Settings, ShieldCheck, TrendingUp, Trophy, UsersRound, X } from "lucide-react";
+import { Tournament } from "./Tournament";
 import { Ranked, RankedEntry } from "./Ranked";
 import { Empire } from "./Empire";
 import { WalletSetup } from "./WalletSetup";
@@ -12,7 +13,7 @@ import { Online, useWallet } from "./Online";
 import { QuickPlayLaunch } from "./QuickPlay";
 import { Practice } from "./Practice";
 import { cash, TILES } from "../lib/board";
-import { ACTIVE_ROOM_KEY, ACTIVE_ROOM_MODE_KEY, CONTRACT, readRoomMode, readRoom, roomQuery, type RoomMode } from "../lib/chain";
+import { ACTIVE_ROOM_KEY, ACTIVE_ROOM_MODE_KEY, CONTRACT, queryRoomMode, readRoomMode, readRoom, roomQuery, type RoomMode } from "../lib/chain";
 import { readPractice, type Match } from "../lib/practice";
 
 const destinations = [
@@ -23,7 +24,7 @@ const destinations = [
 const page = (path: string) => path==="home" ? "/app" : "/app/"+path;
 const navigation = [...destinations.map(([path,label])=>({path,label})),
   {path:"privacy",label:"Privacy Center"},{path:"empire/deals",label:"Deal Room"},{path:"guide",label:"How to Play"},
-  {path:"lobby",label:"Sepolia Rooms"},{path:"match",label:"Emerald City"},...modes.map(mode=>({path:"play",label:mode.name})),
+  {path:"tournaments",label:"Tournaments"},{path:"lobby",label:"Sepolia Rooms"},{path:"match",label:"Emerald City"},...modes.map(mode=>({path:"play",label:mode.name})),
   ...TILES.map(t=>({path:`match?tile=${t.id}`,label:t.name}))];
 
 function Header({address,section}: {address: string; section:string}) {
@@ -55,7 +56,7 @@ function Header({address,section}: {address: string; section:string}) {
 }
 
 function Rail({section}: {section:string}) {
-  const active = section.startsWith("empire/")?"empire":section==="match"||section==="lobby"?"play":section;
+  const active = section==="tournaments"?"competitive":section.startsWith("empire/")?"empire":section==="match"||section==="lobby"?"play":section;
   return <nav className="rail" aria-label="Main navigation">
     <Link href="/app" className="mark" aria-label="MOGUL dashboard"><img src="/mark.svg" alt=""/></Link>
     <div className="rail-items">{destinations.map(([path,label,Icon])=><Link key={path} href={page(path)} title={label} aria-label={label} aria-current={path===active?"page":undefined} className={path===active?"active":""}><Icon size={23}/><span>{path==="settings"?"More":label}</span></Link>)}</div>
@@ -154,6 +155,7 @@ export function Launcher({section}: {section:string}) {
   const [room,setRoom] = useState<bigint|null>(null);
   const [explicit,setExplicit] = useState<bigint|null>(null);
   const [quick,setQuick] = useState<RoomMode>("");
+  const [bracket,setBracket]=useState<bigint|null>(null);
   const [practicePortfolio,setPracticePortfolio]=useState(false);
   const [startTile,setStartTile] = useState<number | undefined>(undefined);
   const walletState = useWallet();
@@ -162,8 +164,9 @@ export function Launcher({section}: {section:string}) {
     const queryRoom = readRoom(params.get("room"));
     setMatch(readPractice());
     setExplicit(queryRoom);
+    setBracket(readRoom(params.get("bracket")));
     setPracticePortfolio(params.get("view")==="practice");
-    const explicitMode=params.get("ranked")==="1"?"ranked":params.get("quick");
+    const explicitMode=queryRoomMode(params);
     try {
       const mode=queryRoom ? explicitMode : localStorage.getItem(ACTIVE_ROOM_MODE_KEY);
       setQuick(readRoomMode(mode));
@@ -181,6 +184,7 @@ export function Launcher({section}: {section:string}) {
   const online = section==="lobby" || section==="match" && !!explicit || matchFeature && !!room;
   let content;
   if (section==="home") content=<Dashboard match={match}/>;
+  else if (section==="tournaments"&&ready) content=<Tournament key={String(bracket)} requested={bracket} walletState={walletState}/>;
   else if (section==="competitive") content=<Ranked walletState={walletState}/>;
   else if (section==="play") content=<Play match={match} room={room} quick={quick} walletState={walletState}/>;
   else if (section==="privacy") content=<Privacy/>;

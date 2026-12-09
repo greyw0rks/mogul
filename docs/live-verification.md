@@ -56,3 +56,16 @@ Four separately signed wallet transactions produced the first ranked room. One w
 | Fourth wallet starts ranked room 1 | [Match creation transaction](https://sepolia.etherscan.io/tx/0xcf9c0fb89e115db905990c67810361b3a4da89b19ed5f5206767ce0787b9c448) |
 | Verify the dice roll | [Zama proof transaction](https://sepolia.etherscan.io/tx/0x38922d14f5b638ae60f1c3ea8416685407736dc2b365523dd69b3b21a5fe64e1) |
 | Finish and update standings in block 12304589 | [Ranked result transaction](https://sepolia.etherscan.io/tx/0x5fe4f35e832e165f6f0faf91f6815de36bf7d30ed21c620a51a51aa0c85418d6) |
+
+## Emerald City Cup on Sepolia
+
+Eight funded test wallets filled Cup #1. The eighth sign-up opened two four-player semifinals. The first semifinal included a verified Zama dice roll. The matches ended through player concessions. An open guest tab showed the first winner with the final still waiting, then showed the two-wallet final once the second semifinal finished. The final transaction recorded the champion and opened Cup #2. The normal eight-round final scoring path also passed in the local FHEVM tests. [Completed bracket](https://mogul-hackathon-preview.vercel.app/app/tournaments/?bracket=1) · [Current sign-ups](https://mogul-hackathon-preview.vercel.app/app/tournaments/)
+
+| Step | Evidence |
+| --- | --- |
+| Tournament deployment | [TournamentMogul on Sepolia](https://sepolia.etherscan.io/address/0x4648e5b962863dDfBe8fA70ff65b56dF9c0407c5) |
+| Eighth sign-up opens two semifinals | [Sign-up transaction](https://sepolia.etherscan.io/tx/0xad3a7b2b057dd30c109c11a5a1ed0ccb8d0c26620e874dd0c81cb445e0788d9c) |
+| Verify a semifinal roll | [Zama proof transaction](https://sepolia.etherscan.io/tx/0x1cdf4ef60ef3200bc65549c9866aa539f3850f3412a7b9c4a649b7cc68d13a40) |
+| First semifinal records its winner | [Semifinal A transaction](https://sepolia.etherscan.io/tx/0xb8bca2a183696a9e1c0572167e9fd53583f018ea4e17153829241741f6970561) |
+| Second semifinal opens the final | [Semifinal B transaction](https://sepolia.etherscan.io/tx/0x85d5b5a45f7fd14aee77b4e33900c06e467cf956502cdeec79119a6292866eb8) |
+| Final records the champion and opens Cup #2 | [Championship transaction](https://sepolia.etherscan.io/tx/0xc76975c8b3ec6ab5bacec6badc9df25e0156ab1fd82f107100822525bc456766) |

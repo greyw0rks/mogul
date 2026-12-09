@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, ShieldCheck, Trophy, UsersRound } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { describe, RANKED_CONTRACT, readRankedLeaderboard, readRankedQueue, roomQuery, shortAddress, writeAt } from "../lib/chain";
+import { describe, RANKED_CONTRACT, TOURNAMENT_CONTRACT, readRankedLeaderboard, readRankedQueue, roomQuery, shortAddress, writeAt } from "../lib/chain";
 import { useSepoliaFunds, WalletFunding, WalletSetup, type WalletContext } from "./WalletSetup";
 
 function useRankedSnapshot<T>(load:()=>Promise<T>,interval:number) {
@@ -102,7 +102,9 @@ function Leaderboard({address}: {address:string}) {
 
 export function Ranked({walletState}: {walletState:WalletContext}) {
   return <main id="main" className="inner">
-    <div className="page-heading"><div><h1>Competitive Arena</h1><p>Join a four-wallet ranked match on Sepolia.</p></div></div>
+    <div className="page-heading"><div><h1>Competitive Arena</h1><p>Join a four-wallet ranked match on Sepolia.</p></div>
+      {TOURNAMENT_CONTRACT&&<Link href="/app/tournaments" className="button secondary"><Trophy size={17}/> Tournaments <ArrowRight size={16}/></Link>}
+    </div>
     <section className="card panel ranked-queue">
       <div>
         <div className="eyeline"><ShieldCheck size={17}/> Ranked · Sepolia</div>

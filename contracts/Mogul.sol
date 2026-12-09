@@ -530,7 +530,7 @@ contract Mogul is ZamaEthereumConfig {
         emit Acquired(id, tile, seat);
     }
 
-    function _startTurn(uint256 id, Match storage game) private {
+    function _startTurn(uint256 id, Match storage game) internal {
         game.phase = Phase.Roll;
         game.lastDice = 0;
         game.triedPurchase = false;
