@@ -14,7 +14,7 @@ contract Mogul is ZamaEthereumConfig {
     uint64 public constant QUICK_TURN_TIME = 60;
     uint64 public constant BID_TIME = 300;
     uint64 public constant OFFER_TIME = 360;
-    mapping(uint256 => Match) private games;
+    mapping(uint256 => Match) internal games;
     uint256 public matchCount;
     uint256 public dealCount;
 
@@ -128,10 +128,14 @@ contract Mogul is ZamaEthereumConfig {
     }
 
     function _join(uint256 id, Match storage game) private {
+        _seatPlayer(id, game, msg.sender);
+    }
+
+    function _seatPlayer(uint256 id, Match storage game, address player) internal {
         uint8 seat = ++game.seats;
-        game.players[seat - 1] = msg.sender;
+        game.players[seat - 1] = player;
         _balance(game, seat, FHE.add(FHE.mul(FHE.randEuint32(), 0), START_CASH));
-        emit PlayerJoined(id, msg.sender, seat);
+        emit PlayerJoined(id, player, seat);
         if (seat == 4) _startTurn(id, game);
     }
 
@@ -396,12 +400,7 @@ contract Mogul is ZamaEthereumConfig {
             euint32 payment = approved ? FHE.asEuint32(work.amount) : game.balances[game.turn];
             _transfer(game, actor, work.recipient, payment);
             if (!approved) {
-                game.bankrupt[game.turn] = true;
-                for (uint8 i = 0; i < 24; i++) {
-                    if (game.owners[i] != actor) continue;
-                    game.owners[i] = 0;
-                    game.levels[i] = 0;
-                }
+                _retire(game, actor);
                 emit Bankrupt(id, actor);
             }
         } else if (work.kind == Job.Trade) {
@@ -448,7 +447,16 @@ contract Mogul is ZamaEthereumConfig {
         }
     }
 
-    function _next(uint256 id, Match storage game) private {
+    function _retire(Match storage game, uint8 seat) internal {
+        game.bankrupt[seat - 1] = true;
+        for (uint8 i = 0; i < 24; i++) {
+            if (game.owners[i] != seat) continue;
+            game.owners[i] = 0;
+            game.levels[i] = 0;
+        }
+    }
+
+    function _next(uint256 id, Match storage game) internal {
         uint8 surviving;
         uint8 last;
         for (uint8 i = 0; i < 4; i++) {
@@ -473,7 +481,7 @@ contract Mogul is ZamaEthereumConfig {
         }
     }
 
-    function _finish(uint256 id, Match storage game, uint8 winner) private {
+    function _finish(uint256 id, Match storage game, uint8 winner) internal virtual {
         game.phase = Phase.Complete;
         game.winner = winner;
         emit MatchCompleted(id, winner);
@@ -544,7 +552,7 @@ contract Mogul is ZamaEthereumConfig {
         return 300 + 55 * uint32(tile);
     }
 
-    function _game(uint256 id) private view returns (Match storage game) {
+    function _game(uint256 id) internal view returns (Match storage game) {
         game = games[id];
         if (game.seats == 0) revert InvalidAction();
     }

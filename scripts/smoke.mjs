@@ -10,7 +10,7 @@ try {
   await page.goto(url+"/app");
   await page.getByRole("heading",{name:"Game Modes"}).waitFor();
   await page.getByRole("button",{name:/Ranked Competitive/}).click();
-  await page.getByText("Competitive matches. This mode is planned for a future release.").waitFor();
+  await page.getByText(/Competitive matches\. This mode is planned for a future release\.|Compete in four-wallet Sepolia matches and climb the leaderboard with verified wins\./).waitFor();
   await page.getByRole("button",{name:/Classic Property/}).click();
   await page.keyboard.press("Control+k");
   await page.getByRole("textbox",{name:"Search MOGUL"}).fill("privacy");
@@ -71,7 +71,7 @@ try {
   assert.equal(await mobile.getByRole("navigation",{name:"Main navigation"}).getByRole("link",{name:"Play",exact:true}).isVisible(),true);
   if (process.env.MOGUL_SCREENSHOTS) await mobile.screenshot({path:process.env.MOGUL_SCREENSHOTS+"/mobile.png",fullPage:true});
   await mobile.goto(url+"/app/lobby");
-  await mobile.getByRole("heading",{name:"Sepolia deployment needed"}).waitFor();
+  await mobile.getByRole("heading",{name:/Sepolia deployment needed|Create a room/}).waitFor();
   assert.deepEqual(errors,[]);
   console.log("Desktop and mobile smoke passed: dashboard, search, 24-tile board, vault, roll, purchase, development, save, sealed practice auction and private trade.");
 } finally {

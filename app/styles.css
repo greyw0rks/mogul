@@ -425,3 +425,15 @@ form .button.full { justify-self:stretch; }
 @media(max-width:540px) {
   .portfolio-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+.ranked-queue { display:grid; grid-template-columns:minmax(0,1fr) minmax(190px,26%); gap:18px; align-items:center; }
+.ranked-queue img { width:100%; height:auto; aspect-ratio:5/3; object-fit:cover; border-radius:12px; }
+.ranked-queue-count { display:flex; align-items:center; gap:7px; font-weight:800; color:var(--primary-dark)!important; }
+.ranked-table { min-width:600px; }
+.ranked-table .pill { margin-left:7px; }
+.ranked-table td { font-variant-numeric:tabular-nums; }
+.ranked-table .ranked-self { background:var(--primary-soft); }
+@media(max-width:680px) {
+  .ranked-queue { grid-template-columns:1fr; }
+  .ranked-queue img { max-height:160px; }
+}

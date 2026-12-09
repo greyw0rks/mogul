@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, BookOpen, Building2, ChevronDown, Dice5, Gamepad2, Gavel, Handshake, House, Landmark, LockKeyhole, LogOut, Search, Settings, ShieldCheck, TrendingUp, Trophy, UsersRound, X } from "lucide-react";
+import { Ranked, RankedEntry } from "./Ranked";
 import { Empire } from "./Empire";
 import { WalletSetup } from "./WalletSetup";
 import { Dashboard, modes } from "./Dashboard";
@@ -11,7 +12,7 @@ import { Online, useWallet } from "./Online";
 import { QuickPlayLaunch } from "./QuickPlay";
 import { Practice } from "./Practice";
 import { cash, TILES } from "../lib/board";
-import { ACTIVE_ROOM_KEY, ACTIVE_ROOM_MODE_KEY, CONTRACT, readQuickMode, readRoom, roomQuery, type QuickMode } from "../lib/chain";
+import { ACTIVE_ROOM_KEY, ACTIVE_ROOM_MODE_KEY, CONTRACT, readRoomMode, readRoom, roomQuery, type RoomMode } from "../lib/chain";
 import { readPractice, type Match } from "../lib/practice";
 
 const destinations = [
@@ -66,15 +67,16 @@ function Heading({title,description}: {title:string;description:string}) {
   return <div className="page-heading"><div><h1>{title}</h1><p>{description}</p></div></div>;
 }
 
-function Play({match,room,quick,walletState}: {match:Match|null;room:bigint|null;quick:QuickMode;walletState:ReturnType<typeof useWallet>}) {
+function Play({match,room,quick,walletState}: {match:Match|null;room:bigint|null;quick:RoomMode;walletState:ReturnType<typeof useWallet>}) {
   return <main id="main" className="inner"><Heading title="Play MOGUL" description="Choose how you want to enter Emerald City."/>
     <QuickPlayLaunch walletState={walletState}/>
     <div className="screen-grid play-heading">
+      <RankedEntry/>
       <article className="card play-card"><img src="/art/city.webp" alt="Emerald City"/><div><span className="pill">Classic · Practice</span><h2>Play against AI</h2><p>Learn the board with three rivals. Your practice match is saved in this browser.</p><Link className="button primary" href="/app/match">{match?.phase==="complete"?"View Practice Result":match?"Resume Practice":"Start Practice"} <ArrowRight size={17}/></Link></div></article>
       <article className="card play-card"><img src="/art/corporate.webp" alt="City skyscrapers"/><div><span className="pill">Classic · Sepolia</span><h2>Play with friends</h2><p>Invite three wallets to a contract-enforced match. The economy uses Zama encryption.</p><Link className="button primary" href={room?`/app/lobby?${roomQuery(room,quick)}`:"/app/lobby"}>{room?"Resume Online Room":"Open Online Lobby"} <ArrowRight size={17}/></Link></div></article>
     </div>
     <div className="section-header play-heading"><h2>Planned modes</h2></div>
-    <div className="mode-grid planned">{modes.slice(1).map(({name,detail,art,icon:Icon})=><article className="mode-card" key={name}><img src={`/art/${art}.webp`} alt=""/><div><Icon size={20}/><span><strong>{name}</strong><small>{detail}</small></span></div></article>)}</div>
+    <div className="mode-grid planned">{modes.filter(mode=>!mode.supported).map(({name,detail,art,icon:Icon})=><article className="mode-card" key={name}><img src={`/art/${art}.webp`} alt=""/><div><Icon size={20}/><span><strong>{name}</strong><small>{detail}</small></span></div></article>)}</div>
   </main>;
 }
 
@@ -133,11 +135,10 @@ function SideScreen({section,match}: {section:string;match:Match|null}) {
         <div className="actions"><Link href="/app/match" className="button primary">Open Practice Match</Link><Link href="/app/lobby" className="button secondary">Find Online Room</Link></div></div></article>
     </main>;
   }
-  const arena = section==="competitive";
-  return <main id="main" className="inner"><Heading title={arena?"Competitive Arena":"Community"} description={arena?"Ranked seasons and tournaments.":"Invite friends to a table in Emerald City."}/>
-    <article className="card play-card compact-play"><img src={arena?"/art/ranked.webp":"/art/city.webp"} alt=""/><div>
-      <h2>{arena?"Ranked play is planned":"Play with three friends"}</h2><p>{arena?"Classic practice and Sepolia rooms are available in this build.":"Share an invite link from your Sepolia lobby so other players can join the match."}</p>
-      <Link href={arena?"/app/play":"/app/lobby"} className="button primary">{arena?"Browse Play Modes":"Open Online Lobby"} <ArrowRight size={17}/></Link></div></article>
+  return <main id="main" className="inner"><Heading title="Community" description="Invite friends to a table in Emerald City."/>
+    <article className="card play-card compact-play"><img src="/art/city.webp" alt=""/><div>
+      <h2>Play with three friends</h2><p>Share an invite link from your Sepolia lobby so other players can join the match.</p>
+      <Link href="/app/lobby" className="button primary">Open Online Lobby <ArrowRight size={16}/></Link></div></article>
   </main>;
 }
 
@@ -152,7 +153,7 @@ export function Launcher({section}: {section:string}) {
   const [match,setMatch] = useState<Match|null>(null);
   const [room,setRoom] = useState<bigint|null>(null);
   const [explicit,setExplicit] = useState<bigint|null>(null);
-  const [quick,setQuick] = useState<QuickMode>("");
+  const [quick,setQuick] = useState<RoomMode>("");
   const [practicePortfolio,setPracticePortfolio]=useState(false);
   const [startTile,setStartTile] = useState<number | undefined>(undefined);
   const walletState = useWallet();
@@ -162,12 +163,13 @@ export function Launcher({section}: {section:string}) {
     setMatch(readPractice());
     setExplicit(queryRoom);
     setPracticePortfolio(params.get("view")==="practice");
+    const explicitMode=params.get("ranked")==="1"?"ranked":params.get("quick");
     try {
-      const mode=queryRoom ? params.get("quick") : localStorage.getItem(ACTIVE_ROOM_MODE_KEY);
-      setQuick(readQuickMode(mode));
+      const mode=queryRoom ? explicitMode : localStorage.getItem(ACTIVE_ROOM_MODE_KEY);
+      setQuick(readRoomMode(mode));
       setRoom(queryRoom || readRoom(localStorage.getItem(ACTIVE_ROOM_KEY)));
     } catch {
-      setQuick(readQuickMode(params.get("quick")));
+      setQuick(readRoomMode(explicitMode));
       setRoom(queryRoom);
     }
     const tile = params.get("tile");
@@ -179,6 +181,7 @@ export function Launcher({section}: {section:string}) {
   const online = section==="lobby" || section==="match" && !!explicit || matchFeature && !!room;
   let content;
   if (section==="home") content=<Dashboard match={match}/>;
+  else if (section==="competitive") content=<Ranked walletState={walletState}/>;
   else if (section==="play") content=<Play match={match} room={room} quick={quick} walletState={walletState}/>;
   else if (section==="privacy") content=<Privacy/>;
   else if (section==="guide") content=<Guide/>;

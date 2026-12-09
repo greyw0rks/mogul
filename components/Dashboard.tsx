@@ -4,11 +4,12 @@ import Link from "next/link";
 import { ArrowRight, Bell, BookOpen, Building2, ChevronRight, CircleDollarSign, Clock3, Crown, Dice5, Gavel, Layers3, Play, ShieldCheck, Trophy, UsersRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cash, ROUNDS } from "../lib/board";
+import { RANKED_CONTRACT } from "../lib/chain";
 import { emptyProgress, readProgress, type Match } from "../lib/practice";
 
 export const modes = [
   { name: "Classic", detail: "Property domination", icon: Dice5, art: "classic", supported: true },
-  { name: "Ranked", detail: "Competitive matches", icon: Trophy, art: "ranked", supported: false },
+  { name: "Ranked", detail: "Competitive matches", icon: Trophy, art: "ranked", supported: Boolean(RANKED_CONTRACT) },
   { name: "Corporate Wars", detail: "Acquisitions and warfare", icon: Building2, art: "corporate", supported: false },
   { name: "Auction Wars", detail: "Confidential bidding", icon: Gavel, art: "auction", supported: false }
 ];
@@ -16,6 +17,7 @@ export const modes = [
 export function Dashboard({match}: {match: Match | null}) {
   const [selected, setSelected] = useState(0);
   const mode = modes[selected];
+  const ranked=mode.name==="Ranked"&&mode.supported;
   const [progress,setProgress] = useState(emptyProgress);
   useEffect(()=>{setProgress(readProgress());},[match]);
   const stats = [
@@ -75,9 +77,9 @@ export function Dashboard({match}: {match: Match | null}) {
         <Link href="/app/guide" className="city-media" aria-label="Explore Emerald City and learn how to play"><img src="/art/city.webp" alt="The Emerald City bank district"/><span><Play size={21} fill="currentColor"/></span></Link>
         <h2>Emerald City</h2>
         <span className="pill">{mode.name}</span>
-        <p>{mode.supported ? "Acquire properties, negotiate private deals and control key districts to build the most valuable empire." : `${mode.detail}. This mode is planned for a future release.`}</p>
+        <p>{ranked ? "Compete in four-wallet Sepolia matches and climb the leaderboard with verified wins." : mode.supported ? "Acquire properties, negotiate private deals and control key districts to build the most valuable empire." : `${mode.detail}. This mode is planned for a future release.`}</p>
         <div className="city-facts"><div><UsersRound/><strong>4</strong><small>Players</small></div><div><Clock3/><strong>8</strong><small>Rounds</small></div><div><Layers3/><strong>24</strong><small>Tiles</small></div></div>
-        <Link className="button primary full" href="/app/play">{mode.supported ? "Enter the City" : "Browse Playable Modes"} <ArrowRight size={19}/></Link>
+        <Link className="button primary full" href={ranked?"/app/competitive":"/app/play"}>{ranked?"Join Ranked":mode.supported ? "Enter the City" : "Browse Playable Modes"} <ArrowRight size={19}/></Link>
       </section>
     </aside>
   </div>;

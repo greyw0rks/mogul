@@ -8,6 +8,12 @@ For multiplayer, `contracts/Mogul.sol` owns the state machine, turn permissions,
 
 Turns flow through Roll, Buy when applicable, and Manage. The active player can open a city auction from Buy. After eight rounds, the match enters incremental scoring. Any wallet can advance an abandoned turn or finish the pending proof work.
 
+## Ranked matchmaking and standings
+
+The ranked deployment extends the Classic game with a separate onchain queue. Each wallet signs its own entry transaction. Expired entries are pruned before seating, and the fourth active entrant creates and seats all four players in the same transaction. A wallet with an unfinished ranked match cannot enter the queue again. A participant can concede during their turn once pending proof and auction work has cleared.
+
+Only ranked rooms invoke the standings update. The match finalizer increments each wallet's appearance count and the verified winner's win count in the same transaction as match completion. The browser reads paged counters at a common block, sorts by points and win rate, and highlights the connected wallet. Ranking uses wallet addresses and first-come matchmaking.
+
 ## Timed Quick Play
 
 The human seat starts each turn without a deadline. Only the human wallet can activate its current turn. Once activated, the deadline is the timestamp of the activation block plus 60 seconds and stays fixed through dice resolution and financial actions. Auctions initiated on that turn close by the same deadline. Settlement finishes before a pass so submitted bids and escrow are handled by the ordinary auction rules.

@@ -41,6 +41,14 @@ The Quick Play API and Vercel Queues worker limit requests to a signed room inte
 
 To reproduce the Quick Play build, keep `NEXT_PUBLIC_MOGUL_ADDRESS` set to the original Sepolia contract for existing room links. Keep `NEXT_PUBLIC_MOGUL_QUICK_WAIT_ADDRESS` set to the previous waiting-turn contract. Set `NEXT_PUBLIC_MOGUL_QUICK_TIMED_ADDRESS` to the timed Quick Play contract and `NEXT_PUBLIC_MOGUL_QUICK_PLAY=1`. Run `npm run build` and `node scripts/stage-quick-play.mjs <empty-directory>`. Deploy the staged directory to Vercel with `MOGUL_QUICK_PLAY_KEYS`, `MOGUL_QUICK_WAIT_CONTRACT` and `MOGUL_QUICK_TIMED_CONTRACT` configured. Use matching contract addresses in the frontend build and the server. The staging script configures the queue topic and its turn worker.
 
+### Ranked matchmaking
+
+Open the [Competitive Arena](https://mogul-hackathon-preview.vercel.app/app/competitive/) with a funded Sepolia wallet and choose **Join Ranked Queue**. The first four eligible wallets form a match in order of entry. A queue slot expires after 15 minutes, and **Leave Ranked Queue** removes it earlier. Reconnect the same wallet to recover the queue or open the assigned match. Ranked matches use the Classic board and standings start when a ranked match completes.
+
+The leaderboard reads the ranked contract's public counters and refreshes automatically. Wins are worth three points. Ties are ordered by win rate, then wallet address. A player can concede during their own turn between proof or auction settlements. Conceding counts as a loss once the match finishes. Private rooms, practice and Quick Play are outside these standings.
+
+Run `npm run compile` to export both contract ABIs. To deploy another ranked contract, set `MOGUL_DEPLOY_CONTRACT=RankedMogul` in the deployer's local environment and run `npm run deploy:sepolia`. Set `NEXT_PUBLIC_MOGUL_RANKED_ADDRESS` to the resulting address when building the site. Ranked room links carry `ranked=1`.
+
 ### View your Sepolia portfolio
 
 Open **My Empire** from the match navigation, or visit [My Empire](https://mogul-hackathon-preview.vercel.app/app/empire/) with your match wallet connected. The page uses onchain ownership and development data for the selected room. Choose **Practice** to see your browser-saved holdings. The **Private Vault** needs a separate wallet authorization to reveal your cash.

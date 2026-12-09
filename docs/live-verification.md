@@ -45,3 +45,14 @@ The browser test opened a timed Quick Play room on Sepolia and left the human se
 ## Live portfolio and wallet setup
 
 Browser verification compared My Empire against live Sepolia holdings on Classic and both Quick Play contract versions. It checked the wallet’s owned properties, levels, public valuation, room-aware links and room discovery in a new browser session. A simulated wallet exercised adding Sepolia, the zero-balance faucet step, and the funded Quick Play state. A mobile guest entered the practice match without a wallet. [My Empire](https://mogul-hackathon-preview.vercel.app/app/empire/) · [Play](https://mogul-hackathon-preview.vercel.app/app/play/)
+
+## Ranked Sepolia result
+
+Four separately signed wallet transactions produced the first ranked room. One wallet joined, left, rejoined, then reopened the assigned match in a fresh tab. The match included a verified Zama dice roll and ended after three active players conceded in turn. The guest leaderboard refreshed automatically with one played match per wallet and three points for the verified winner. Local FHEVM tests also exercise the normal eight-round scoring path and reject replayed results. [Competitive Arena](https://mogul-hackathon-preview.vercel.app/app/competitive/) · [Ranked test match](https://mogul-hackathon-preview.vercel.app/app/match/?room=1&ranked=1)
+
+| Step | Evidence |
+| --- | --- |
+| Ranked contract deployed | [RankedMogul on Sepolia](https://sepolia.etherscan.io/address/0x016502AebEa72B6C547835dF7Cf06Dfaa3c4D44b) |
+| Fourth wallet starts ranked room 1 | [Match creation transaction](https://sepolia.etherscan.io/tx/0xcf9c0fb89e115db905990c67810361b3a4da89b19ed5f5206767ce0787b9c448) |
+| Verify the dice roll | [Zama proof transaction](https://sepolia.etherscan.io/tx/0x38922d14f5b638ae60f1c3ea8416685407736dc2b365523dd69b3b21a5fe64e1) |
+| Finish and update standings in block 12304589 | [Ranked result transaction](https://sepolia.etherscan.io/tx/0x5fe4f35e832e165f6f0faf91f6815de36bf7d30ed21c620a51a51aa0c85418d6) |

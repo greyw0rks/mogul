@@ -4,11 +4,11 @@ import Link from "next/link";
 import { ArrowRight, Building2, Coins, Layers3, LockKeyhole, MapPin } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cash, DISTRICTS, propertyValue, TILES, tileRent } from "../lib/board";
-import { CONTRACT, findRecentRoom, readPortfolio, roomQuery, walletRoom, type QuickMode } from "../lib/chain";
+import { CONTRACT, findRecentRoom, readPortfolio, roomQuery, walletRoom, type RoomMode } from "../lib/chain";
 import type { Match } from "../lib/practice";
 import { WalletSetup, type WalletContext } from "./WalletSetup";
 
-type Destination = {id:bigint;mode:QuickMode};
+type Destination = {id:bigint;mode:RoomMode};
 type Snapshot = {destination:Destination;data:Awaited<ReturnType<typeof readPortfolio>>};
 type Route = "live" | "practice";
 
@@ -114,7 +114,7 @@ function LivePortfolio({address,explicit,saved}: {address:string;explicit:Destin
 }
 
 export function Empire({match,room,explicit,quick,view,walletState}: {
-  match:Match|null;room:bigint|null;explicit:bigint|null;quick:QuickMode;view:Route;walletState:WalletContext;
+  match:Match|null;room:bigint|null;explicit:bigint|null;quick:RoomMode;view:Route;walletState:WalletContext;
 }) {
   const {address}=walletState;
   return <main id="main" className="inner">

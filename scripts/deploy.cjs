@@ -3,10 +3,13 @@ const { ethers, network } = require("hardhat");
 async function main() {
   const [signer] = await ethers.getSigners();
   if (!signer) throw new Error("Set DEPLOYER_PRIVATE_KEY to a funded Sepolia deployer.");
-  const game = await ethers.deployContract("Mogul");
+  const contract = process.env.MOGUL_DEPLOY_CONTRACT || "Mogul";
+  if (!["Mogul","RankedMogul"].includes(contract)) throw new Error("Choose Mogul or RankedMogul.");
+  const game = await ethers.deployContract(contract);
   await game.waitForDeployment();
   console.log(JSON.stringify({
     network: network.name,
+    contract,
     address: await game.getAddress(),
     transaction: game.deploymentTransaction().hash
   }, null, 2));
