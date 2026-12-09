@@ -54,7 +54,7 @@ export function Dashboard({match}: {match: Match | null}) {
         </div>
       </section>
       <section>
-        <div className="section-header"><h2>Your Empire</h2>{match && <Link href="/app/empire">Practice stats <ChevronRight size={15}/></Link>}</div>
+        <div className="section-header"><h2>Your Empire</h2>{match && <Link href="/app/empire?view=practice">Practice stats <ChevronRight size={15}/></Link>}</div>
         <div className="stats">{stats.map(([Icon,label,value]) => <div className="stat" key={label}><Icon size={23}/><span>{label}</span><strong>{value}</strong></div>)}</div>
       </section>
       <section>

@@ -9,41 +9,50 @@ import { CityMusic, HumanTurn, LiveCityNews, TimedHumanTurn } from "./CityMoment
 import { QuickPlayStatus, useQuickRunner } from "./QuickPlay";
 import { MatchTitle, PropertyPanel } from "./Practice";
 import { cash, COLORS, DISTRICTS, TILES, upgradeCost } from "../lib/board";
-import { ACTIVE_ROOM_KEY, ACTIVE_ROOM_MODE_KEY, roomContract, roomQuery, type QuickMode, chainContract, connectWallet, connectedAddress, describe, fetchRoom, readRoom, reveal, seal, shortAddress, verifyRoom, wallet, writeAt, type Room } from "../lib/chain";
+import { roomContract, roomQuery, type QuickMode, chainContract, connectWallet, readWallet, rememberRoom, describe, fetchRoom, readRoom, reveal, seal, shortAddress, verifyRoom, wallet, writeAt, type Room, type WalletStatus } from "../lib/chain";
 
 const phases = { LOBBY:0, ROLL:1, BUY:2, MANAGE:3, AUCTION:4, SCORING:5, COMPLETE:6 };
 const jobs = ["", "Dice roll", "Property purchase", "Rent or city dues", "Development", "Auction winner", "Trade settlement", "Match winner"];
 const dealStates = ["Unknown","Open","Awaiting proof","Settled","Closed"];
 
 export function useWallet() {
-  const [address,setAddress] = useState("");
+  const [{address,status},setWallet] = useState<{address:string;status:WalletStatus}>({address:"",status:"loading"});
   useEffect(() => {
-    const injected = wallet();
     let active = true;
     let revision = 0;
+    let injected:ReturnType<typeof wallet>;
+    const events=["accountsChanged","chainChanged","connect","disconnect"];
     const change = () => {
       const sequence = ++revision;
-      connectedAddress().catch(()=>"").then(value=>{if (active && sequence===revision) setAddress(value);});
+      readWallet().catch(()=>({address:"",status:"disconnected" as const})).then(value=>{if (active && sequence===revision) setWallet(value);});
     };
-    change();
-    injected?.on?.("accountsChanged",change);
-    injected?.on?.("chainChanged",change);
-    injected?.on?.("connect",change);
-    injected?.on?.("disconnect",change);
+    const bind = () => {
+      const current=wallet();
+      if (current!==injected) {
+        for (const event of events) {
+          injected?.removeListener?.(event,change);
+          current?.on?.(event,change);
+        }
+        injected=current;
+      }
+      change();
+    };
+    bind();
+    window.addEventListener("ethereum#initialized",bind);
+    window.addEventListener("focus",bind);
     return () => {
       active=false;
-      injected?.removeListener?.("accountsChanged",change);
-      injected?.removeListener?.("chainChanged",change);
-      injected?.removeListener?.("connect",change);
-      injected?.removeListener?.("disconnect",change);
+      window.removeEventListener("ethereum#initialized",bind);
+      window.removeEventListener("focus",bind);
+      for (const event of events) injected?.removeListener?.(event,change);
     };
   },[]);
-  const connect = useCallback(async () => { await connectWallet(); setAddress(await connectedAddress()); },[]);
-  return {address,connect};
+  const connect = useCallback(async () => { await connectWallet(); setWallet(await readWallet()); },[]);
+  return {address,status,connect};
 }
 type WalletContext = ReturnType<typeof useWallet>;
 
-export function Online({section,walletState,roomId,quick=""}: { section:string;walletState:WalletContext;roomId:bigint|null;quick?:QuickMode }) {
+export function Online({section,walletState,roomId,quick="",startTile}: { section:string;walletState:WalletContext;roomId:bigint|null;quick?:QuickMode;startTile?:number }) {
   const router = useRouter();
   const {address,connect} = walletState;
   const [room,setRoom] = useState<Room | null>(null);
@@ -106,11 +115,8 @@ export function Online({section,walletState,roomId,quick=""}: { section:string;w
     return ()=>clearInterval(timer);
   },[isLive]);
   useEffect(()=>{
-    if (seat>=0 && roomId) {
-      localStorage.setItem(ACTIVE_ROOM_KEY,String(roomId));
-      localStorage.setItem(ACTIVE_ROOM_MODE_KEY,quick||"classic");
-    }
-  },[seat,roomId,quick]);
+    if (seat>=0 && roomId && address) rememberRoom(address,roomId,quick);
+  },[seat,roomId,quick,address]);
   useEffect(()=>{
     if (!toast) return;
     const timer = setTimeout(()=>setToast(""),4500);
@@ -200,7 +206,7 @@ export function Online({section,walletState,roomId,quick=""}: { section:string;w
     </section>
   </main>;
 
-  const id = selected ?? room.positions[room.turn];
+  const id = selected ?? startTile ?? room.positions[room.turn];
   const landed = TILES[room.positions[room.turn]];
   const available = !busy && !readError;
   const canPlay = available && !room.job && mine && !held && !timedOut && !room.bankrupt[seat];
@@ -288,15 +294,17 @@ export function Online({section,walletState,roomId,quick=""}: { section:string;w
       <div className="actions"><CityMusic/>{address ? <Link className="button secondary" href={url("lobby")}>Room Details</Link> : connectButton}</div>
     </MatchTitle>
     <nav className="tab-row" aria-label="Match navigation">
-      {[["match","Board"],["bank","Private Vault"],["auctions","Auction House"],["empire/deals","Deal Room"]].map(([route,label])=><Link className={section===route?"selected":""} href={url(route)} key={route}>{label}</Link>)}
+      {[["match","Board"],["empire","My Empire"],["bank","Private Vault"],["auctions","Auction House"],["empire/deals","Deal Room"]].map(([route,label])=><Link className={section===route?"selected":""} href={url(route)} key={route}>{label}</Link>)}
     </nav>
     {messages}{!complete&&<QuickPlayStatus runner={runner}/>}{proof}
     {timed&&mine&&!room.bankrupt[seat]&&room.phase>=phases.ROLL&&room.phase<=phases.AUCTION&&
       <TimedHumanTurn held={held} seconds={Math.max(0,Math.min(60,room.deadline-now))} busy={!available} onStart={startClock}/>}
     {section==="match"&&quick==="1"&&<HumanTurn ready={mine&&!room.bankrupt[seat]&&room.phase>=phases.ROLL&&room.phase<=phases.MANAGE} turn={room.turns} busy={Boolean(busy)}/>}
     {section==="bank" ? bank : section==="auctions" ? auctionPanel : section==="empire/deals" ? trade : complete
-      ? <section className="card panel results"><div className="result-art"><img src="/art/ranked.webp" alt=""/><Trophy size={52}/></div>
+      ? <><section className="card panel results"><div className="result-art"><img src="/art/ranked.webp" alt=""/><Trophy size={52}/></div>
         <div><h2>{room.winner===seat && seat>=0 ? "You win Emerald City!" : room.winner>=0 ? `${ownerLabel(room.winner)} wins Emerald City` : "Match complete"}</h2><p>The match contract verified the result. Final balances remain private.</p><Link className="button primary" href="/app/play">Back to Play</Link></div></section>
+        {startTile!==undefined&&<div className="play-heading"><PropertyPanel id={id} owner={room.owners[id]>=0?ownerLabel(room.owners[id]):undefined} level={room.levels[id]}/></div>}
+      </>
       : <>
         <div className="player-row">{room.players.map((p,i)=><div className={`player-card card ${room.turn===i?"current":""}`} key={i}>
           <span className="avatar" style={{background:COLORS[i]}}>{i+1}</span><div><strong>{ownerLabel(i)}</strong><small>{room.bankrupt[i]?"Bankrupt":room.turn===i?"Taking a turn":botAt(i)?.style??shortAddress(p)}</small></div>

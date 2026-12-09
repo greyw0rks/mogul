@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bot, Zap } from "lucide-react";
+import { ArrowRight, Bot, Zap } from "lucide-react";
 import { BrowserProvider } from "ethers";
 import { useCallback, useEffect, useState } from "react";
-import { ACTIVE_ROOM_KEY, ACTIVE_ROOM_MODE_KEY, CONTRACT, roomContract, roomQuery, type QuickMode, chainContract, connectedAddress, describe, wallet, writeAt } from "../lib/chain";
+import { CONTRACT, roomContract, roomQuery, type QuickMode, chainContract, connectedAddress, rememberRoom, describe, wallet, writeAt } from "../lib/chain";
+import { useSepoliaFunds, WalletFunding, WalletSetup, type WalletContext } from "./WalletSetup";
 import { quickIntent } from "../lib/quick-intent.mjs";
 
 export const QUICK_PLAY = process.env.NEXT_PUBLIC_MOGUL_QUICK_PLAY==="1";
@@ -16,7 +17,6 @@ const sessionKey=(room:bigint,address:string,mode:QuickMode="")=>`mogul-quick-${
 type BotSeat={id:string;name:string;style:string;address:string};
 type Intent={address:string;room:string;expires:number;signature:string};
 type Trigger="start"|"end"|"proof"|"auction"|"bid"|"timeout";
-type WalletState={address:string;connect:()=>Promise<void>};
 
 async function authorize(room:bigint,address:string,mode:QuickMode="") {
   const injected=wallet();
@@ -47,24 +47,23 @@ async function schedule(intent:Intent,trigger:Trigger,turn:number,mode:QuickMode
   }
 }
 
-export function QuickPlayLaunch({walletState}: {walletState:WalletState}) {
+export function QuickPlayLaunch({walletState}: {walletState:WalletContext}) {
   const router=useRouter();
   const [busy,setBusy]=useState(false);
   const [status,setStatus]=useState("");
   const [error,setError]=useState("");
+  const [gasNeeded,setGasNeeded]=useState(false);
+  const funds=useSepoliaFunds(walletState.address);
 
   async function start() {
-    if (busy) return;
+    if (busy || !walletState.address || funds.balance===0n || funds.balance===null&&!funds.failed) return;
     setBusy(true);
     setError("");
+    setGasNeeded(false);
     try {
       setStatus("Checking the bot seats.");
       const ready=await availability();
       if (!ready.available) throw new Error("One or more bots need Sepolia gas.");
-      if (!walletState.address) {
-        setStatus("Connect your Sepolia wallet.");
-        await walletState.connect();
-      }
       const address=await connectedAddress();
       if (!address) throw new Error("Switch your wallet to Sepolia.");
       if (ready.bots.some(bot=>bot.address.toLowerCase()===address.toLowerCase())) throw new Error("Use a human-controlled wallet to start Quick Play.");
@@ -92,9 +91,8 @@ export function QuickPlayLaunch({walletState}: {walletState:WalletState}) {
         if (!id) throw new Error("The room was confirmed but its ID could not be read.");
         localStorage.setItem(key,String(id));
       }
-      localStorage.setItem(ACTIVE_ROOM_KEY,String(id));
+      rememberRoom(address,id,mode);
       setStatus("Sign to authorize the bot runner.");
-      localStorage.setItem(ACTIVE_ROOM_MODE_KEY,mode||"classic");
       const savedIntent=mode?localStorage.getItem(sessionKey(id,address,mode)):null;
       const intent=savedIntent?JSON.parse(savedIntent) as Intent:await authorize(id,address,mode);
       if (mode) {
@@ -103,7 +101,9 @@ export function QuickPlayLaunch({walletState}: {walletState:WalletState}) {
       }
       router.push(`/app/match?${roomQuery(id,mode)}`);
     } catch (failure) {
-      setError(describe(failure));
+      const message=describe(failure);
+      setGasNeeded(/insufficient funds|needs Sepolia ETH/i.test(message));
+      setError(message);
     } finally {
       setBusy(false);
       setStatus("");
@@ -114,8 +114,13 @@ export function QuickPlayLaunch({walletState}: {walletState:WalletState}) {
   return <section className="card panel">
     <div className="eyeline"><Zap size={17}/> Classic · Sepolia</div>
     <h2>Quick Play</h2>
-    <p>Play a live Zama match against three Otari-profiled bots. Bring a Sepolia wallet with test ETH for your own moves.</p>
-    <button className="button primary" disabled={busy} onClick={()=>void start()}><Bot size={17}/> {busy?"Starting…":"Start Quick Play"}</button>
+    <p>Play a live Zama match against three bots. Room creation and moves use Sepolia test ETH.</p>
+    <WalletSetup walletState={walletState}/>
+    {walletState.address&&<WalletFunding key={walletState.address} address={walletState.address} state={funds} needed={gasNeeded}/>}
+    <div className="actions">
+      {walletState.address&&funds.balance!==0n&&<button className="button primary" disabled={busy||funds.balance===null&&!funds.failed} onClick={()=>void start()}><Bot size={17}/> {busy?"Starting…":"Start Quick Play"}</button>}
+      <Link className="button secondary" href="/app/match">Play without a wallet <ArrowRight size={16}/></Link>
+    </div>
     {status&&<p className="alert" role="status">{status}</p>}
     {error&&<p className="alert error" role="alert">{error}</p>}
   </section>;

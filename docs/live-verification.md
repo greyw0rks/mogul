@@ -41,3 +41,7 @@ The browser test opened a timed Quick Play room on Sepolia and left the human se
 | Human activates the 60-second turn | [Activation transaction](https://sepolia.etherscan.io/tx/0xa25db21d97fdd5b6f4d083f43f12b2cdcc2890461fa3ce96d986f45d03559ede) |
 | Server passes the expired human turn | [Pass transaction](https://sepolia.etherscan.io/tx/0x6ba3e1c157ad3a43b0102df98481e6b42c0f9f126df2349e7a79e1579774a953), mined 24 seconds after expiry |
 | Third bot returns control to the human | [Turn handoff](https://sepolia.etherscan.io/tx/0xff9002bf1ced8f8a9564e002601f350456b6887037d1e23489d36e49a81e93c9) |
+
+## Live portfolio and wallet setup
+
+Browser verification compared My Empire against live Sepolia holdings on Classic and both Quick Play contract versions. It checked the wallet’s owned properties, levels, public valuation, room-aware links and room discovery in a new browser session. A simulated wallet exercised adding Sepolia, the zero-balance faucet step, and the funded Quick Play state. A mobile guest entered the practice match without a wallet. [My Empire](https://mogul-hackathon-preview.vercel.app/app/empire/) · [Play](https://mogul-hackathon-preview.vercel.app/app/play/)

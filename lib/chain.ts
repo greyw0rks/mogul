@@ -1,4 +1,4 @@
-import { BrowserProvider, Contract, JsonRpcProvider, hexlify, isAddress, ZeroAddress, type Eip1193Provider, type TransactionReceipt } from "ethers";
+import { BrowserProvider, Contract, JsonRpcProvider, Interface, hexlify, isAddress, zeroPadValue, ZeroAddress, type Eip1193Provider, type TransactionReceipt } from "ethers";
 import abi from "./mogul.abi.json";
 
 export const SEPOLIA = 11155111;
@@ -12,6 +12,29 @@ export const QUICK_TIMED_CONTRACT = isAddress(timedBundled) && timedBundled !== 
 export type QuickMode = "" | "1" | "2";
 export const roomContract = (mode: QuickMode) => mode==="2" ? QUICK_TIMED_CONTRACT : mode==="1" ? QUICK_WAIT_CONTRACT : CONTRACT;
 export const roomQuery = (id: bigint, mode: QuickMode) => `room=${id}${mode?`&quick=${mode}`:""}`;
+export function readQuickMode(value: string | null): QuickMode {
+  return value==="2" ? "2" : value==="1" || value==="quick" ? "1" : "";
+}
+type PlayedRoom = { id:bigint; mode:QuickMode };
+export function rememberRoom(address: string, id: bigint, mode:QuickMode) {
+  try {
+    const key=address.toLowerCase();
+    localStorage.setItem(ACTIVE_ROOM_KEY,String(id));
+    localStorage.setItem(ACTIVE_ROOM_MODE_KEY,mode);
+    localStorage.setItem(`mogul-wallet-room-v1:${key}`,roomQuery(id,mode));
+  } catch {
+    // The explicit room URL still works when storage is unavailable.
+  }
+}
+export function walletRoom(address: string): PlayedRoom | null {
+  try {
+    const params=new URLSearchParams(localStorage.getItem(`mogul-wallet-room-v1:${address.toLowerCase()}`) || "");
+    const id=readRoom(params.get("room"));
+    return id ? {id,mode:readQuickMode(params.get("quick"))}:null;
+  } catch {
+    return null;
+  }
+}
 export const ACTIVE_ROOM_MODE_KEY = "mogul-online-room-mode";
 export const ACTIVE_ROOM_KEY = "mogul-online-room";
 const reader = new JsonRpcProvider(RPC, SEPOLIA, { staticNetwork: true });
@@ -19,11 +42,40 @@ const reader = new JsonRpcProvider(RPC, SEPOLIA, { staticNetwork: true });
 type Wallet = Eip1193Provider & { on?: (event: string, listener: () => void) => void; removeListener?: (event: string, listener: () => void) => void };
 export const wallet = () => (window as Window & {ethereum?:Wallet}).ethereum;
 
+const sepoliaHex="0xaa36a7";
+export type WalletStatus = "loading" | "missing" | "disconnected" | "wrong-network" | "connected";
+
+export async function readWallet() {
+  const injected=wallet();
+  if (!injected) return {address:"",status:"missing" as const};
+  const [accounts,chain] = await Promise.all([injected.request({method:"eth_accounts"}),injected.request({method:"eth_chainId"})]);
+  const address=(accounts as string[])[0] || "";
+  if (!address) return {address:"",status:"disconnected" as const};
+  return Number(chain)===SEPOLIA ? {address,status:"connected" as const} : {address:"",status:"wrong-network" as const};
+}
+
 export async function connectWallet() {
   const injected = wallet();
   if (!injected) throw new Error("Open MOGUL in a browser with an Ethereum wallet.");
-  await injected.request({method:"eth_requestAccounts"});
-  await injected.request({method:"wallet_switchEthereumChain",params:[{chainId:"0xaa36a7"}]});
+  const accounts=await injected.request({method:"eth_requestAccounts"}) as string[];
+  if (!accounts.length) throw new Error("Choose an account in your wallet.");
+  if (Number(await injected.request({method:"eth_chainId"}))===SEPOLIA) return;
+  const switchNetwork = () => injected.request({method:"wallet_switchEthereumChain",params:[{chainId:sepoliaHex}]});
+  try {
+    await switchNetwork();
+  } catch (failure) {
+    const error=failure as {code?:number;data?:{originalError?:{code?:number}}};
+    if (error.code!==4902 && error.data?.originalError?.code!==4902) throw failure;
+    await injected.request({method:"wallet_addEthereumChain",params:[{
+      chainId:sepoliaHex,chainName:"Ethereum Sepolia",nativeCurrency:{name:"Sepolia Ether",symbol:"ETH",decimals:18},
+      rpcUrls:[RPC],blockExplorerUrls:["https://sepolia.etherscan.io"]
+    }]});
+    if (Number(await injected.request({method:"eth_chainId"}))!==SEPOLIA) await switchNetwork();
+  }
+}
+
+export function readSepoliaFunds(address:string) {
+  return reader.getBalance(address);
 }
 export function chainContract(target = CONTRACT) {
   if (!target) throw new Error("A Sepolia contract has not been configured for this build.");
@@ -44,10 +96,25 @@ export async function writeAt(target: string, name: string, ...args: unknown[]):
 export const write = (name: string, ...args: unknown[]) => writeAt(CONTRACT,name,...args);
 
 export async function connectedAddress() {
-  const injected = wallet();
-  if (!injected) return "";
-  const [accounts, chain] = await Promise.all([injected.request({method:"eth_accounts"}),injected.request({method:"eth_chainId"})]);
-  return Number(chain)===SEPOLIA ? ((accounts as string[])[0] || "") : "";
+  return (await readWallet()).address;
+}
+
+export async function findRecentRoom(address: string): Promise<PlayedRoom|null> {
+  const modes: QuickMode[]=["","1","2"];
+  const contracts=modes.map(mode=>({mode,target:roomContract(mode)})).filter(entry=>entry.target);
+  if (!contracts.length) return null;
+  const event=new Interface(abi).getEvent("PlayerJoined");
+  if (!event) throw new Error("Room membership events are unavailable.");
+  const tip=await reader.getBlockNumber();
+  const batchSize=500;
+  const results=await Promise.all(Array.from({length:6},(_,i)=>reader.getLogs({
+    address:contracts.map(entry=>entry.target),
+    fromBlock:Math.max(0,tip-((i+1)*batchSize)+1),toBlock:Math.max(0,tip-i*batchSize),
+    topics:[event.topicHash,null,zeroPadValue(address,32)]
+  })));
+  const latest=results.flat().sort((a,b)=>b.blockNumber-a.blockNumber||b.index-a.index)[0];
+  const entry=latest&&contracts.find(item=>item.target.toLowerCase()===latest.address.toLowerCase());
+  return entry ? {id:BigInt(latest.topics[1]),mode:entry.mode}:null;
 }
 
 async function setupRelayer() {
@@ -99,6 +166,16 @@ export function readRoom(value: string | null) {
   return value && /^[1-9]\d{0,19}$/.test(value) ? BigInt(value) : null;
 }
 
+function matchHoldings(view: {owners:Iterable<bigint>;levels:Iterable<bigint>}) {
+  return {owners:Array.from(view.owners,value=>Number(value)-1),levels:Array.from(view.levels,Number)};
+}
+
+export async function readPortfolio(id:bigint,mode:QuickMode) {
+  const view=await chainContract(roomContract(mode)).viewMatch(id);
+  return {...matchHoldings(view),players:Array.from(view.players) as string[],phase:Number(view.phase),
+    round:Math.floor(Number(view.turns)/4)+1};
+}
+
 export async function fetchRoom(id: bigint, address: string, dealPage: number | null, target = CONTRACT) {
   const contract = chainContract(target);
   const blockTag = await reader.getBlockNumber();
@@ -121,8 +198,8 @@ export async function fetchRoom(id: bigint, address: string, dealPage: number | 
   }));
   return {
     players, positions:Array.from(view.positions,Number),
-    bankrupt:Array.from(view.bankrupt) as boolean[], owners:Array.from(view.owners,value=>Number(value)-1),
-    levels:Array.from(view.levels,Number), seats:Number(view.seats), turn:Number(view.turn)-1,
+    bankrupt:Array.from(view.bankrupt) as boolean[], ...matchHoldings(view),
+    seats:Number(view.seats), turn:Number(view.turn)-1,
     turns:Number(view.turns), winner:Number(view.winner)-1, dice:Number(view.lastDice), phase:Number(view.phase),
     deadline:Number(view.deadline), job:Number(job.kind), jobHandle:job.handle as string,
     auction:{tile:Number(auction?.tile ?? 0), mask:Number(auction?.submittedMask ?? 0), resolved:Boolean(auction?.resolved),
