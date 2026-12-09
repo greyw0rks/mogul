@@ -4,7 +4,7 @@ import { runJob, QuickError } from "../server/quick-play.mjs";
 class WaitingForChain extends Error {}
 
 export default queue.handleNodeCallback(async (job,metadata)=>{
-  if (!job || !/^[1-9]\d{0,18}$/.test(job.room) || typeof job.host!=="string" || !["start","end","proof","auction","bid"].includes(job.trigger)) return;
+  if (!job || !/^[1-9]\d{0,18}$/.test(job.room) || typeof job.host!=="string" || !["start","end","proof","auction","bid","timeout"].includes(job.trigger)) return;
   const state=await runJob(job);
   if (state==="wait") throw new WaitingForChain();
   if (state==="continue") {

@@ -90,7 +90,7 @@ describe("MOGUL · Zama FHEVM integration", function() {
     await assert.rejects(game.resolve(1,proof.abiEncodedClearValues,proof.decryptionProof));
   });
 
-  it("reserves the bot seats and keeps an unattended Quick Play human turn open", async () => {
+  it("holds a Quick Play turn until the human starts it, then lets anyone pass it after 60 seconds", async () => {
     const bots=players.slice(1);
     const maxDeadline=(1n<<64n)-1n;
     await game.createQuickMatch(bots.map(bot=>bot.address));
@@ -102,19 +102,69 @@ describe("MOGUL · Zama FHEVM integration", function() {
     await network.provider.send("evm_increaseTime",[3600]);
     await network.provider.send("evm_mine");
     await assert.rejects(game.connect(outsider).endTurn(2));
+    await assert.rejects(game.roll(2));
+    await assert.rejects(game.connect(outsider).startQuickTurn(2,0));
+    await assert.rejects(game.startQuickTurn(2,4));
+
+    const receipt=await (await game.startQuickTurn(2,0)).wait();
+    const started=await ethers.provider.getBlock(receipt.blockNumber);
+    assert.equal((await game.viewMatch(2)).deadline,BigInt(started.timestamp+60));
+    await assert.rejects(game.startQuickTurn(2,0));
+    await assert.rejects(game.connect(outsider).endTurn(2));
+
+    await network.provider.send("evm_setNextBlockTimestamp",[started.timestamp+61]);
+    await game.connect(outsider).endTurn(2);
+    const view=await game.viewMatch(2);
+    assert.equal(view.turn,2n);
+    assert.equal(view.turns,1n);
+    assert.ok(view.deadline<maxDeadline);
+  });
+
+  it("keeps the original 60-second cutoff through dice, auction settlement, and the next turn", async () => {
+    const bots=players.slice(1);
+    await game.createQuickMatch(bots.map(bot=>bot.address));
+    for (const bot of bots) await game.connect(bot).joinMatch(2);
 
     let view;
     do {
-      await game.roll(2);
-      const {handle}=await game.pendingJob(2);
-      const proof=await fhevm.publicDecrypt([handle]);
-      await game.resolve(2,proof.abiEncodedClearValues,proof.decryptionProof);
+      await game.startQuickTurn(2,(await game.viewMatch(2)).turns);
+      const cutoff=(await game.viewMatch(2)).deadline;
+      do {
+        await game.roll(2);
+        const {handle}=await game.pendingJob(2);
+        const proof=await fhevm.publicDecrypt([handle]);
+        await game.resolve(2,proof.abiEncodedClearValues,proof.decryptionProof);
+        view=await game.viewMatch(2);
+      } while (view.phase===1n);
+      assert.equal(view.deadline,cutoff);
+      if (view.phase===2n) break;
+      const pending=await game.pendingJob(2);
+      if (pending.kind!==0n) {
+        const proof=await fhevm.publicDecrypt([pending.handle]);
+        await game.resolve(2,proof.abiEncodedClearValues,proof.decryptionProof);
+      }
+      await game.endTurn(2);
+      for (const bot of bots) {
+        await network.provider.send("evm_increaseTime",[181]);
+        await game.connect(bot).endTurn(2);
+      }
       view=await game.viewMatch(2);
-    } while (view.phase===1n);
-    await game.endTurn(2);
-    view=await game.viewMatch(2);
-    assert.equal(view.turn,2n);
-    assert.ok(view.deadline<maxDeadline);
+      assert.equal(view.deadline,(1n<<64n)-1n);
+    } while (view.turns<28n);
+
+    assert.equal(view.phase,2n);
+    const cutoff=view.deadline;
+    await game.openAuction(2);
+    assert.equal((await game.viewMatch(2)).deadline,cutoff);
+    await network.provider.send("evm_setNextBlockTimestamp",[Number(cutoff)+1]);
+    await game.requestAuction(2);
+    const {handle}=await game.pendingJob(2);
+    const proof=await fhevm.publicDecrypt([handle]);
+    await game.resolve(2,proof.abiEncodedClearValues,proof.decryptionProof);
+    await game.releaseBid(2);
+    assert.equal((await game.viewMatch(2)).deadline,cutoff);
+    await game.connect(outsider).endTurn(2);
+    assert.equal((await game.viewMatch(2)).turn,2n);
   });
 
   it("charges an encrypted purchase and development only after verified affordability", async () => {

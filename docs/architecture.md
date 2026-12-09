@@ -8,6 +8,12 @@ For multiplayer, `contracts/Mogul.sol` owns the state machine, turn permissions,
 
 Turns flow through Roll, Buy when applicable, and Manage. The active player can open a city auction from Buy. After eight rounds, the match enters incremental scoring. Any wallet can advance an abandoned turn or finish the pending proof work.
 
+## Timed Quick Play
+
+The human seat starts each turn without a deadline. Only the human wallet can activate its current turn. Once activated, the deadline is the timestamp of the activation block plus 60 seconds and stays fixed through dice resolution and financial actions. Auctions initiated on that turn close by the same deadline. Settlement finishes before a pass so submitted bids and escrow are handled by the ordinary auction rules.
+
+The UI queues the timeout before requesting the activation transaction. The worker checks the onchain deadline and the original turn number before submitting an expired pass. It resolves any pending public proof or auction settlement, then advances the bot turns. The next human turn has a fresh activation requirement. Timed Quick Play uses the `quick=2` room link. Classic and earlier Quick Play links retain their original contracts.
+
 ## Cash and access
 
 Each seat has a separate euint32 cash ciphertext initialized from a unique random operand and the starting balance. Every update grants persistent ACL access to the contract and that seat's wallet. Public getters return opaque handles. The relayer opens balances for their owners after EIP-712 authorization. Online plaintext stays in browser memory, scoped to the wallet and displayed handle.

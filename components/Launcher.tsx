@@ -9,7 +9,7 @@ import { Online, useWallet } from "./Online";
 import { QuickPlayLaunch } from "./QuickPlay";
 import { Practice } from "./Practice";
 import { cash, TILES, tileRent } from "../lib/board";
-import { ACTIVE_ROOM_KEY, ACTIVE_ROOM_MODE_KEY, CONTRACT, describe, readRoom, shortAddress } from "../lib/chain";
+import { ACTIVE_ROOM_KEY, ACTIVE_ROOM_MODE_KEY, CONTRACT, describe, readRoom, roomQuery, shortAddress, type QuickMode } from "../lib/chain";
 import { readPractice, type Match } from "../lib/practice";
 
 const destinations = [
@@ -64,12 +64,12 @@ function Heading({title,description}: {title:string;description:string}) {
   return <div className="page-heading"><div><h1>{title}</h1><p>{description}</p></div></div>;
 }
 
-function Play({match,room,quick,walletState}: {match:Match|null;room:bigint|null;quick:boolean;walletState:ReturnType<typeof useWallet>}) {
+function Play({match,room,quick,walletState}: {match:Match|null;room:bigint|null;quick:QuickMode;walletState:ReturnType<typeof useWallet>}) {
   return <main id="main" className="inner"><Heading title="Play MOGUL" description="Choose how you want to enter Emerald City."/>
     <QuickPlayLaunch walletState={walletState}/>
     <div className="screen-grid play-heading">
       <article className="card play-card"><img src="/art/city.webp" alt="Emerald City"/><div><span className="pill">Classic · Practice</span><h2>Play against AI</h2><p>Learn the board with three rivals. Your practice match is saved in this browser.</p><Link className="button primary" href="/app/match">{match?.phase==="complete"?"View Practice Result":match?"Resume Practice":"Start Practice"} <ArrowRight size={17}/></Link></div></article>
-      <article className="card play-card"><img src="/art/corporate.webp" alt="City skyscrapers"/><div><span className="pill">Classic · Sepolia</span><h2>Play with friends</h2><p>Invite three wallets to a contract-enforced match. The economy uses Zama encryption.</p><Link className="button primary" href={room?`/app/lobby?room=${room}${quick?"&quick=1":""}`:"/app/lobby"}>{room?"Resume Online Room":"Open Online Lobby"} <ArrowRight size={17}/></Link></div></article>
+      <article className="card play-card"><img src="/art/corporate.webp" alt="City skyscrapers"/><div><span className="pill">Classic · Sepolia</span><h2>Play with friends</h2><p>Invite three wallets to a contract-enforced match. The economy uses Zama encryption.</p><Link className="button primary" href={room?`/app/lobby?${roomQuery(room,quick)}`:"/app/lobby"}>{room?"Resume Online Room":"Open Online Lobby"} <ArrowRight size={17}/></Link></div></article>
     </div>
     <div className="section-header play-heading"><h2>Planned modes</h2></div>
     <div className="mode-grid planned">{modes.slice(1).map(({name,detail,art,icon:Icon})=><article className="mode-card" key={name}><img src={`/art/${art}.webp`} alt=""/><div><Icon size={20}/><span><strong>{name}</strong><small>{detail}</small></span></div></article>)}</div>
@@ -120,12 +120,12 @@ function Privacy() {
   </main>;
 }
 
-function SideScreen({section,match,room}: {section:string;match:Match|null;room:bigint|null}) {
+function SideScreen({section,match,room,quick}: {section:string;match:Match|null;room:bigint|null;quick:QuickMode}) {
   const [visible,setVisible] = useState(false);
   if (section==="empire") {
     const owned = TILES.filter(t=>match?.owners[t.id]===0);
     return <main id="main" className="inner"><Heading title="My Empire" description="Explore properties you own in your practice match."/>
-      <div className="actions"><Link className="button primary" href="/app/match">{match?"Open Practice Match":"Start Practice"}</Link><Link className="button secondary" href={room?`/app/empire/deals?room=${room}`:"/app/empire/deals"}>Deal Room <ArrowRight size={16}/></Link></div>
+      <div className="actions"><Link className="button primary" href="/app/match">{match?"Open Practice Match":"Start Practice"}</Link><Link className="button secondary" href={room?`/app/empire/deals?${roomQuery(room,quick)}`:"/app/empire/deals"}>Deal Room <ArrowRight size={16}/></Link></div>
       {owned.length ? <div className="screen-grid play-heading">{owned.map(t=><article className="card panel" key={t.id}><h2>{t.name}</h2><p>Level {match!.levels[t.id]+1} · Rent {cash(tileRent(t.id,match!.levels[t.id]))}</p><Link className="button secondary" href={`/app/match?tile=${t.id}`}>View Property</Link></article>)}</div> :
         <div className="card panel empty play-heading"><Building2/><h2>No properties yet</h2><p>Roll the dice and buy an unowned property to begin your portfolio.</p></div>}
     </main>;
@@ -166,7 +166,7 @@ export function Launcher({section}: {section:string}) {
   const [match,setMatch] = useState<Match|null>(null);
   const [room,setRoom] = useState<bigint|null>(null);
   const [explicit,setExplicit] = useState<bigint|null>(null);
-  const [quick,setQuick] = useState(false);
+  const [quick,setQuick] = useState<QuickMode>("");
   const [startTile,setStartTile] = useState<number | undefined>(undefined);
   const walletState = useWallet();
   const onSave = useCallback((game: Match)=>setMatch(game),[]);
@@ -175,8 +175,9 @@ export function Launcher({section}: {section:string}) {
     setMatch(readPractice());
     setExplicit(queryRoom);
     try {
+      const mode=queryRoom ? params.get("quick") : localStorage.getItem(ACTIVE_ROOM_MODE_KEY);
+      setQuick(mode==="2"?"2":mode==="1"||mode==="quick"?"1":"");
       setRoom(queryRoom || readRoom(localStorage.getItem(ACTIVE_ROOM_KEY)));
-      setQuick(queryRoom ? params.get("quick")==="1" : localStorage.getItem(ACTIVE_ROOM_MODE_KEY)==="quick");
     } catch {
       setRoom(queryRoom);
     }
@@ -194,8 +195,8 @@ export function Launcher({section}: {section:string}) {
   else if (section==="guide") content=<Guide/>;
   else if (section==="settings") content=<SettingsPage walletState={walletState}/>;
   else if (!ready) content=<main className="inner" id="main"><p role="status">Loading MOGUL…</p></main>;
-  else if (online) content=<Online key={`${section}/${explicit || room}/${quick}`} quick={quick&&(section!=="lobby"||!!explicit)} section={section} walletState={walletState} roomId={section==="lobby"?explicit:explicit || room}/>;
+  else if (online) content=<Online key={`${section}/${explicit || room}/${quick}`} quick={section!=="lobby"||explicit?quick:""} section={section} walletState={walletState} roomId={section==="lobby"?explicit:explicit || room}/>;
   else if (section==="match") content=<Practice key={startTile??"default"} initial={match} onSave={onSave} startTile={startTile}/>;
-  else content=<SideScreen section={section} match={match} room={room}/>;
+  else content=<SideScreen section={section} match={match} room={room} quick={quick}/>;
   return <div className={section==="home"?"shell home-shell":"shell"}><Suspense fallback={null}><MatchQuery sync={sync}/></Suspense><a href="#main" className="skip">Skip to content</a><Rail section={section}/><div className="shell-content"><Header address={walletState.address} section={section}/>{content}</div></div>;
 }

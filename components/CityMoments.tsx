@@ -32,6 +32,18 @@ export function CityMusic() {
   </div>;
 }
 
+export function TimedHumanTurn({held,seconds,busy,onStart}: {held:boolean;seconds:number;busy:boolean;onStart:()=>void}) {
+  if (held) return <aside className="city-pop your-turn-pop" role="status">
+    <span className="city-pop-icon"><Zap size={19}/></span>
+    <div><strong>Your turn</strong><small>Play Turn starts your 60-second timer.</small></div>
+    <button type="button" className="button primary" disabled={busy} onClick={onStart}>{busy?"Starting…":"Play Turn"}</button>
+  </aside>;
+  return <div className="turn-clock" data-low={seconds<=10} aria-label="60-second turn countdown" role="timer">
+    <Clock3 size={17}/><strong>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")}</strong>
+    {seconds===0&&<small>Passing your turn…</small>}
+  </div>;
+}
+
 export function HumanTurn({ready,turn,busy}: {ready:boolean;turn:number;busy:boolean}) {
   const [started,setStarted]=useState<number|null>(null);
   const [seconds,setSeconds]=useState(60);

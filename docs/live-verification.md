@@ -30,3 +30,14 @@ Room 1 completed with seat 1 as the winner.
 The balance owner could decrypt their own balance, and a different wallet was denied. The seller and buyer could decrypt the same deal price, while a third wallet was denied. The auction selected the highest eligible sealed bid and refunded losing funds. Each result was checked against the live contract.
 
 The match used four dedicated test wallets. The hosted room and wallet-authorized views were checked in a browser.
+
+## Timed Quick Play
+
+The browser test opened a timed Quick Play room on Sepolia and left the human seat idle for over one minute. The turn advanced only after the player confirmed **Play Turn**, the 60-second deadline expired, and the server submitted an expired pass. The tab was closed before expiry. All three bot seats rolled and completed their turns. A fresh tab showed **Play Turn** on the next human turn. [Open the test room](https://mogul-hackathon-preview.vercel.app/app/match/?room=1&quick=2)
+
+| Step | Evidence |
+| --- | --- |
+| Timed contract deployment | [Sepolia contract](https://sepolia.etherscan.io/address/0x28463e25496BA4Be515D3b11A24e5A87642Af38c) |
+| Human activates the 60-second turn | [Activation transaction](https://sepolia.etherscan.io/tx/0xa25db21d97fdd5b6f4d083f43f12b2cdcc2890461fa3ce96d986f45d03559ede) |
+| Server passes the expired human turn | [Pass transaction](https://sepolia.etherscan.io/tx/0x6ba3e1c157ad3a43b0102df98481e6b42c0f9f126df2349e7a79e1579774a953), mined 24 seconds after expiry |
+| Third bot returns control to the human | [Turn handoff](https://sepolia.etherscan.io/tx/0xff9002bf1ced8f8a9564e002601f350456b6887037d1e23489d36e49a81e93c9) |

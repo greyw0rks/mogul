@@ -5,11 +5,11 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Building2, Copy, Dice5, Gavel, Handshake, Landmark, LockKeyhole, ShieldCheck, Trophy, Wallet } from "lucide-react";
 import { Board } from "./Board";
-import { CityMusic, HumanTurn, LiveCityNews } from "./CityMoments";
+import { CityMusic, HumanTurn, LiveCityNews, TimedHumanTurn } from "./CityMoments";
 import { QuickPlayStatus, useQuickRunner } from "./QuickPlay";
 import { MatchTitle, PropertyPanel } from "./Practice";
 import { cash, COLORS, DISTRICTS, TILES, upgradeCost } from "../lib/board";
-import { ACTIVE_ROOM_KEY, ACTIVE_ROOM_MODE_KEY, CONTRACT, QUICK_WAIT_CONTRACT, chainContract, connectWallet, connectedAddress, describe, fetchRoom, readRoom, reveal, seal, shortAddress, verifyRoom, wallet, writeAt, type Room } from "../lib/chain";
+import { ACTIVE_ROOM_KEY, ACTIVE_ROOM_MODE_KEY, roomContract, roomQuery, type QuickMode, chainContract, connectWallet, connectedAddress, describe, fetchRoom, readRoom, reveal, seal, shortAddress, verifyRoom, wallet, writeAt, type Room } from "../lib/chain";
 
 const phases = { LOBBY:0, ROLL:1, BUY:2, MANAGE:3, AUCTION:4, SCORING:5, COMPLETE:6 };
 const jobs = ["", "Dice roll", "Property purchase", "Rent or city dues", "Development", "Auction winner", "Trade settlement", "Match winner"];
@@ -43,7 +43,7 @@ export function useWallet() {
 }
 type WalletContext = ReturnType<typeof useWallet>;
 
-export function Online({section,walletState,roomId,quick=false}: { section:string;walletState:WalletContext;roomId:bigint|null;quick?:boolean }) {
+export function Online({section,walletState,roomId,quick=""}: { section:string;walletState:WalletContext;roomId:bigint|null;quick?:QuickMode }) {
   const router = useRouter();
   const {address,connect} = walletState;
   const [room,setRoom] = useState<Room | null>(null);
@@ -67,13 +67,15 @@ export function Online({section,walletState,roomId,quick=false}: { section:strin
   const balanceHandle = seat>=0 ? room?.balanceHandles[seat] : undefined;
   const clearBalance = balanceHandle && !maskCash ? opened[priceKey(balanceHandle)] : undefined;
   const mine = room?.turn===seat;
-  const target = quick ? QUICK_WAIT_CONTRACT : CONTRACT;
+  const target = roomContract(quick);
+  const timed = quick==="2";
+  const held = Boolean(timed && mine && room && room.deadline===Number((1n<<64n)-1n));
   const isLive = Boolean(roomId && target);
-  const timedOut = Boolean(room && now>room.deadline);
+  const timedOut = Boolean(room && (timed&&mine?now>=room.deadline:now>room.deadline));
   const runner = useQuickRunner(roomId,address,room?.phase,quick);
   const botAt = (index: number) => runner.team.find(bot=>bot.address.toLowerCase()===room?.players[index]?.toLowerCase());
   const ownerLabel = (index: number) => index === seat ? "You" : botAt(index)?.name??`Player ${index+1}`;
-  const url = (route: string) => `/app/${route}?room=${roomId}${quick?"&quick=1":""}`;
+  const url = (route: string) => roomId?`/app/${route}?${roomQuery(roomId,quick)}`:`/app/${route}`;
 
   useEffect(() => {
     setOpened({});
@@ -106,7 +108,7 @@ export function Online({section,walletState,roomId,quick=false}: { section:strin
   useEffect(()=>{
     if (seat>=0 && roomId) {
       localStorage.setItem(ACTIVE_ROOM_KEY,String(roomId));
-      localStorage.setItem(ACTIVE_ROOM_MODE_KEY,quick?"quick":"classic");
+      localStorage.setItem(ACTIVE_ROOM_MODE_KEY,quick||"classic");
     }
   },[seat,roomId,quick]);
   useEffect(()=>{
@@ -201,7 +203,11 @@ export function Online({section,walletState,roomId,quick=false}: { section:strin
   const id = selected ?? room.positions[room.turn];
   const landed = TILES[room.positions[room.turn]];
   const available = !busy && !readError;
-  const canPlay = available && !room.job && mine && !timedOut && !room.bankrupt[seat];
+  const canPlay = available && !room.job && mine && !held && !timedOut && !room.bankrupt[seat];
+  const startClock = () => perform("Starting your turn",async()=>{
+    await runner.enqueue("timeout",room.turns);
+    await writeAt(target,"startQuickTurn",roomId,room.turns);
+  });
   const bank = <section className="card panel vault-mini"><div className="eyeline"><Landmark size={17}/> Private Vault</div>
     <strong>{clearBalance!==undefined ? cash(clearBalance) : "••••••"}</strong>
     <p>{seat>=0 ? "Authorize this wallet to view your current match balance." : "Connect the wallet for your seat to open your vault."}</p>
@@ -285,7 +291,9 @@ export function Online({section,walletState,roomId,quick=false}: { section:strin
       {[["match","Board"],["bank","Private Vault"],["auctions","Auction House"],["empire/deals","Deal Room"]].map(([route,label])=><Link className={section===route?"selected":""} href={url(route)} key={route}>{label}</Link>)}
     </nav>
     {messages}{!complete&&<QuickPlayStatus runner={runner}/>}{proof}
-    {section==="match"&&quick&&<HumanTurn ready={mine&&!room.bankrupt[seat]&&room.phase>=phases.ROLL&&room.phase<=phases.MANAGE} turn={room.turns} busy={Boolean(busy)}/>}
+    {timed&&mine&&!room.bankrupt[seat]&&room.phase>=phases.ROLL&&room.phase<=phases.AUCTION&&
+      <TimedHumanTurn held={held} seconds={Math.max(0,Math.min(60,room.deadline-now))} busy={!available} onStart={startClock}/>}
+    {section==="match"&&quick==="1"&&<HumanTurn ready={mine&&!room.bankrupt[seat]&&room.phase>=phases.ROLL&&room.phase<=phases.MANAGE} turn={room.turns} busy={Boolean(busy)}/>}
     {section==="bank" ? bank : section==="auctions" ? auctionPanel : section==="empire/deals" ? trade : complete
       ? <section className="card panel results"><div className="result-art"><img src="/art/ranked.webp" alt=""/><Trophy size={52}/></div>
         <div><h2>{room.winner===seat && seat>=0 ? "You win Emerald City!" : room.winner>=0 ? `${ownerLabel(room.winner)} wins Emerald City` : "Match complete"}</h2><p>The match contract verified the result. Final balances remain private.</p><Link className="button primary" href="/app/play">Back to Play</Link></div></section>
@@ -303,7 +311,7 @@ export function Online({section,walletState,roomId,quick=false}: { section:strin
               {canPlay && room.phase===phases.ROLL && <button className="button primary" onClick={()=>send("Requesting dice","roll",roomId)}><Dice5 size={18}/> Roll Dice</button>}
               {canPlay && room.phase===phases.BUY && <>{!room.triedPurchase && <button className="button primary" onClick={()=>send("Checking purchase","buy",roomId)}>Buy for {cash(landed.price)}</button>}
                 <button className="button secondary" onClick={()=>send("Opening auction","openAuction",roomId)}><Gavel size={17}/> Auction</button></>}
-              {address && !room.job && room.phase<=phases.MANAGE && (timedOut || mine && room.phase>=phases.BUY) && <button className="button secondary" disabled={!available} onClick={()=>send("Advancing turn","endTurn",roomId)}>{timedOut?"Advance Expired Turn":room.phase===phases.BUY?"Pass":"End Turn"}</button>}
+              {address && !room.job && room.phase<=phases.MANAGE && ((timedOut && !(timed&&mine)) || mine && !timedOut && room.phase>=phases.BUY) && <button className="button secondary" disabled={!available} onClick={()=>send("Advancing turn","endTurn",roomId)}>{timedOut?"Advance Expired Turn":room.phase===phases.BUY?"Pass":"End Turn"}</button>}
             </div></section></div>
           <aside className="match-side"><LiveCityNews room={room} label={ownerLabel}/>{bank}{auction ? auctionPanel : <PropertyPanel id={id} owner={room.owners[id]>=0?ownerLabel(room.owners[id]):undefined} level={room.levels[id]}>
             {canPlay && room.phase===phases.MANAGE && room.owners[id]===seat && room.levels[id]<4 && <button className="button primary full" onClick={()=>send("Checking development","upgrade",roomId,id)}><Building2 size={16}/> Develop · {cash(upgradeCost(id,room.levels[id]))}</button>}

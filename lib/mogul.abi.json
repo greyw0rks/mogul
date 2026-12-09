@@ -379,6 +379,31 @@
       {
         "indexed": true,
         "internalType": "uint8",
+        "name": "turns",
+        "type": "uint8"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint64",
+        "name": "deadline",
+        "type": "uint64"
+      }
+    ],
+    "name": "QuickTurnActivated",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "gameId",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint8",
         "name": "seat",
         "type": "uint8"
       },
@@ -439,6 +464,19 @@
   {
     "inputs": [],
     "name": "OFFER_TIME",
+    "outputs": [
+      {
+        "internalType": "uint64",
+        "name": "",
+        "type": "uint64"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "QUICK_TURN_TIME",
     "outputs": [
       {
         "internalType": "uint64",
@@ -877,6 +915,24 @@
       }
     ],
     "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint8",
+        "name": "expectedTurn",
+        "type": "uint8"
+      }
+    ],
+    "name": "startQuickTurn",
+    "outputs": [],
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {

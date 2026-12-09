@@ -5,41 +5,42 @@ import { useRouter } from "next/navigation";
 import { Bot, Zap } from "lucide-react";
 import { BrowserProvider } from "ethers";
 import { useCallback, useEffect, useState } from "react";
-import { ACTIVE_ROOM_KEY, ACTIVE_ROOM_MODE_KEY, CONTRACT, QUICK_WAIT_CONTRACT, chainContract, connectedAddress, describe, wallet, writeAt } from "../lib/chain";
+import { ACTIVE_ROOM_KEY, ACTIVE_ROOM_MODE_KEY, CONTRACT, roomContract, roomQuery, type QuickMode, chainContract, connectedAddress, describe, wallet, writeAt } from "../lib/chain";
 import { quickIntent } from "../lib/quick-intent.mjs";
 
 export const QUICK_PLAY = process.env.NEXT_PUBLIC_MOGUL_QUICK_PLAY==="1";
 const api="/api/quick-play";
-const resumeKey=(address:string,durable=false)=>`mogul-quick-${durable?"wait-":""}room-${address.toLowerCase()}`;
-const sessionKey=(room:bigint,address:string,durable=false)=>`mogul-quick-${durable?"wait-":""}session-${room}-${address.toLowerCase()}`;
+const modeKey=(mode:QuickMode)=>mode==="2"?"timed-":mode==="1"?"wait-":"";
+const resumeKey=(address:string,mode:QuickMode="")=>`mogul-quick-${modeKey(mode)}room-${address.toLowerCase()}`;
+const sessionKey=(room:bigint,address:string,mode:QuickMode="")=>`mogul-quick-${modeKey(mode)}session-${room}-${address.toLowerCase()}`;
 type BotSeat={id:string;name:string;style:string;address:string};
 type Intent={address:string;room:string;expires:number;signature:string};
-type Trigger="start"|"end"|"proof"|"auction"|"bid";
+type Trigger="start"|"end"|"proof"|"auction"|"bid"|"timeout";
 type WalletState={address:string;connect:()=>Promise<void>};
 
-async function authorize(room:bigint,address:string,durable=false) {
+async function authorize(room:bigint,address:string,mode:QuickMode="") {
   const injected=wallet();
-  const target=durable?QUICK_WAIT_CONTRACT:CONTRACT;
+  const target=roomContract(mode);
   if (!injected || !target) throw new Error("Connect a Sepolia wallet to Quick Play.");
   const signer=await new BrowserProvider(injected).getSigner(address);
-  const expires=durable?0:Math.floor(Date.now()/1000)+7200;
+  const expires=mode?0:Math.floor(Date.now()/1000)+7200;
   const intent={address,room:String(room),expires};
   const signature=await signer.signMessage(quickIntent({...intent,origin:location.origin,contract:target}));
   const data={...intent,signature};
-  const store=durable?localStorage:sessionStorage;
-  store.setItem(sessionKey(room,address,durable),JSON.stringify(data));
+  const store=mode?localStorage:sessionStorage;
+  store.setItem(sessionKey(room,address,mode),JSON.stringify(data));
   return data;
 }
 
-async function availability():Promise<{available:boolean;bots:BotSeat[];contract:string;waitingTurns?:boolean}> {
+async function availability():Promise<{available:boolean;bots:BotSeat[];contract:string;waitingTurns?:boolean;timedTurns?:boolean}> {
   const response=await fetch(api,{cache:"no-store",signal:AbortSignal.timeout(12000)});
   if (!response.ok) throw new Error("Quick Play is temporarily unavailable.");
   return response.json();
 }
 
-async function schedule(intent:Intent,trigger:Trigger,turn:number) {
+async function schedule(intent:Intent,trigger:Trigger,turn:number,mode:QuickMode) {
   const response=await fetch(api,{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({...intent,trigger,turn}),signal:AbortSignal.timeout(15000)});
+    body:JSON.stringify({...intent,trigger,turn,contract:roomContract(mode)}),signal:AbortSignal.timeout(15000)});
   if (!response.ok) {
     const body=await response.json().catch(()=>null);
     throw new Error(body?.error||"Could not queue the bot turns. Try again.");
@@ -67,10 +68,10 @@ export function QuickPlayLaunch({walletState}: {walletState:WalletState}) {
       const address=await connectedAddress();
       if (!address) throw new Error("Switch your wallet to Sepolia.");
       if (ready.bots.some(bot=>bot.address.toLowerCase()===address.toLowerCase())) throw new Error("Use a human-controlled wallet to start Quick Play.");
-      const durable=Boolean(ready.waitingTurns);
-      const target=durable?QUICK_WAIT_CONTRACT:CONTRACT;
+      const mode:QuickMode=ready.timedTurns?"2":ready.waitingTurns?"1":"";
+      const target=roomContract(mode);
       if (!target || ready.contract.toLowerCase()!==target.toLowerCase()) throw new Error("Quick Play is being updated.");
-      const key=resumeKey(address,durable);
+      const key=resumeKey(address,mode);
       const saved=localStorage.getItem(key);
       let id=saved&&/^[1-9]\d{0,18}$/.test(saved)?BigInt(saved):null;
       const contract=chainContract(target);
@@ -82,7 +83,7 @@ export function QuickPlayLaunch({walletState}: {walletState:WalletState}) {
       }
       if (!id) {
         setStatus("Confirm room creation in your wallet.");
-        const receipt=durable?await writeAt(target,"createQuickMatch",ready.bots.map(bot=>bot.address)):await writeAt(target,"createMatch");
+        const receipt=mode?await writeAt(target,"createQuickMatch",ready.bots.map(bot=>bot.address)):await writeAt(target,"createMatch");
         for (const log of receipt.logs) {
           if (log.address.toLowerCase()!==target.toLowerCase()) continue;
           const event=contract.interface.parseLog({topics:[...log.topics],data:log.data});
@@ -93,14 +94,14 @@ export function QuickPlayLaunch({walletState}: {walletState:WalletState}) {
       }
       localStorage.setItem(ACTIVE_ROOM_KEY,String(id));
       setStatus("Sign to authorize the bot runner.");
-      localStorage.setItem(ACTIVE_ROOM_MODE_KEY,durable?"quick":"classic");
-      const savedIntent=durable?localStorage.getItem(sessionKey(id,address,true)):null;
-      const intent=savedIntent?JSON.parse(savedIntent) as Intent:await authorize(id,address,durable);
-      if (durable) {
+      localStorage.setItem(ACTIVE_ROOM_MODE_KEY,mode||"classic");
+      const savedIntent=mode?localStorage.getItem(sessionKey(id,address,mode)):null;
+      const intent=savedIntent?JSON.parse(savedIntent) as Intent:await authorize(id,address,mode);
+      if (mode) {
         setStatus("Starting the server bot crew.");
-        await schedule(intent,"start",0);
+        await schedule(intent,"start",0,mode);
       }
-      router.push(`/app/match?room=${id}${durable?"&quick=1":""}`);
+      router.push(`/app/match?${roomQuery(id,mode)}`);
     } catch (failure) {
       setError(describe(failure));
     } finally {
@@ -120,7 +121,8 @@ export function QuickPlayLaunch({walletState}: {walletState:WalletState}) {
   </section>;
 }
 
-export function useQuickRunner(room:bigint|null,address:string,phase:number|undefined,durable=false) {
+export function useQuickRunner(room:bigint|null,address:string,phase:number|undefined,mode:QuickMode="") {
+  const durable=Boolean(mode);
   const [team,setTeam]=useState<BotSeat[]>([]);
   const [intent,setIntent]=useState<Intent|null>(null);
   const [known,setKnown]=useState(false);
@@ -136,15 +138,15 @@ export function useQuickRunner(room:bigint|null,address:string,phase:number|unde
   useEffect(()=>{
     if (!QUICK_PLAY || !room || !address) return;
     try {
-      const saved=(durable?localStorage:sessionStorage).getItem(sessionKey(room,address,durable));
-      const expected=localStorage.getItem(resumeKey(address,durable))===String(room);
+      const saved=(durable?localStorage:sessionStorage).getItem(sessionKey(room,address,mode));
+      const expected=localStorage.getItem(resumeKey(address,mode))===String(room);
       if (expected||saved) setKnown(true);
       if (saved) {
         const value=JSON.parse(saved) as Intent;
         if (durable||value.expires>Math.floor(Date.now()/1000)) setIntent(value);
       }
     } catch {}
-  },[room,address,durable]);
+  },[room,address,durable,mode]);
   useEffect(()=>{
     if (durable || !QUICK_PLAY || !intent || !room || !address || phase===6 ||
         intent.address.toLowerCase()!==address.toLowerCase() || intent.room!==String(room)) return;
@@ -192,17 +194,17 @@ export function useQuickRunner(room:bigint|null,address:string,phase:number|unde
   const enqueue=useCallback(async(trigger:Trigger,turn:number)=>{
     if (!room || !address || !durable) return;
     const valid=intent?.room===String(room)&&intent.address.toLowerCase()===address.toLowerCase();
-    const grant=valid?intent:await authorize(room,address,true);
+    const grant=valid?intent:await authorize(room,address,mode);
     if (!valid) setIntent(grant);
-    await schedule(grant,trigger,turn);
-  },[address,durable,intent,room]);
-  return {team,active,known:known||durable,durable,message,problem,authorizing,resume,enqueue};
+    await schedule(grant,trigger,turn,mode);
+  },[address,durable,intent,mode,room]);
+  return {team,active,known:known||durable,durable,timed:mode==="2",message,problem,authorizing,resume,enqueue};
 }
 
 export function QuickPlayStatus({runner}: {runner:ReturnType<typeof useQuickRunner>}) {
   if (!runner.known) return null;
   return <section aria-label="Quick Play bots" className="card panel proof">
-    <div><strong><Bot size={16}/> Quick Play</strong><small aria-live="polite">{runner.problem||runner.message||(runner.durable?"Bots play on the server. Your turn stays open when you leave.":"Preparing the three bot seats.")}</small></div>
+    <div><strong><Bot size={16}/> Quick Play</strong><small aria-live="polite">{runner.problem||runner.message||(runner.timed?"Bots play on the server. Your timer starts when you confirm Play Turn.":runner.durable?"Bots play on the server. Your turn stays open when you leave.":"Preparing the three bot seats.")}</small></div>
     {!runner.durable&&!runner.active&&<button className="button secondary" disabled={runner.authorizing} onClick={()=>void runner.resume()}>Resume Bots</button>}
     {(runner.durable||runner.active)&&<span className="pill">Sepolia</span>}
   </section>;

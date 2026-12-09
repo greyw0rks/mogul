@@ -54,7 +54,7 @@ function viewBots(team) {
   return team.map(({id,name,style,wallet})=>({id,name,style,address:wallet.address}));
 }
 
-function service(address,queued) {
+function service(address,queued,timed=false) {
   const game=new Contract(address,abi,provider);
   const locks=new Set();
   function requireIntent(input,origin,now) {
@@ -75,7 +75,7 @@ function service(address,queued) {
   async function availableBots() {
     const team=bots();
     const balances=await Promise.all(team.map(bot=>provider.getBalance(bot.wallet.address)));
-    return { bots:viewBots(team), waitingTurns:queued, available:balances.every(balance=>balance>=minimumGas), chainId:chain.chainId, contract:address };
+    return { bots:viewBots(team), waitingTurns:queued, timedTurns:timed, available:balances.every(balance=>balance>=minimumGas), chainId:chain.chainId, contract:address };
   }
 
   async function broadcast(bot,method,args) {
@@ -244,7 +244,7 @@ function service(address,queued) {
     const {room,host}=requireIntent(input,origin,now);
     const {trigger,turn}=input;
     const start=trigger==="start";
-    if (!["start","end","proof","auction","bid"].includes(trigger) || !Number.isInteger(turn) || turn<0 || turn>32) {
+    if (!["start","end","proof","auction","bid",...(timed?["timeout"]:[])].includes(trigger) || !Number.isInteger(turn) || turn<0 || turn>32) {
       throw new QuickError(400,"Invalid Quick Play handoff.");
     }
     const team=bots();
@@ -255,7 +255,7 @@ function service(address,queued) {
     if (!start && (Number(view.turns)!==turn || view.turn!==1n || view.phase===6n)) {
       throw new QuickError(409,"The game has already advanced. Refresh the room state.");
     }
-    return {room:String(room),host,trigger,turn,watchUntil:now+300,stopAt:now+2700};
+    return {room:String(room),host,trigger,turn,contract:address,watchUntil:now+300,stopAt:now+2700};
   }
   async function runJob(job) {
     const room=BigInt(job.room);
@@ -265,7 +265,19 @@ function service(address,queued) {
     const human=view.turn===1n;
     const turn=Number(view.turns);
     const now=Math.floor(Date.now()/1000);
-    if (job.trigger==="end") {
+    if (job.trigger==="timeout") {
+      if (!timed) return "done";
+      if (human && turn===job.turn && view.phase<5n) {
+        if (view.deadline===(1n<<64n)-1n) return now<job.watchUntil?"wait":"done";
+        const head=await provider.getBlock("latest");
+        if (!head || BigInt(head.timestamp)<=view.deadline) return "wait";
+        if (view.phase<4n && (await game.pendingJob(room)).kind===0n) {
+          await broadcast(team[0],"endTurn",[room]);
+          return "continue";
+        }
+      }
+      if (human && turn>=job.turn+4 && view.phase<5n) return "done";
+    } else if (job.trigger==="end") {
       if (turn===job.turn && human) return now<job.watchUntil?"wait":"done";
       if (turn>=job.turn+4 && human) return "done";
     } else if (job.trigger!=="start") {
@@ -285,17 +297,28 @@ function service(address,queued) {
 }
 
 const legacy=service(legacyAddress,false);
-const quickAddress=process.env.MOGUL_QUICK_WAIT_CONTRACT;
-const durable=quickAddress&&isAddress(quickAddress)?service(getAddress(quickAddress),true):null;
+function configuredService(name,timed) {
+  const address=process.env[name];
+  return address&&isAddress(address)?{address:getAddress(address),game:service(getAddress(address),true,timed)}:null;
+}
+const durable=configuredService("MOGUL_QUICK_WAIT_CONTRACT",false);
+const timed=configuredService("MOGUL_QUICK_TIMED_CONTRACT",true);
 
-export const availableBots=()=>(durable??legacy).availableBots();
+function quickService(address) {
+  if (!address) return durable?.game;
+  return [timed,durable].find(entry=>entry?.address.toLowerCase()===String(address).toLowerCase())?.game;
+}
+
+export const availableBots=()=>(timed?.game??durable?.game??legacy).availableBots();
 export const quickStep=(input,origin)=>legacy.quickStep(input,origin);
 export function prepareJob(input,origin) {
-  if (!durable) throw new QuickError(503,"Background Quick Play is unavailable.");
-  return durable.prepareJob(input,origin);
+  const game=quickService(input?.contract);
+  if (!game) throw new QuickError(503,"Background Quick Play is unavailable.");
+  return game.prepareJob(input,origin);
 }
 export function runJob(job) {
-  if (!durable) throw new QuickError(503,"Background Quick Play is unavailable.");
-  return durable.runJob(job);
+  const game=quickService(job.contract);
+  if (!game) throw new QuickError(503,"Background Quick Play is unavailable.");
+  return game.runJob(job);
 }
 export { QuickError };
