@@ -1,0 +1,71 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { act, newMatch, worth, type Match } from "../lib/practice.ts";
+import { ROUNDS, START_CASH, TILES, tileRent, upgradeCost } from "../lib/board.ts";
+
+test("the original board has 24 unique tiles and buys, upgrades, and charges upgraded rent", () => {
+  assert.equal(TILES.length,24);
+  assert.equal(new Set(TILES.map(t=>t.name)).size,24);
+  let game = act(newMatch(),{type:"roll",dice:[1,2]});
+  assert.equal(game.players[0].position,3);
+  assert.equal(game.phase,"buy");
+  game = act(game,{type:"buy"});
+  assert.equal(game.players[0].cash,START_CASH-TILES[3].price);
+  assert.equal(game.owners[3],0);
+  game = act(game,{type:"upgrade",tile:3});
+  assert.equal(game.levels[3],1);
+  assert.equal(game.players[0].cash,START_CASH-TILES[3].price-upgradeCost(3,0));
+  game = act(act(game,{type:"end"}),{type:"roll",dice:[1,2]});
+  assert.equal(game.players[1].cash,START_CASH-tileRent(3,1));
+  assert.equal(game.stats.rent,tileRent(3,1));
+});
+
+test("practice auctions enforce reserve and spend only the winner's bid", () => {
+  let game = act(act(newMatch(),{type:"roll",dice:[1,2]}),{type:"auction"});
+  assert.equal(game.phase,"auction");
+  assert.equal(act(game,{type:"bid",amount:1}),game);
+  assert.equal(act(game,{type:"bid",amount:START_CASH+1}),game);
+  game = act(game,{type:"bid",amount:900});
+  assert.equal(game.owners[3],0);
+  assert.equal(game.players[0].cash,START_CASH-900);
+  assert.deepEqual(game.players.slice(1).map(p=>p.cash),[START_CASH,START_CASH,START_CASH]);
+  assert.equal(game.auction,null);
+});
+
+test("trade preserves property level and transfers the payment exactly once", () => {
+  let game = act(act(newMatch(),{type:"roll",dice:[1,2]}),{type:"buy"});
+  game = act(game,{type:"upgrade",tile:3});
+  const price = 500;
+  const sellerBefore = game.players[0].cash;
+  game = act(game,{type:"trade",tile:3,buyer:1,amount:price});
+  assert.equal(game.owners[3],1);
+  assert.equal(game.levels[3],1);
+  assert.equal(game.players[0].cash,sellerBefore+price);
+  assert.equal(game.players[1].cash,START_CASH-price);
+  assert.equal(act(game,{type:"trade",tile:3,buyer:1,amount:price}),game);
+});
+
+test("mandatory dues consume remaining cash and release the bankrupt player's property", () => {
+  const game = newMatch();
+  game.players[0].position=6;
+  game.players[0].cash=100;
+  game.owners[6]=0;
+  game.levels[6]=3;
+  const after=act(game,{type:"roll",dice:[1,2]});
+  assert.equal(after.players[0].cash,0);
+  assert.equal(after.players[0].out,true);
+  assert.equal(after.owners[6],-1);
+  assert.equal(after.levels[6],0);
+});
+
+test("eight full rounds resolve one winner with deterministic tie-breaking", () => {
+  let game: Match = newMatch();
+  for (let i=0;i<4*ROUNDS;i++) {
+    game=act(act(game,{type:"roll",dice:[1,1]}),{type:"end"});
+  }
+  assert.equal(game.phase,"complete");
+  assert.equal(game.turns,4*ROUNDS);
+  assert.equal(game.winner,0);
+  assert.equal(worth(game,0),worth(game,1));
+  assert.equal(act(game,{type:"roll",dice:[1,1]}),game);
+});

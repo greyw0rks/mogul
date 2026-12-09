@@ -1,0 +1,33 @@
+# Architecture
+
+## Game state and authority
+
+Practice uses the reducer in `lib/practice.ts`. The browser stores its current match and completed-match counters. The 24-tile board layout and economic parameters live in `lib/board.ts`.
+
+For multiplayer, `contracts/Mogul.sol` owns the state machine, turn permissions, ownership and deadlines. Browsers read the same block-tagged Sepolia state and submit transactions with their wallets. The contract has no owner privilege to modify a match. Invite links contain a public room number; each wallet may join once per room.
+
+Turns flow through Roll, Buy when applicable, and Manage. The active player can open a city auction from Buy. After eight rounds, the match enters incremental scoring. Any wallet can advance an abandoned turn or finish the pending proof work.
+
+## Cash and access
+
+Each seat has a separate euint32 cash ciphertext initialized from a unique random operand and the starting balance. Every update grants persistent ACL access to the contract and that seat's wallet. Public getters return opaque handles. The relayer opens balances for their owners after EIP-712 authorization. Online plaintext stays in browser memory, scoped to the wallet and displayed handle.
+
+Bankruptcy clears property claims, resets property development levels and transfers available cash toward the mandatory payment. A verified affordability flag gates each purchase, upgrade and payment.
+
+## Randomness and results
+
+An encrypted 32-bit random value carries two independent 16-bit draws. The contract rejects out-of-range samples and verifies the KMS proof before moving the player. The pending ciphertext binds the proof to the room's current action. Financial operations expose only the outcome needed by the game rules.
+
+## Auctions
+
+The browser encrypts the bid and generates an input proof. The contract checks reserve and affordability, reserves eligible cash and ranks competing bids. The seat code is the only ranking value the contract makes publicly decryptable. The first-price winner pays their escrow and receives the property. Losing escrow is refunded at most one seat per transaction.
+
+## Deals
+
+The seller offers one property for a confidential cash price. The contract shares access to the asking price with the buyer and seller. Acceptance verifies the recipient, ownership and expiry. The match prevents concurrent balance and asset mutations during proof resolution, then executes the cash transfer and ownership change atomically. If payment is unaffordable, the offer closes. Counterparties, property, timing and outcomes are public chain metadata.
+
+## Limits and verification
+
+The Hardhat suite covers private balance and trade ACLs, replay protection, deterministic ties, timeout progression, sealed reserves and winning-seat publication. It asserts the documented devnet budgets of 20 million aggregate and 5 million sequential HCU per tested transaction. Live budgets and latency require Sepolia measurement. [Zama HCU guide](https://docs.zama.org/protocol/solidity-guides/development-guide/hcu)
+
+Players can observe ownership, positions, bid participation, bankruptcy, and the affordability of specific attempted actions. Combined with known game prices and taxes, these facts may reveal clues about a rival's cash. Successful trades and auctions publish no secret payment amount. Older ciphertexts remain decryptable by the wallets originally authorized for those values. Each transaction requires testnet gas.

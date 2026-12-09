@@ -1,0 +1,119 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { ArrowRight, Building2, Dice5, Gavel, Handshake, Landmark, LockKeyhole, Trophy } from "lucide-react";
+import { Board } from "./Board";
+import { cash, DISTRICTS, ROUNDS, TILES, tileRent, upgradeCost } from "../lib/board";
+import { act, botAction, dice, newMatch, readPractice, storePractice, worth, type Action, type Match } from "../lib/practice";
+
+export function MatchTitle({turns, label, children}: {turns?: number; label: string; children?: React.ReactNode}) {
+  return <div className="page-heading"><div><span className="pill">{label}</span><h1>Emerald City</h1>
+    {turns !== undefined && <p>Classic · Round {Math.min(ROUNDS, Math.floor(turns/4)+1)} of {ROUNDS}</p>}</div>{children}</div>;
+}
+
+export function PropertyPanel({id, owner, level, children}: {id: number; owner?: string; level: number; children?: React.ReactNode}) {
+  const tile = TILES[id], district = DISTRICTS[tile.district];
+  return <section className="card panel property">
+    <div className="eyeline"><i style={{background:district.color}}/>{tile.property ? district.name : "City tile"}</div>
+    <h2>{tile.name}</h2>
+    {tile.property ? <><dl className="property-data"><div><dt>Owner</dt><dd>{owner || "City"}</dd></div><div><dt>{owner ? "Development" : "List price"}</dt><dd>{owner ? `Level ${level+1} of 5` : cash(tile.price)}</dd></div><div><dt>Rent</dt><dd>{cash(tileRent(id,level))}</dd></div></dl>{children}</>
+      : <p>{id===0 ? "Collect M$ 350 each time you pass Headquarters." : tile.bonus>0 ? `Collect ${cash(tile.bonus)} when you land here.` : tile.bonus<0 ? `Pay ${cash(-tile.bonus)} when you land here.` : "Take a breather. Your turn has no payment here."}</p>}
+  </section>;
+}
+
+export function Practice({initial, onSave, startTile}: {initial: Match | null; onSave: (game: Match) => void; startTile?: number}) {
+  const [game,setGame] = useState(() => initial || readPractice() || newMatch());
+  const [detail,setDetail] = useState<number | null>(startTile ?? null);
+  const [amount,setAmount] = useState("");
+  const [trade,setTrade] = useState(false);
+  const [tradeBuyer,setTradeBuyer] = useState(1);
+  const [notice,setNotice] = useState("");
+  const [showCash,setShowCash] = useState(false);
+  const [reset,setReset] = useState(false);
+  const [rolling,setRolling] = useState(false);
+  const mine = game.turn === 0, player = game.players[game.turn];
+  const id = detail ?? player.position;
+  const landed = TILES[player.position];
+  const auction = game.auction;
+  const reserve = auction ? Math.floor(TILES[auction.tile].price / 2) : 0;
+
+  useEffect(() => { storePractice(game); onSave(game); }, [game,onSave]);
+  useEffect(() => {
+    if (mine || game.phase==="complete" || game.phase==="auction") return;
+    const timer = setTimeout(() => {
+      setDetail(null);
+      setRolling(false);
+      setGame(previous => act(previous,botAction(previous)));
+    }, game.phase==="roll" ? 660 : 1000);
+    return () => clearTimeout(timer);
+  }, [game,mine]);
+  useEffect(() => {
+    if (!rolling) return;
+    const timer = setTimeout(() => { setGame(old => act(old,{type:"roll",dice:dice()})); setDetail(null); setRolling(false); }, 540);
+    return () => clearTimeout(timer);
+  },[rolling]);
+
+  function dispatch(action: Action) {
+    const next = act(game,action);
+    if (next===game) { setNotice("This move is unavailable. Check your funds, the active turn, and the property rules."); return; }
+    setNotice("");
+    setGame(next);
+  }
+  return <main id="main" className="inner">
+    <MatchTitle turns={game.turns} label="Local practice"><Link className="button secondary" href="/app/play">Back to Lobby</Link></MatchTitle>
+    {game.phase === "complete" ? <section className="card panel results">
+      <div className="result-art"><img src="/art/ranked.webp" alt=""/><Trophy size={52}/></div>
+      <div><h2>{game.winner===0 ? "You built the biggest empire!" : game.winner===null ? "The match ended in a draw" : `${game.players[game.winner].name} wins Emerald City`}</h2>
+        <p>Cash and developed property values determine the final standings.</p>
+        <ol>{game.players.map((p,i) => ({p,i,value:worth(game,i)})).sort((a,b) => Number(a.p.out)-Number(b.p.out) || b.value-a.value || a.i-b.i).map(({p,value}) => <li key={p.name}><strong>{p.name}</strong><span>{p.out ? "Bankrupt" : cash(value)}</span></li>)}</ol>
+        <button className="button primary" onClick={()=>{setGame(newMatch());setDetail(null);setNotice("");}}>Play Again <ArrowRight size={18}/></button>
+      </div>
+    </section> : <>
+      <div className="player-row">{game.players.map((p,i) => <div className={`player-card card ${i===game.turn?"current":""}`} key={p.name}>
+        <span className="avatar" style={{background:p.color}}>{p.name[0]}</span><div><strong>{p.name}</strong><small>{p.out ? "Bankrupt" : i===game.turn ? "Taking a turn" : i===0 ? "Human" : "AI rival"}</small></div>
+      </div>)}</div>
+      <div className="match-grid">
+        <div>
+          <div className="card board-card"><Board owners={game.owners} levels={game.levels} positions={game.players.map(p=>p.out ? -1 : p.position)} active={game.turn} tile={id} onSelect={tile=>{setDetail(tile);setTrade(false);setNotice("");}}/>
+            <div className="legend">{DISTRICTS.map(d=><span key={d.name}><i style={{background:d.color}}/>{d.name}</span>)}</div>
+          </div>
+          <section className="card panel game-dock" aria-label="Turn actions">
+            <div><strong>{mine ? game.phase==="roll" ? "Your turn" : game.phase==="buy" ? landed.name : game.phase==="auction" ? "Auction in progress" : "Manage your empire" : `${player.name}’s turn`}</strong>
+              <small aria-live="polite">{game.log[0]}</small></div>
+            {(rolling || game.dice) && <div aria-label={game.dice ? `Dice: ${game.dice.join(" and ")}` : "Rolling dice"} className={`dice ${rolling?"rolling":""}`}>{(game.dice || [1,1]).map((n,i)=><span key={i}>{n}</span>)}</div>}
+            <div className="actions">
+              {mine && game.phase==="roll" && <button className="button primary" disabled={rolling} onClick={()=>setRolling(true)}><Dice5 size={19}/> {rolling ? "Rolling…" : "Roll Dice"}</button>}
+              {mine && game.phase==="buy" && <><button className="button primary" disabled={player.cash<landed.price} onClick={()=>dispatch({type:"buy"})}>Buy for {cash(landed.price)}</button><button className="button secondary" onClick={()=>{setAmount("");dispatch({type:"auction"});}}><Gavel size={17}/> Auction</button></>}
+              {mine && (game.phase==="buy" || game.phase==="manage") && <button className={`button ${game.phase==="manage"?"primary":"quiet"}`} onClick={()=>{dispatch({type:"end"});setDetail(null);setTrade(false);}}>{game.phase==="buy"?"Pass":"End Turn"} <ArrowRight size={16}/></button>}
+            </div>
+          </section>
+        </div>
+        <aside className="match-side">
+          <section className="card panel vault-mini"><div className="eyeline"><Landmark size={16}/> Practice Vault</div><strong>{showCash?cash(game.players[0].cash):"••••••"}</strong>
+            <button className="button soft" onClick={()=>setShowCash(v=>!v)}><LockKeyhole size={15}/> {showCash?"Hide Balance":"Show Balance"}</button>
+          </section>
+          {auction ? <section className="card panel"><div className="eyeline"><Gavel size={16}/> Practice auction</div><h2>{TILES[auction.tile].name}</h2><p>Reserve {cash(reserve)}. AI bids stay hidden in this view.</p>
+            <form onSubmit={event=>{event.preventDefault();dispatch({type:"bid",amount:Number(amount)});}}><label htmlFor="practice-bid">Your bid (M$)</label>
+              <input id="practice-bid" type="number" step="1" required min={reserve} max={game.players[0].cash} value={amount} onChange={e=>setAmount(e.target.value)}/>
+              <div className="actions"><button className="button primary" disabled={game.players[0].out || game.players[0].cash<reserve}>Submit Bid</button><button className="button quiet" type="button" onClick={()=>dispatch({type:"bid",amount:0})}>Pass</button></div>
+            </form>
+          </section> : <PropertyPanel id={id} owner={game.players[game.owners[id]]?.name} level={game.levels[id]}>
+            {mine&&game.phase==="manage"&&game.owners[id]===0 && <>
+              {game.levels[id]<4 && <button className="button primary full" disabled={player.cash<upgradeCost(id,game.levels[id])} onClick={()=>dispatch({type:"upgrade",tile:id})}><Building2 size={16}/> Develop · {cash(upgradeCost(id,game.levels[id]))}</button>}
+              <button className="button secondary full" onClick={()=>{setTrade(v=>!v);setAmount("");}}><Handshake size={17}/> {trade?"Close Offer":"Offer a Trade"}</button>
+              {trade && <form onSubmit={e=>{e.preventDefault();dispatch({type:"trade",tile:id,buyer:tradeBuyer,amount:Number(amount)});}}>
+                <label htmlFor="trade-buyer">Buyer</label><select id="trade-buyer" value={tradeBuyer} onChange={e=>setTradeBuyer(Number(e.target.value))}>{game.players.slice(1).map((p,i)=><option key={p.name} value={i+1} disabled={p.out}>{p.name}</option>)}</select>
+                <label htmlFor="trade-price">Asking price (M$)</label><input id="trade-price" type="number" min="1" required value={amount} onChange={e=>setAmount(e.target.value)}/>
+                <button className="button primary full">Send Offer</button>
+              </form>}
+            </>}
+          </PropertyPanel>}
+          {notice && <p className="alert" role="status">{notice}</p>}
+          <section className="card panel match-log"><h2>City Activity</h2><ul>{game.log.slice(0,5).map((text,i)=><li key={i}>{text}</li>)}</ul></section>
+        </aside>
+      </div>
+    </>}
+    <div className="bottom-actions">{reset ? <><span>Replace this practice match?</span><button className="button secondary" onClick={()=>{setGame(newMatch());setDetail(null);setNotice("");setShowCash(false);setRolling(false);setTrade(false);setReset(false);}}>Start Over</button><button className="button quiet" onClick={()=>setReset(false)}>Keep Match</button></> : <button className="button quiet" onClick={()=>setReset(true)}>Restart Practice</button>}</div>
+  </main>;
+}

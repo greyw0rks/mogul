@@ -1,0 +1,55 @@
+# MOGUL
+
+MOGUL is a four-seat city strategy game. Acquire and develop property, collect rent, enter sealed auctions and offer private sales. The goal in Emerald City is to remain solvent and finish eight rounds with the highest net worth.
+
+[Play the hosted practice build](https://mogul-hackathon-preview.vercel.app/app/)
+
+## Run the game
+
+Requires Node.js 22.12 or newer and npm.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [localhost:3000/app](http://localhost:3000/app) and choose **Play Now**, then **Start Practice**. Practice runs in the browser with three AI rivals and resumes from the same browser profile. Practice data uses local browser storage. Each new match starts with M$ 3,500 in virtual currency.
+
+For a production-style preview, run `npm run build`, then `npm run serve`. The static export is in `out/`. It serves the Zama client bundles and WebAssembly assets from the same origin.
+
+## Start a Sepolia match
+
+The [Sepolia integration guide](https://docs.zama.org/protocol/solidity-guides/getting-started/quick-start-tutorial/turn_it_into_fhevm) describes the FHEVM network configuration.
+
+1. Copy `.env.example` to `.env.local`. Configure the Sepolia RPC and funded testnet deployer in the gitignored file.
+2. Run `npm run compile` and `npm run deploy:sepolia`. Record the address and transaction hash from the deployment output.
+3. Set `NEXT_PUBLIC_MOGUL_ADDRESS` to the deployed address and `NEXT_PUBLIC_SEPOLIA_RPC_URL` to a browser-accessible Sepolia endpoint. Rebuild the static export. A public host should serve the export over HTTPS.
+4. On **Play → Online Lobby**, connect a Sepolia wallet and create a room. Copy the invite link and join it with three other funded wallets. The fourth seat starts the match. Reopen the same URL with the same wallet to resume.
+5. After a roll or financial action requests verification, choose **Verify Result**. The client gets the Zama proof and sends it to the match contract.
+
+Each solvent seat can send one sealed bid or pass. Once all have responded or the deadline has expired, request and verify the winner. Release escrow until the match returns to Manage. For trades, the seller names the property, recipient and encrypted asking price. The buyer reveals the price and accepts during Manage. Verify the affordability result to settle the sale. At the end of eight rounds, score each seat and verify the winning seat.
+
+## Verify
+
+```sh
+npm run compile
+npm test
+npm run build
+npx playwright install chromium
+npm run test:browser
+```
+
+The browser suite expects a local practice build at `http://localhost:3500`. Start one with `npm run dev -- --port 3500` or serve the static export on that port. Set `MOGUL_SMOKE_URL` for a different URL.
+
+The contract suite runs through the Zama Hardhat mock and uses its HCU accounting. It covers owner-only balances, proof validation, four-player auction settlement, refunds, confidential trade ACLs and winner verification. A live Sepolia run is needed to confirm relayer compatibility, finality, HCU limits and wallet signing.
+
+## Submission materials
+
+- [Architecture and privacy](docs/architecture.md)
+- [Local HCU measurements](docs/benchmarks.md)
+- [Live recording walkthrough](docs/demo.md)
+- [Artwork and generation prompts](docs/artwork.md)
+
+The remaining submission steps are deploying the contract to Sepolia, hosting the Sepolia-configured build and recording live encrypted transactions. This build covers the Classic MVP. The prototype uses Next.js, TypeScript, a keyboard-accessible SVG board, ethers and Zama's Relayer SDK. The match contract is the multiplayer authority, and browsers follow its state over Sepolia RPC.
+
+The Zama Relayer SDK version is pinned for compatibility with the installed Hardhat plugin. Review the contract and toolchain independently before promoting the game beyond testnet.
