@@ -45,11 +45,12 @@ npm run test:browser
 
 The browser suite expects a local practice build at `http://localhost:3500`. Start one with `npm run dev -- --port 3500` or serve the static export on that port. Set `MOGUL_SMOKE_URL` for a different URL.
 
-The contract suite runs through the Zama Hardhat mock and uses its HCU accounting. It covers owner-only balances, proof validation, four-player auction settlement, refunds, confidential trade ACLs and winner verification. A live Sepolia run is needed to confirm relayer compatibility, finality, HCU limits and wallet signing.
+The contract suite runs through the Zama Hardhat mock and uses its HCU accounting. It covers owner-only balances, proof validation, four-player auction settlement, refunds, confidential trade ACLs and winner verification. The eight-round Sepolia run confirmed wallet signing, owner-only balance access, sealed auction settlement, private trade settlement, and onchain winner verification. See the transaction receipts for live gas usage.
 
 ## Submission materials
 
 - [Architecture and privacy](docs/architecture.md)
+- [Live Sepolia match and transaction receipts](docs/live-verification.md)
 - [Local HCU measurements](docs/benchmarks.md)
 - [Live recording walkthrough](docs/demo.md)
 - [Artwork and generation prompts](docs/artwork.md)

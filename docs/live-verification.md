@@ -1,0 +1,32 @@
+# MOGUL live Sepolia verification
+
+[Play MOGUL](https://mogul-hackathon-preview.vercel.app/app/) · [Room 1 result](https://mogul-hackathon-preview.vercel.app/app/match/?room=1) · [Public source](https://github.com/greyw0rks/mogul-hackathon)
+
+## Deployment
+
+Contract [`0xFb4eE5Af42D03A8c419c34C1bBc72f5e6AA53A13`](https://sepolia.etherscan.io/address/0xFb4eE5Af42D03A8c419c34C1bBc72f5e6AA53A13) on Ethereum Sepolia, chain ID 11155111.
+Deployment confirmed at block 12303670 with 26,141,014 gas. [Deployment transaction](https://sepolia.etherscan.io/tx/0x3e6443f18beca67a9e9f2b7c3c30d4e0305677c040f43c91a20f19ef35ad9b16)
+
+## Live match evidence
+
+| Step | Block | Transaction |
+| --- | ---: | --- |
+| Create room | 12303872 | [`0x2242539b8979…`](https://sepolia.etherscan.io/tx/0x2242539b8979d015ad499444ea5c763a86aa59db86203afe563fa1d4de9c7d19) |
+| Fourth wallet joins | 12303875 | [`0x4e55980b2ef0…`](https://sepolia.etherscan.io/tx/0x4e55980b2ef0ab653fe70839bb7e63bfba4531d38bf97dd3838c9b98149b0aa9) |
+| Verified random roll | 12303881 | [`0xfecc883c727f…`](https://sepolia.etherscan.io/tx/0xfecc883c727fea95c24730776a7f476d4710904cad112e86da93a5e9de5d4c34) |
+| Sealed bid from seat 1 | 12303883 | [`0x7a34a572b688…`](https://sepolia.etherscan.io/tx/0x7a34a572b688683073b64bcc3bc20c770280d5ba19b2322da8b65876e14d2972) |
+| Sealed bid from seat 2 | 12303883 | [`0x27cc71c0c566…`](https://sepolia.etherscan.io/tx/0x27cc71c0c566883cfa2d226a1319652cb761eff37584a117bb4af4fc6e5d1d5e) |
+| Sealed bid from seat 3 | 12303883 | [`0x138e4240f47f…`](https://sepolia.etherscan.io/tx/0x138e4240f47f37f4617a95aae14284384207115495801c3d7a02151bdfd58ca8) |
+| Seal pass from seat 4 | 12303883 | [`0x23de4bfc9c92…`](https://sepolia.etherscan.io/tx/0x23de4bfc9c9249fdcfb3e72daa9548d9262445a8b348792a8b9e374a0cbdda1b) |
+| Verify auction winner | 12303886 | [`0x000465e0a3ce…`](https://sepolia.etherscan.io/tx/0x000465e0a3ceb00b9e8dcae4df533bd93ca1e49b4eb8b718116950bb4d27b6ab) |
+| Release losing escrow | 12303887 | [`0xe47f9ba7d63d…`](https://sepolia.etherscan.io/tx/0xe47f9ba7d63d4b61fc0ddf0edd49daaf5ddb471dd2185fc1c7797415210842a9) |
+| Encrypted offer | 12303892 | [`0xd3c2fd8a73fb…`](https://sepolia.etherscan.io/tx/0xd3c2fd8a73fb84c7a00fdedea83e3f44259271e78a323edfb563562dfb8b6da0) |
+| Accept offer | 12303893 | [`0xddbcebb19162…`](https://sepolia.etherscan.io/tx/0xddbcebb191623800cf8afbea6315c6d61ec47ad8628177a3bda04cf67aab842a) |
+| Settle private trade | 12303894 | [`0xd3c87413f062…`](https://sepolia.etherscan.io/tx/0xd3c87413f062a5768cac0dd20b87e58b82c7ec1cbd4d76b1bd84f70e992dff5b) |
+| Verify a mandatory payment | 12303929 | [`0x4cac2e115027…`](https://sepolia.etherscan.io/tx/0x4cac2e1150275bfe494692222187c546a08a877ef8cfb36cd1d1d622b158ca84) |
+| Verify match winner | 12303970 | [`0xf331c0e237d3…`](https://sepolia.etherscan.io/tx/0xf331c0e237d325702594441714fafeb02a9c5b916106ba8fbd56bee3711fc558) |
+
+Room 1 completed with seat 1 as the winner.
+The balance owner could decrypt their own balance, and a different wallet was denied. The seller and buyer could decrypt the same deal price, while a third wallet was denied. The auction selected the highest eligible sealed bid and refunded losing funds. Each result was checked against the live contract.
+
+The match used four dedicated test wallets. The hosted room and wallet-authorized views were checked in a browser.
