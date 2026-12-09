@@ -11,7 +11,7 @@ contract Mogul is ZamaEthereumConfig {
     uint8 public constant ROUNDS = 8;
     uint32 public constant START_CASH = 3500;
     uint64 public constant TURN_TIME = 180;
-    uint64 public constant BID_TIME = 90;
+    uint64 public constant BID_TIME = 300;
     uint64 public constant OFFER_TIME = 360;
     mapping(uint256 => Match) private games;
     uint256 public matchCount;

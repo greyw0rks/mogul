@@ -65,7 +65,9 @@ export async function reveal(handle: string, address: string): Promise<bigint> {
   if (!injected) throw new Error("Connect an Ethereum wallet first.");
   const sdk = await getRelayer();
   const keys = sdk.generateKeypair();
-  const issued = Math.floor(Date.now()/1000);
+  const block = await reader.getBlock("latest");
+  if (!block) throw new Error("Could not read Sepolia time. Try opening the vault again.");
+  const issued = block.timestamp - 60;
   const days = 1;
   const authorization = sdk.createEIP712(keys.publicKey,[CONTRACT],issued,days);
   const signer = await new BrowserProvider(injected).getSigner(address);

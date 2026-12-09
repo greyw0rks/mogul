@@ -2,7 +2,7 @@
 
 MOGUL is a four-seat city strategy game. Acquire and develop property, collect rent, enter sealed auctions and offer private sales. The goal in Emerald City is to remain solvent and finish eight rounds with the highest net worth.
 
-[Play the hosted practice build](https://mogul-hackathon-preview.vercel.app/app/)
+[Play MOGUL](https://mogul-hackathon-preview.vercel.app/app/) · [Watch the live Sepolia room](https://mogul-hackathon-preview.vercel.app/app/match/?room=1)
 
 ## Run the game
 
@@ -18,6 +18,10 @@ Open [localhost:3000/app](http://localhost:3000/app) and choose **Play Now**, th
 For a production-style preview, run `npm run build`, then `npm run serve`. The static export is in `out/`. It serves the Zama client bundles and WebAssembly assets from the same origin.
 
 ## Start a Sepolia match
+
+The hosted build uses [MOGUL on Ethereum Sepolia](https://sepolia.etherscan.io/address/0xFb4eE5Af42D03A8c419c34C1bBc72f5e6AA53A13), chain ID 11155111. Connect a funded Sepolia wallet and use the online lobby to create or join a room.
+
+### Reproduce the deployment
 
 The [Sepolia integration guide](https://docs.zama.org/protocol/solidity-guides/getting-started/quick-start-tutorial/turn_it_into_fhevm) describes the FHEVM network configuration.
 
@@ -50,6 +54,6 @@ The contract suite runs through the Zama Hardhat mock and uses its HCU accountin
 - [Live recording walkthrough](docs/demo.md)
 - [Artwork and generation prompts](docs/artwork.md)
 
-The remaining submission steps are deploying the contract to Sepolia, hosting the Sepolia-configured build and recording live encrypted transactions. This build covers the Classic MVP. The prototype uses Next.js, TypeScript, a keyboard-accessible SVG board, ethers and Zama's Relayer SDK. The match contract is the multiplayer authority, and browsers follow its state over Sepolia RPC.
+This build covers the Classic MVP. Sepolia auctions use a five-minute bidding window to allow time for client-side proof generation. The prototype uses Next.js, TypeScript, a keyboard-accessible SVG board, ethers and Zama's Relayer SDK. The match contract is the multiplayer authority, and browsers follow its state over Sepolia RPC.
 
 The Zama Relayer SDK version is pinned for compatibility with the installed Hardhat plugin. Review the contract and toolchain independently before promoting the game beyond testnet.
