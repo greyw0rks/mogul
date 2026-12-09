@@ -19,8 +19,8 @@ function tileCoords(index: number) {
   return [0, 24 - index];
 }
 
-function Building({ x, y, height, width = 28, tone, windows = true }: {
-  x: number; y: number; height: number; width?: number; tone: number; windows?: boolean;
+function Building({ x, y, height, width = 28, tone, windows = true, districtRoof = false }: {
+  x: number; y: number; height: number; width?: number; tone: number; windows?: boolean; districtRoof?: boolean;
 }) {
   const palettes = [
     ["#ecfff8", "#65baa9", "#3d907f", "#f0fffb"],
@@ -36,6 +36,20 @@ function Building({ x, y, height, width = 28, tone, windows = true }: {
     <path d={`M${x} ${y+width/2-height} L${x+width} ${y-height} V${y} L${x} ${y+width/2} Z`} fill={right}/>
     <polygon points={polygon(x, y, width, height)} fill={top}/>
     <polygon points={polygon(x, y, width * .75, height + 2)} fill={left} opacity=".32"/>
+    {districtRoof && tone===0 && <path d={`M${x-width} ${y-height}l${width} -${width*.88} ${width} ${width*.88} -${width} ${width/2}Z`} fill={left} stroke={top} strokeWidth="1.3"/>}
+    {districtRoof && tone===1 && <g>
+      <polygon points={polygon(x,y,width*.88,height+5)} fill="#ffe6a1" stroke="#cc677c" strokeWidth="1.5"/>
+      <path d={`M${x-width*.66} ${y-height+4}l${width*.66} ${width*.33} ${width*.66} -${width*.33}`} fill="none" stroke="#ffe6a1" strokeWidth="3"/>
+    </g>}
+    {districtRoof && tone===2 && <g>
+      <polygon points={polygon(x,y,width*.56,height+6)} fill="#c9baff" stroke={top} strokeWidth="1.3"/>
+      <path d={`M${x} ${y-height-6}v-11`} stroke="#6552a4" strokeWidth="1.7"/>
+      <circle cx={x} cy={y-height-17} r="2" fill="#ffd287"/>
+    </g>}
+    {districtRoof && tone===3 && <g>
+      <polygon points={polygon(x,y,width*.72,height+3)} fill="#bcebf6" stroke="#edfaff"/>
+      <path d={`M${x-width*.55} ${y-height-1}l${width*.53} ${width*.27} ${width*.54} -${width*.27}`} fill="none" stroke="#4b83c2" strokeWidth="1.5"/>
+    </g>}
     {windows && Array.from({ length: Math.min(6, Math.floor((height - 7) / 11)) }, (_, row) =>
       [-.7,-.4,.28,.59].map((offset, column) => {
         const wx = x + width * offset;
@@ -124,6 +138,15 @@ export function Board({owners = [], levels = [], positions = [], active, tile, o
       <polygon points={polygon(430,249,211)} fill="#c8e5bd"/>
       <polygon points={polygon(430,249,137)} fill="#92d4ce"/>
       <polygon points={polygon(430,250,82)} fill="#e6eee2"/>
+      <g pointerEvents="none">
+        <path d="M204 249 430 136 656 249 430 362Z" fill="none" stroke="#fff9e5" strokeWidth="3"/>
+        <path d="M228 249 430 148 632 249 430 350Z" fill="none" stroke="#f4efdc" strokeWidth="2" strokeDasharray="7 5"/>
+        <path d="M293 246 430 181 566 246 430 312Z" fill="none" stroke="#73b7b7" strokeWidth="2"/>
+        <path d="m306 253 124 60 123-59M349 270l17-8m110 30 17-8M406 321l15-7m22-4 15-7" fill="none" stroke="#eefcfa" strokeWidth="2" strokeLinecap="round"/>
+        <path d="m430 290 25-13 11 5-25 13z" fill="#f9edcd" stroke="#d5bc94"/>
+        <path d="m417 309 27-13 11 5-27 13z" fill="#f9edcd" stroke="#d5bc94"/>
+        <path d="m236 255 34-17m307 33 34-17m-235 69 33 16m64-143 32-16" fill="none" stroke="#fffbed" strokeWidth="4" strokeLinecap="round"/>
+      </g>
       {perimeter.map(({id,center:[x,y]}) => {
         const data = TILES[id], district = DISTRICTS[data.district], selected = tile === id;
         const owner = owners[id] ?? -1;
@@ -138,7 +161,7 @@ export function Board({owners = [], levels = [], positions = [], active, tile, o
           <polygon points={polygon(x,y+7,48)} fill={data.property ? district.color : "#86a6cf"}/>
           <polygon className="tile-top" points={polygon(x,y,48)} fill={data.property ? district.land : "#f4f2ff"}
             stroke={selected ? "#633be7" : owner >= 0 ? COLORS[owner] : "#faffff"} strokeWidth={selected || owner >= 0 ? 3 : 1.7}/>
-          {data.property ? <Building x={x} y={y-4} height={16 + id % 4 * 5 + (levels[id] ?? 0) * 10} width={15 + id % 3 * 3} tone={data.district}/>
+          {data.property ? <Building x={x} y={y-4} height={16 + id % 4 * 5 + (levels[id] ?? 0) * 10} width={15 + id % 3 * 3} tone={data.district} districtRoof/>
             : <g pointerEvents="none">
                 <circle cx={x} cy={y-4} r="12" fill="#fff" stroke="#aaa1df"/>
                 <text x={x} y={y} textAnchor="middle" fontSize="11" fontWeight="800" fill="#5a4aa8">{id === 0 ? "HQ" : data.bonus > 0 ? "+" : data.bonus < 0 ? "−" : "◇"}</text>
@@ -146,6 +169,9 @@ export function Board({owners = [], levels = [], positions = [], active, tile, o
         </g>;
       })}
       <g pointerEvents="none">
+        <Tree x={305} y={224} size={.65}/><Tree x={323} y={214} size={.65}/>
+        <Tree x={557} y={231} size={.7}/><Tree x={574} y={240} size={.7}/>
+        <Tree x={404} y={307} size={.67}/><Tree x={458} y={306} size={.67}/>
         <Tree x={338} y={226}/><Tree x={297} y={245}/><Tree x={340} y={278}/>
         <Tree x={519} y={235}/><Tree x={552} y={254}/><Tree x={487} y={289}/>
         <Building x={379} y={223} height={57} width={24} tone={3}/>
@@ -154,6 +180,7 @@ export function Board({owners = [], levels = [], positions = [], active, tile, o
         <Building x={431} y={221} height={16} width={33} tone={1} windows={false}/>
         <Building x={431} y={207} height={23} width={23} tone={0} windows={false}/>
         <path d="M431 174v-19l19 6-19 6" fill="#ffc65d" stroke="#ad774d" strokeWidth="1.5"/>
+        <path d="m400 252 31 16 31-16m-56 4 25 13 25-13m-44 9 19 10 19-10" fill="none" stroke="#fff0cd" strokeWidth="2"/>
         <Tree x={384} y={271}/><Tree x={474} y={277}/>
       </g>
       {tokenPositions.map((position,player)=>{

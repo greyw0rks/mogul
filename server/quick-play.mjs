@@ -4,11 +4,10 @@ import { quickIntent } from "../lib/quick-intent.mjs";
 import abi from "../lib/mogul.abi.json" with { type: "json" };
 import profiles from "../lib/bot-strategies.json" with { type: "json" };
 
-const address = "0xFb4eE5Af42D03A8c419c34C1bBc72f5e6AA53A13";
+const legacyAddress = "0xFb4eE5Af42D03A8c419c34C1bBc72f5e6AA53A13";
 const rpc = "https://ethereum-sepolia-rpc.publicnode.com";
 const chain = { name: "sepolia", chainId: 11155111 };
 const provider = new JsonRpcProvider(rpc, chain, { staticNetwork: true });
-const game = new Contract(address, abi, provider);
 const roles = [
   { id:"victor", name:"Victor Sterling", style:"Aggressive investor" },
   { id:"victoria", name:"Victoria Chase", style:"Conservative banker" },
@@ -20,7 +19,6 @@ const minimumGas = parseEther("0.00005");
 const blocked = new Set([0, 5, 9, 13, 17, 21]);
 const price = tile => blocked.has(tile) ? 0 : 300 + 55 * tile;
 const limit = 3_000_000n;
-const locks = new Set();
 let relayer;
 let roster;
 
@@ -55,181 +53,249 @@ function getRelayer() {
 function viewBots(team) {
   return team.map(({id,name,style,wallet})=>({id,name,style,address:wallet.address}));
 }
-function requireIntent(input,origin,now) {
-  if (!input || typeof input !== "object" || typeof input.room !== "string" || !/^[1-9]\d{0,18}$/.test(input.room) ||
-      typeof input.signature !== "string" || !/^0x[0-9a-f]{130}$/i.test(input.signature) ||
-      typeof input.address !== "string" || !isAddress(input.address) ||
-      !Number.isSafeInteger(input.expires) || input.expires<=now || input.expires>now+intentMax+120) {
-    throw new QuickError(400,"Authorize this room with your Sepolia wallet.");
-  }
-  const host=getAddress(input.address);
-  const message=quickIntent({origin, contract:address, address:host, room:input.room,expires:input.expires});
-  let signer;
-  try { signer=verifyMessage(message,input.signature); } catch {}
-  if (signer!==host) throw new QuickError(403,"The connected wallet did not authorize this room.");
-  return {room:BigInt(input.room),host};
-}
-export async function availableBots() {
-  const team=bots();
-  const balances=await Promise.all(team.map(bot=>provider.getBalance(bot.wallet.address)));
-  return { bots:viewBots(team), available:balances.every(balance=>balance>=minimumGas), chainId:chain.chainId, contract:address };
-}
 
-async function broadcast(bot,method,args) {
-  const {wallet}=bot;
-  const [latest,pending,fees,balance]=await Promise.all([
-    provider.getTransactionCount(wallet.address,"latest"),provider.getTransactionCount(wallet.address,"pending"),
-    provider.getFeeData(),provider.getBalance(wallet.address)
-  ]);
-  if (pending!==latest) return null;
-  if (balance<minimumGas) throw new QuickError(409,`${bot.name} needs Sepolia gas.`);
-  const fee=fees.maxFeePerGas;
-  if (fee===null || fees.maxPriorityFeePerGas===null) throw new QuickError(503,"Sepolia gas quotes are unavailable.");
-  const data=game.interface.encodeFunctionData(method,args);
-  const tx={from:wallet.address,to:address,data};
-  const estimate=await provider.estimateGas(tx);
-  const gasLimit=estimate*115n/100n;
-  if (gasLimit>limit || balance<gasLimit*fee) throw new QuickError(409,`${bot.name} cannot cover this Sepolia transaction.`);
-  try {
-    const raw=await wallet.signTransaction({
-      chainId:chain.chainId,type:2,to:address,data,nonce:latest,gasLimit,
-      maxFeePerGas:fee,maxPriorityFeePerGas:fees.maxPriorityFeePerGas
-    });
-    const submitted=await provider.broadcastTransaction(raw);
-    return submitted.hash;
-  } catch(error) {
-    if (["NONCE_EXPIRED","REPLACEMENT_UNDERPRICED","TRANSACTION_REPLACED"].includes(error?.code) ||
-        /already known|already imported/i.test(error?.shortMessage||"")) return null;
-    throw error;
+function service(address,queued) {
+  const game=new Contract(address,abi,provider);
+  const locks=new Set();
+  function requireIntent(input,origin,now) {
+    if (!input || typeof input !== "object" || typeof input.room !== "string" || !/^[1-9]\d{0,18}$/.test(input.room) ||
+        typeof input.signature !== "string" || !/^0x[0-9a-f]{130}$/i.test(input.signature) ||
+        typeof input.address !== "string" || !isAddress(input.address) ||
+        !Number.isSafeInteger(input.expires) ||
+        (queued ? input.expires!==0 : input.expires<=now || input.expires>now+intentMax+120)) {
+      throw new QuickError(400,"Authorize this room with your Sepolia wallet.");
+    }
+    const host=getAddress(input.address);
+    const message=quickIntent({origin, contract:address, address:host, room:input.room,expires:input.expires});
+    let signer;
+    try { signer=verifyMessage(message,input.signature); } catch {}
+    if (signer!==host) throw new QuickError(403,"The connected wallet did not authorize this room.");
+    return {room:BigInt(input.room),host};
   }
-}
-async function openForBot(handle,bot,head) {
-  const sdk=await getRelayer();
-  const keys=sdk.generateKeypair();
-  const start=head.timestamp-60;
-  const typed=sdk.createEIP712(keys.publicKey,[address],start,1);
-  const signature=await bot.wallet.signTypedData(typed.domain,{UserDecryptRequestVerification:typed.types.UserDecryptRequestVerification},typed.message);
-  const result=await sdk.userDecrypt([{handle,contractAddress:address}],keys.privateKey,keys.publicKey,
-    signature,[address],bot.wallet.address,start,1);
-  if (typeof result[handle]!=="bigint") throw new Error("Bot balance unavailable");
-  return Number(result[handle]);
-}
-async function openOwn(room,seat,bot,head) {
-  return openForBot(await game.viewBalance(room,seat),bot,head);
-}
-async function tradeOffer(room,view,seat,bot,head,profile) {
-  const ids=await game.recentDeals(room,0);
-  if (!ids.length) return null;
-  const offers=await Promise.all(ids.map(id=>game.viewDeal(id)));
-  const index=offers.findIndex(deal=>deal.state===1n && Number(deal.buyer)===seat &&
-    deal.seller===1n && deal.expires>BigInt(head.timestamp) && view.owners[Number(deal.tile)]===deal.seller);
-  if (index<0) return null;
-  const deal=offers[index];
-  const tile=Number(deal.tile);
-  const [asking,cash]=await Promise.all([openForBot(deal.price,bot,head),openOwn(room,seat,bot,head)]);
-  const value=price(tile)+Math.floor(price(tile)/2)*Number(view.levels[tile]);
-  return asking>0 && asking<=Math.min(value*profile.tradeRatio,cash-reserve(view,seat,tile,profile))?ids[index]:null;
-}
-function reserve(view,seat,tile,profile) {
-  const owned=view.owners.reduce((count,owner,id)=>count+(id!==tile&&Number(owner)===seat&&Math.floor(id/6)===Math.floor(tile/6)?1:0),0);
-  return Math.max(200,profile.reserve-profile.district*owned);
-}
-async function takeTurn(room,view,bot,head) {
-  const phase=Number(view.phase);
-  const seat=Number(view.turn);
-  const tile=Number(view.positions[seat-1]);
-  const label=bot.name;
-  const run=(action,args,message)=>broadcast(bot,action,args).then(transaction=>({state:"bot",message,transactions:transaction?[transaction]:[]}));
-  if (BigInt(head.timestamp)>view.deadline) return run("endTurn",[room],`${label} advanced the expired turn.`);
-  if (phase===1) return run("roll",[room],`${label} is rolling the dice.`);
-  const profile=profiles[bot.id];
-  if (phase===2 && !await game.purchaseAttempted(room)) {
-    const cash=await openOwn(room,seat,bot,head);
-    if (cash-price(tile)>=reserve(view,seat,tile,profile)) return run("buy",[room],`${label} is acquiring a property.`);
+  async function availableBots() {
+    const team=bots();
+    const balances=await Promise.all(team.map(bot=>provider.getBalance(bot.wallet.address)));
+    return { bots:viewBots(team), waitingTurns:queued, available:balances.every(balance=>balance>=minimumGas), chainId:chain.chainId, contract:address };
   }
-  if (phase===3) {
-    const offer=await tradeOffer(room,view,seat,bot,head,profile);
-    if (offer!==null) return run("accept",[offer],`${label} is accepting your private offer.`);
-  }
-  if (phase===3 && Number(view.owners[tile])===seat && view.levels[tile]===0n) {
-    const cost=Math.floor(price(tile)/2);
-    const roundsLeft=8-Math.floor(Number(view.turns)/4)-1;
-    if (price(tile)/5*roundsLeft*profile.development>=cost) {
-      const cash=await openOwn(room,seat,bot,head);
-      if (cash-cost>=reserve(view,seat,tile,profile)) return run("upgrade",[room,tile],`${label} is developing a property.`);
+
+  async function broadcast(bot,method,args) {
+    const {wallet}=bot;
+    const [latest,pending,fees,balance]=await Promise.all([
+      provider.getTransactionCount(wallet.address,"latest"),provider.getTransactionCount(wallet.address,"pending"),
+      provider.getFeeData(),provider.getBalance(wallet.address)
+    ]);
+    if (pending!==latest) return null;
+    if (balance<minimumGas) throw new QuickError(409,`${bot.name} needs Sepolia gas.`);
+    const fee=fees.maxFeePerGas;
+    if (fee===null || fees.maxPriorityFeePerGas===null) throw new QuickError(503,"Sepolia gas quotes are unavailable.");
+    const data=game.interface.encodeFunctionData(method,args);
+    const tx={from:wallet.address,to:address,data};
+    const estimate=await provider.estimateGas(tx);
+    const gasLimit=estimate*115n/100n;
+    if (gasLimit>limit || balance<gasLimit*fee) throw new QuickError(409,`${bot.name} cannot cover this Sepolia transaction.`);
+    try {
+      const raw=await wallet.signTransaction({
+        chainId:chain.chainId,type:2,to:address,data,nonce:latest,gasLimit,
+        maxFeePerGas:fee,maxPriorityFeePerGas:fees.maxPriorityFeePerGas
+      });
+      const submitted=await provider.broadcastTransaction(raw);
+      return submitted.hash;
+    } catch(error) {
+      if (["NONCE_EXPIRED","REPLACEMENT_UNDERPRICED","TRANSACTION_REPLACED"].includes(error?.code) ||
+          /already known|already imported/i.test(error?.shortMessage||"")) return null;
+      throw error;
     }
   }
-  return run("endTurn",[room],`${label} is ending the turn.`);
-}
-async function runAuction(room,view,team,head) {
-  const a=await game.viewAuction(room);
-  const tile=Number(a.tile);
-  const elapsed=BigInt(head.timestamp)>view.deadline;
-  if (a.resolved || elapsed || view.bankrupt.every((out,i)=>out||(Number(a.submittedMask)&(1<<i)))) {
-    const hash=await broadcast(team[0],a.resolved?"releaseBid":"requestAuction",[room]);
-    return {state:"auction",message:a.resolved?"Releasing bid escrow.":"Requesting the sealed auction result.",transactions:hash?[hash]:[]};
+  async function openForBot(handle,bot,head) {
+    const sdk=await getRelayer();
+    const keys=sdk.generateKeypair();
+    const start=head.timestamp-60;
+    const typed=sdk.createEIP712(keys.publicKey,[address],start,1);
+    const signature=await bot.wallet.signTypedData(typed.domain,{UserDecryptRequestVerification:typed.types.UserDecryptRequestVerification},typed.message);
+    const result=await sdk.userDecrypt([{handle,contractAddress:address}],keys.privateKey,keys.publicKey,
+      signature,[address],bot.wallet.address,start,1);
+    if (typeof result[handle]!=="bigint") throw new Error("Bot balance unavailable");
+    return Number(result[handle]);
   }
-  // Each request prepares one still-eligible bot bid. Separate wallet nonces and
-  // the on-chain bid mask protect retries while the proof is being computed.
-  const seat=view.players.findIndex((player,i)=>i>0&&!view.bankrupt[i]&&!(Number(a.submittedMask)&(1<<i))&&team.some(bot=>bot.wallet.address===player))+1;
-  if (!seat) return {state:"human",message:"Place your sealed bid or pass."};
-  if (view.deadline-BigInt(head.timestamp)>auctionMax) throw new Error("Unexpected auction deadline");
-  const bot=team.find(entry=>entry.wallet.address===view.players[seat-1]);
-  const profile=profiles[bot.id];
-  const cash=await openOwn(room,seat,bot,head);
-  const cap=Math.min(cash-reserve(view,seat,tile,profile),Math.floor(price(tile)*profile.auctionRatio));
-  const amount=cap>=Math.floor(price(tile)/2)?cap:0;
-  const input=(await getRelayer()).createEncryptedInput(address,bot.wallet.address);
-  input.add32(amount);
-  const sealed=await input.encrypt();
-  const current=await provider.getBlock("latest");
-  if (!current || BigInt(current.timestamp)>view.deadline) return {state:"auction",message:"The auction window closed. Settling submitted bids."};
-  const hash=await broadcast(bot,"bid",[room,hexlify(sealed.handles[0]),hexlify(sealed.inputProof)]);
-  return {state:"auction",message:`${bot.name} is placing a sealed bid.`,transactions:hash?[hash]:[]};
+  async function openOwn(room,seat,bot,head) {
+    return openForBot(await game.viewBalance(room,seat),bot,head);
+  }
+  async function tradeOffer(room,view,seat,bot,head,profile) {
+    const ids=await game.recentDeals(room,0);
+    if (!ids.length) return null;
+    const offers=await Promise.all(ids.map(id=>game.viewDeal(id)));
+    const index=offers.findIndex(deal=>deal.state===1n && Number(deal.buyer)===seat &&
+      deal.seller===1n && deal.expires>BigInt(head.timestamp) && view.owners[Number(deal.tile)]===deal.seller);
+    if (index<0) return null;
+    const deal=offers[index];
+    const tile=Number(deal.tile);
+    const [asking,cash]=await Promise.all([openForBot(deal.price,bot,head),openOwn(room,seat,bot,head)]);
+    const value=price(tile)+Math.floor(price(tile)/2)*Number(view.levels[tile]);
+    return asking>0 && asking<=Math.min(value*profile.tradeRatio,cash-reserve(view,seat,tile,profile))?ids[index]:null;
+  }
+  function reserve(view,seat,tile,profile) {
+    const owned=view.owners.reduce((count,owner,id)=>count+(id!==tile&&Number(owner)===seat&&Math.floor(id/6)===Math.floor(tile/6)?1:0),0);
+    return Math.max(200,profile.reserve-profile.district*owned);
+  }
+  async function takeTurn(room,view,bot,head) {
+    const phase=Number(view.phase);
+    const seat=Number(view.turn);
+    const tile=Number(view.positions[seat-1]);
+    const label=bot.name;
+    const run=(action,args,message)=>broadcast(bot,action,args).then(transaction=>({state:"bot",message,transactions:transaction?[transaction]:[]}));
+    if (BigInt(head.timestamp)>view.deadline) return run("endTurn",[room],`${label} advanced the expired turn.`);
+    if (phase===1) return run("roll",[room],`${label} is rolling the dice.`);
+    const profile=profiles[bot.id];
+    if (phase===2 && !await game.purchaseAttempted(room)) {
+      const cash=await openOwn(room,seat,bot,head);
+      if (cash-price(tile)>=reserve(view,seat,tile,profile)) return run("buy",[room],`${label} is acquiring a property.`);
+    }
+    if (phase===3) {
+      const offer=await tradeOffer(room,view,seat,bot,head,profile);
+      if (offer!==null) return run("accept",[offer],`${label} is accepting your private offer.`);
+    }
+    if (phase===3 && Number(view.owners[tile])===seat && view.levels[tile]===0n) {
+      const cost=Math.floor(price(tile)/2);
+      const roundsLeft=8-Math.floor(Number(view.turns)/4)-1;
+      if (price(tile)/5*roundsLeft*profile.development>=cost) {
+        const cash=await openOwn(room,seat,bot,head);
+        if (cash-cost>=reserve(view,seat,tile,profile)) return run("upgrade",[room,tile],`${label} is developing a property.`);
+      }
+    }
+    return run("endTurn",[room],`${label} is ending the turn.`);
+  }
+  async function runAuction(room,view,team,head) {
+    const a=await game.viewAuction(room);
+    const tile=Number(a.tile);
+    const elapsed=BigInt(head.timestamp)>view.deadline;
+    if (a.resolved || elapsed || view.bankrupt.every((out,i)=>out||(Number(a.submittedMask)&(1<<i)))) {
+      const hash=await broadcast(team[0],a.resolved?"releaseBid":"requestAuction",[room]);
+      return {state:"auction",message:a.resolved?"Releasing bid escrow.":"Requesting the sealed auction result.",transactions:hash?[hash]:[]};
+    }
+    // Each request prepares one still-eligible bot bid. Separate wallet nonces and
+    // the on-chain bid mask protect retries while the proof is being computed.
+    const seat=view.players.findIndex((player,i)=>i>0&&!view.bankrupt[i]&&!(Number(a.submittedMask)&(1<<i))&&team.some(bot=>bot.wallet.address===player))+1;
+    if (!seat) return {state:"human",message:"Place your sealed bid or pass."};
+    if (view.deadline-BigInt(head.timestamp)>auctionMax) throw new Error("Unexpected auction deadline");
+    const bot=team.find(entry=>entry.wallet.address===view.players[seat-1]);
+    const profile=profiles[bot.id];
+    const cash=await openOwn(room,seat,bot,head);
+    const cap=Math.min(cash-reserve(view,seat,tile,profile),Math.floor(price(tile)*profile.auctionRatio));
+    const amount=cap>=Math.floor(price(tile)/2)?cap:0;
+    const input=(await getRelayer()).createEncryptedInput(address,bot.wallet.address);
+    input.add32(amount);
+    const sealed=await input.encrypt();
+    const current=await provider.getBlock("latest");
+    if (!current || BigInt(current.timestamp)>view.deadline) return {state:"auction",message:"The auction window closed. Settling submitted bids."};
+    const hash=await broadcast(bot,"bid",[room,hexlify(sealed.handles[0]),hexlify(sealed.inputProof)]);
+    return {state:"auction",message:`${bot.name} is placing a sealed bid.`,transactions:hash?[hash]:[]};
+  }
+
+  async function advance(room,host,team) {
+    const [view,head]=await Promise.all([
+      game.viewMatch(room).catch(()=>null),provider.getBlock("latest")
+    ]);
+    if (!view) throw new QuickError(404,"Sepolia room not found.");
+    if (!head || view.players[0]!==host || team.some(bot=>bot.wallet.address===host)) throw new QuickError(403,"Only the human room host can start Quick Play.");
+    if (queued) {
+      const assigned=await game.quickMatchBots(room);
+      if (assigned.some((wallet,i)=>wallet!==team[i].wallet.address)) throw new QuickError(403,"This room does not reserve the managed bot seats.");
+    }
+    const members=view.players.slice(1,Number(view.seats));
+    if (members.some(player=>!team.some(bot=>bot.wallet.address===player))) {
+      throw new QuickError(409,"A human joined this room. Use the normal multiplayer lobby or create a new Quick Play room.");
+    }
+    if (view.phase===6n) return {state:"complete",message:"The Sepolia match is complete."};
+    if (view.phase===0n) {
+      const missing=team.filter(bot=>!members.includes(bot.wallet.address));
+      const receipts=await Promise.all(missing.map(bot=>broadcast(bot,"joinMatch",[room])));
+      return {state:"joining",message:"Confirming the three bot seats on Sepolia.",transactions:receipts.filter(Boolean)};
+    }
+    const job=await game.pendingJob(room);
+    if (job.kind!==0n) {
+      const proof=await (await getRelayer()).publicDecrypt([job.handle]);
+      const hash=await broadcast(team[0],"resolve",[room,proof.abiEncodedClearValues,proof.decryptionProof]);
+      return {state:"proof",message:"Verifying the Zama result on Sepolia.",transactions:hash?[hash]:[]};
+    }
+    if (view.phase===5n) {
+      const hash=await broadcast(team[0],"scoreNext",[room]);
+      return {state:"scoring",message:"Scoring the match on Sepolia.",transactions:hash?[hash]:[]};
+    }
+    if (view.phase===4n) return runAuction(room,view,team,head);
+    const active=team.find(bot=>bot.wallet.address===view.players[Number(view.turn)-1]);
+    return active ? takeTurn(room,view,active,head) : {state:"human",message:"Your turn."};
+  }
+
+  async function quickStep(input,origin) {
+    const team=bots();
+    const {room,host}=requireIntent(input,origin,Math.floor(Date.now()/1000));
+    const key=String(room);
+    if (locks.has(key)) return {state:"working",message:"Waiting for the current bot action."};
+    locks.add(key);
+    try {
+      const result=await advance(room,host,team);
+      return { ...result,bots:viewBots(team) };
+    } finally {
+      locks.delete(key);
+    }
+  }
+  async function prepareJob(input,origin) {
+    const now=Math.floor(Date.now()/1000);
+    const {room,host}=requireIntent(input,origin,now);
+    const {trigger,turn}=input;
+    const start=trigger==="start";
+    if (!["start","end","proof","auction","bid"].includes(trigger) || !Number.isInteger(turn) || turn<0 || turn>32) {
+      throw new QuickError(400,"Invalid Quick Play handoff.");
+    }
+    const team=bots();
+    const [view,assigned]=await Promise.all([game.viewMatch(room).catch(()=>null),game.quickMatchBots(room).catch(()=>null)]);
+    if (!view || !assigned || view.players[0]!==host || assigned.some((wallet,i)=>wallet!==team[i].wallet.address)) {
+      throw new QuickError(403,"This wallet does not own a reserved Quick Play room.");
+    }
+    if (!start && (Number(view.turns)!==turn || view.turn!==1n || view.phase===6n)) {
+      throw new QuickError(409,"The game has already advanced. Refresh the room state.");
+    }
+    return {room:String(room),host,trigger,turn,watchUntil:now+300,stopAt:now+2700};
+  }
+  async function runJob(job) {
+    const room=BigInt(job.room);
+    const team=bots();
+    const view=await game.viewMatch(room);
+    if (view.phase===6n || Math.floor(Date.now()/1000)>=job.stopAt) return "done";
+    const human=view.turn===1n;
+    const turn=Number(view.turns);
+    const now=Math.floor(Date.now()/1000);
+    if (job.trigger==="end") {
+      if (turn===job.turn && human) return now<job.watchUntil?"wait":"done";
+      if (turn>=job.turn+4 && human) return "done";
+    } else if (job.trigger!=="start") {
+      if (turn!==job.turn) return "done";
+      const pending=await game.pendingJob(room);
+      if (job.trigger==="proof" && pending.kind===0n && !job.observed) return now<job.watchUntil?"wait":"done";
+      if (job.trigger==="auction" && view.phase!==4n && !job.observed) return now<job.watchUntil?"wait":"done";
+      if (job.trigger==="bid" && view.phase===4n && pending.kind===0n) {
+        const auction=await game.viewAuction(room);
+        if ((Number(auction.submittedMask)&1)===0 && !auction.resolved && !job.observed) return now<job.watchUntil?"wait":"done";
+      }
+    }
+    const result=await advance(room,job.host,team);
+    return result.state==="human" || result.state==="complete" ? "done" : "continue";
+  }
+  return {availableBots,quickStep,prepareJob,runJob};
 }
 
-async function advance(room,host,team) {
-  const [view,head]=await Promise.all([
-    game.viewMatch(room).catch(()=>null),provider.getBlock("latest")
-  ]);
-  if (!view) throw new QuickError(404,"Sepolia room not found.");
-  if (!head || view.players[0]!==host || team.some(bot=>bot.wallet.address===host)) throw new QuickError(403,"Only the human room host can start Quick Play.");
-  const members=view.players.slice(1,Number(view.seats));
-  if (members.some(player=>!team.some(bot=>bot.wallet.address===player))) {
-    throw new QuickError(409,"A human joined this room. Use the normal multiplayer lobby or create a new Quick Play room.");
-  }
-  if (view.phase===6n) return {state:"complete",message:"The Sepolia match is complete."};
-  if (view.phase===0n) {
-    const missing=team.filter(bot=>!members.includes(bot.wallet.address));
-    const receipts=await Promise.all(missing.map(bot=>broadcast(bot,"joinMatch",[room])));
-    return {state:"joining",message:"Confirming the three bot seats on Sepolia.",transactions:receipts.filter(Boolean)};
-  }
-  const job=await game.pendingJob(room);
-  if (job.kind!==0n) {
-    const proof=await (await getRelayer()).publicDecrypt([job.handle]);
-    const hash=await broadcast(team[0],"resolve",[room,proof.abiEncodedClearValues,proof.decryptionProof]);
-    return {state:"proof",message:"Verifying the Zama result on Sepolia.",transactions:hash?[hash]:[]};
-  }
-  if (view.phase===5n) {
-    const hash=await broadcast(team[0],"scoreNext",[room]);
-    return {state:"scoring",message:"Scoring the match on Sepolia.",transactions:hash?[hash]:[]};
-  }
-  if (view.phase===4n) return runAuction(room,view,team,head);
-  const active=team.find(bot=>bot.wallet.address===view.players[Number(view.turn)-1]);
-  return active ? takeTurn(room,view,active,head) : {state:"human",message:"Your turn."};
-}
+const legacy=service(legacyAddress,false);
+const quickAddress=process.env.MOGUL_QUICK_WAIT_CONTRACT;
+const durable=quickAddress&&isAddress(quickAddress)?service(getAddress(quickAddress),true):null;
 
-export async function quickStep(input,origin) {
-  const team=bots();
-  const {room,host}=requireIntent(input,origin,Math.floor(Date.now()/1000));
-  const key=String(room);
-  if (locks.has(key)) return {state:"working",message:"Waiting for the current bot action."};
-  locks.add(key);
-  try {
-    const result=await advance(room,host,team);
-    return { ...result,bots:viewBots(team) };
-  } finally {
-    locks.delete(key);
-  }
+export const availableBots=()=>(durable??legacy).availableBots();
+export const quickStep=(input,origin)=>legacy.quickStep(input,origin);
+export function prepareJob(input,origin) {
+  if (!durable) throw new QuickError(503,"Background Quick Play is unavailable.");
+  return durable.prepareJob(input,origin);
+}
+export function runJob(job) {
+  if (!durable) throw new QuickError(503,"Background Quick Play is unavailable.");
+  return durable.runJob(job);
 }
 export { QuickError };

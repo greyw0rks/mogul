@@ -1,4 +1,6 @@
-import { availableBots, quickStep, QuickError } from "../server/quick-play.mjs";
+import { availableBots, quickStep, prepareJob, QuickError } from "../server/quick-play.mjs";
+
+import { schedule } from "../server/quick-queue.mjs";
 
 export default async function handler(req,res) {
   res.setHeader("Cache-Control","no-store");
@@ -19,6 +21,10 @@ export default async function handler(req,res) {
     let input;
     try { input=typeof req.body==="string"?JSON.parse(req.body):req.body; }
     catch { return res.status(400).json({error:"Invalid Quick Play request."}); }
+    if (input?.trigger) {
+      await schedule(await prepareJob(input,origin));
+      return res.status(202).json({state:"queued"});
+    }
     return res.status(200).json(await quickStep(input,origin));
   } catch(error) {
     if (error instanceof QuickError) return res.status(error.status).json({error:error.message});

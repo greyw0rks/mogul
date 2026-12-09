@@ -5,6 +5,9 @@ export const SEPOLIA = 11155111;
 export const RPC = process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || "https://ethereum-sepolia-rpc.publicnode.com";
 const bundled = process.env.NEXT_PUBLIC_MOGUL_ADDRESS || "";
 export const CONTRACT = isAddress(bundled) && bundled !== ZeroAddress ? bundled : "";
+const quickBundled = process.env.NEXT_PUBLIC_MOGUL_QUICK_WAIT_ADDRESS || "";
+export const QUICK_WAIT_CONTRACT = isAddress(quickBundled) && quickBundled !== ZeroAddress ? quickBundled : "";
+export const ACTIVE_ROOM_MODE_KEY = "mogul-online-room-mode";
 export const ACTIVE_ROOM_KEY = "mogul-online-room";
 const reader = new JsonRpcProvider(RPC, SEPOLIA, { staticNetwork: true });
 
@@ -17,21 +20,23 @@ export async function connectWallet() {
   await injected.request({method:"eth_requestAccounts"});
   await injected.request({method:"wallet_switchEthereumChain",params:[{chainId:"0xaa36a7"}]});
 }
-export function chainContract() {
-  if (!CONTRACT) throw new Error("A Sepolia contract has not been configured for this build.");
-  return new Contract(CONTRACT,abi,reader);
+export function chainContract(target = CONTRACT) {
+  if (!target) throw new Error("A Sepolia contract has not been configured for this build.");
+  return new Contract(target,abi,reader);
 }
 
-export async function write(name: string, ...args: unknown[]): Promise<TransactionReceipt> {
+export async function writeAt(target: string, name: string, ...args: unknown[]): Promise<TransactionReceipt> {
   const injected = wallet();
   if (!injected) throw new Error("Connect an Ethereum wallet first.");
   const provider = new BrowserProvider(injected);
   if (Number((await provider.getNetwork()).chainId)!==SEPOLIA) throw new Error("Switch your wallet to Sepolia.");
-  const contract = new Contract(CONTRACT,abi,await provider.getSigner());
+  const contract = new Contract(target,abi,await provider.getSigner());
   const receipt = await (await contract.getFunction(name)(...args)).wait();
   if (!receipt) throw new Error("The transaction is still unconfirmed.");
   return receipt as TransactionReceipt;
 }
+
+export const write = (name: string, ...args: unknown[]) => writeAt(CONTRACT,name,...args);
 
 export async function connectedAddress() {
   const injected = wallet();
@@ -52,15 +57,15 @@ function getRelayer() {
   return relayer;
 }
 
-export async function seal(address: string, amount: number) {
+export async function seal(address: string, amount: number, target = CONTRACT) {
   if (!Number.isSafeInteger(amount) || amount < 0 || amount > 0xffffffff) throw new Error("Enter a valid whole number of Mogul Cash.");
-  const input = (await getRelayer()).createEncryptedInput(CONTRACT,address);
+  const input = (await getRelayer()).createEncryptedInput(target,address);
   input.add32(amount);
   const encrypted = await input.encrypt();
   return [hexlify(encrypted.handles[0]),hexlify(encrypted.inputProof)] as const;
 }
 
-export async function reveal(handle: string, address: string): Promise<bigint> {
+export async function reveal(handle: string, address: string, target = CONTRACT): Promise<bigint> {
   const injected = wallet();
   if (!injected) throw new Error("Connect an Ethereum wallet first.");
   const sdk = await getRelayer();
@@ -69,28 +74,28 @@ export async function reveal(handle: string, address: string): Promise<bigint> {
   if (!block) throw new Error("Could not read Sepolia time. Try opening the vault again.");
   const issued = block.timestamp - 60;
   const days = 1;
-  const authorization = sdk.createEIP712(keys.publicKey,[CONTRACT],issued,days);
+  const authorization = sdk.createEIP712(keys.publicKey,[target],issued,days);
   const signer = await new BrowserProvider(injected).getSigner(address);
   const signature = await signer.signTypedData(authorization.domain,
     {UserDecryptRequestVerification:[...authorization.types.UserDecryptRequestVerification]},authorization.message);
-  const result = await sdk.userDecrypt([{handle, contractAddress:CONTRACT}],keys.privateKey,keys.publicKey,
-    signature,[CONTRACT],address,issued,days);
+  const result = await sdk.userDecrypt([{handle, contractAddress:target}],keys.privateKey,keys.publicKey,
+    signature,[target],address,issued,days);
   const value = result[handle as keyof typeof result];
   if (typeof value !== "bigint") throw new Error("The relayer did not return a balance or price for this wallet.");
   return value;
 }
 
-export async function verifyRoom(room: bigint, handle: string) {
+export async function verifyRoom(room: bigint, handle: string, target = CONTRACT) {
   const result = await (await getRelayer()).publicDecrypt([handle]);
-  return write("resolve",room,result.abiEncodedClearValues,result.decryptionProof);
+  return writeAt(target,"resolve",room,result.abiEncodedClearValues,result.decryptionProof);
 }
 
 export function readRoom(value: string | null) {
   return value && /^[1-9]\d{0,19}$/.test(value) ? BigInt(value) : null;
 }
 
-export async function fetchRoom(id: bigint, address: string, dealPage: number | null) {
-  const contract = chainContract();
+export async function fetchRoom(id: bigint, address: string, dealPage: number | null, target = CONTRACT) {
+  const contract = chainContract(target);
   const blockTag = await reader.getBlockNumber();
   const at = {blockTag};
   const [view, job] = await Promise.all([contract.viewMatch(id,at),contract.pendingJob(id,at)]);

@@ -19,6 +19,7 @@ contract Mogul is ZamaEthereumConfig {
 
     struct Match {
         address[4] players;
+        address[3] quickBots;
         uint8[4] positions;
         bool[4] bankrupt;
         euint32[4] balances;
@@ -96,9 +97,31 @@ contract Mogul is ZamaEthereumConfig {
         _join(id, games[id]);
     }
 
+    function createQuickMatch(address[3] calldata bots) external returns (uint256 id) {
+        for (uint8 i = 0; i < 3; i++) {
+            if (bots[i] == address(0) || bots[i] == msg.sender) revert InvalidAction();
+            for (uint8 j = 0; j < i; j++) {
+                if (bots[i] == bots[j]) revert InvalidAction();
+            }
+        }
+        id = ++matchCount;
+        Match storage game = games[id];
+        game.quickBots = bots;
+        emit MatchCreated(id, msg.sender);
+        _join(id, game);
+    }
+
+    function quickMatchBots(uint256 id) external view returns (address[3] memory) {
+        return _game(id).quickBots;
+    }
+
     function joinMatch(uint256 id) external {
         Match storage game = _game(id);
         if (game.phase != Phase.Lobby || _seat(game, msg.sender) != 0) revert InvalidAction();
+        address[3] storage bots = game.quickBots;
+        if (bots[0] != address(0) && msg.sender != bots[0] && msg.sender != bots[1] && msg.sender != bots[2]) {
+            revert Forbidden();
+        }
         _join(id, game);
     }
 
@@ -496,7 +519,9 @@ contract Mogul is ZamaEthereumConfig {
     }
 
     function _renew(Match storage game) private {
-        game.deadline = uint64(block.timestamp) + TURN_TIME;
+        game.deadline = game.quickBots[0] != address(0) && game.turn == 0
+            ? type(uint64).max
+            : uint64(block.timestamp) + TURN_TIME;
     }
 
     function tilePrice(uint8 tile) public pure returns (uint32) {

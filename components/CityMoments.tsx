@@ -1,0 +1,113 @@
+"use client";
+
+import { Bell, Clock3, Volume2, VolumeX, X, Zap } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import type { Room } from "../lib/chain";
+import { TILES } from "../lib/board";
+
+export function CityMusic() {
+  const player=useRef<HTMLAudioElement|null>(null);
+  const [playing,setPlaying]=useState(false);
+  const [notice,setNotice]=useState("");
+  useEffect(()=>()=>{player.current?.pause();},[]);
+  async function toggle() {
+    setNotice("");
+    if (player.current&&!player.current.paused) {
+      player.current.pause();
+      setPlaying(false);
+      return;
+    }
+    const audio=player.current??new Audio("/audio/market-lobby.ogg");
+    audio.loop=true;
+    audio.volume=.25;
+    player.current=audio;
+    try {await audio.play();setPlaying(true);}
+    catch {setNotice("The music could not start. Try again.");}
+  }
+  return <div className="city-audio">
+    <button className="button secondary" type="button" aria-pressed={playing} onClick={()=>void toggle()}>
+      {playing?<Volume2 size={16}/>:<VolumeX size={16}/>} Lobby Music
+    </button>
+    {notice&&<small role="status">{notice}</small>}
+  </div>;
+}
+
+export function HumanTurn({ready,turn,busy}: {ready:boolean;turn:number;busy:boolean}) {
+  const [started,setStarted]=useState<number|null>(null);
+  const [seconds,setSeconds]=useState(60);
+  const running=ready&&started===turn;
+  useEffect(()=>{
+    if (ready&&busy) setStarted(turn);
+  },[ready,busy,turn]);
+  useEffect(()=>{
+    setSeconds(60);
+    if (!running) return;
+    let elapsed=0;
+    let last=performance.now();
+    const step=()=>{
+      const now=performance.now();
+      if (!document.hidden) elapsed+=now-last;
+      last=now;
+      setSeconds(Math.max(0,60-Math.floor(elapsed/1000)));
+    };
+    const sync=()=>{last=performance.now();};
+    const timer=setInterval(step,250);
+    document.addEventListener("visibilitychange",sync);
+    return ()=>{
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange",sync);
+    };
+  },[running,turn]);
+  if (!ready) return null;
+  if (!running) return <aside className="city-pop your-turn-pop" role="status">
+    <span className="city-pop-icon"><Zap size={19}/></span>
+    <div><strong>Your turn</strong><small>Emerald City is waiting for your move.</small></div>
+    <button type="button" className="button primary" onClick={()=>setStarted(turn)}>Play Turn</button>
+  </aside>;
+  return <div className="turn-clock" data-low={seconds<=10} aria-label="60-second turn countdown" role="timer">
+    <Clock3 size={17}/><strong>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")}</strong>
+    {seconds===0&&<small>Your turn is still open.</small>}
+  </div>;
+}
+
+export function LiveCityNews({room,label}: {room:Room;label:(index:number)=>string}) {
+  const previous=useRef(room);
+  const [items,setItems]=useState<string[]>([]);
+  const [expanded,setExpanded]=useState(false);
+  const [alert,setAlert]=useState("");
+  useEffect(()=>{
+    const old=previous.current;
+    previous.current=room;
+    if (old===room) return;
+    let announcement="";
+    const acquisition=room.owners.findIndex((owner,id)=>owner>=0&&owner!==old.owners[id]);
+    const development=room.levels.findIndex((level,id)=>level>old.levels[id]);
+    if (acquisition>=0) announcement=`${label(room.owners[acquisition])} acquired ${TILES[acquisition].name}.`;
+    else if (development>=0) announcement=`${TILES[development].name} was developed.`;
+    else if (old.phase!==4&&room.phase===4) announcement=`An auction opened for ${TILES[room.auction.tile].name}.`;
+    else if (room.phase===4&&room.auction.resolved&&!old.auction.resolved) announcement=room.auction.winner>=0
+      ? `${label(room.auction.winner)} won the sealed auction.`:"The city auction closed without a sale.";
+    if (announcement) {
+      setItems(current=>[announcement,...current].slice(0,6));
+      setAlert(announcement);
+    }
+  },[room,label]);
+  useEffect(()=>{
+    if (!alert) return;
+    const timer=setTimeout(()=>setAlert(""),6500);
+    return ()=>clearTimeout(timer);
+  },[alert]);
+  return <>
+    <section className="card panel city-news-live">
+      <button type="button" className="news-expand" aria-expanded={expanded} onClick={()=>setExpanded(open=>!open)}>
+        <span className="city-pop-icon"><Bell size={18}/></span><span><strong>City News</strong><small>{items[0]||"Property and auction updates appear here."}</small></span>
+        {items.length>0&&<span className="pill">{items.length}</span>}
+      </button>
+      {expanded&&items.length>0&&<ol className="city-news-list">{items.map((item,index)=><li key={index}>{item}</li>)}</ol>}
+    </section>
+    {alert&&<aside className="city-pop city-news-pop" role="status">
+      <span className="city-pop-icon"><Bell size={17}/></span><div><strong>City News</strong><small>{alert}</small></div>
+      <button className="icon-button" aria-label="Dismiss city update" onClick={()=>setAlert("")}><X size={16}/></button>
+    </aside>}
+  </>;
+}

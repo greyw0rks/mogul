@@ -90,6 +90,33 @@ describe("MOGUL · Zama FHEVM integration", function() {
     await assert.rejects(game.resolve(1,proof.abiEncodedClearValues,proof.decryptionProof));
   });
 
+  it("reserves the bot seats and keeps an unattended Quick Play human turn open", async () => {
+    const bots=players.slice(1);
+    const maxDeadline=(1n<<64n)-1n;
+    await game.createQuickMatch(bots.map(bot=>bot.address));
+    assert.deepEqual([...(await game.quickMatchBots(2))],bots.map(bot=>bot.address));
+    await assert.rejects(game.connect(outsider).joinMatch(2));
+    for (const bot of bots) await game.connect(bot).joinMatch(2);
+
+    assert.equal((await game.viewMatch(2)).deadline,maxDeadline);
+    await network.provider.send("evm_increaseTime",[3600]);
+    await network.provider.send("evm_mine");
+    await assert.rejects(game.connect(outsider).endTurn(2));
+
+    let view;
+    do {
+      await game.roll(2);
+      const {handle}=await game.pendingJob(2);
+      const proof=await fhevm.publicDecrypt([handle]);
+      await game.resolve(2,proof.abiEncodedClearValues,proof.decryptionProof);
+      view=await game.viewMatch(2);
+    } while (view.phase===1n);
+    await game.endTurn(2);
+    view=await game.viewMatch(2);
+    assert.equal(view.turn,2n);
+    assert.ok(view.deadline<maxDeadline);
+  });
+
   it("charges an encrypted purchase and development only after verified affordability", async () => {
     const view=await findSale();
     const seat=Number(view.turn), client=game.connect(players[seat-1]);

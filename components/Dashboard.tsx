@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, BookOpen, Building2, ChevronRight, CircleDollarSign, Clock3, Crown, Dice5, Gavel, Layers3, Play, ShieldCheck, Trophy, UsersRound } from "lucide-react";
+import { ArrowRight, Bell, BookOpen, Building2, ChevronRight, CircleDollarSign, Clock3, Crown, Dice5, Gavel, Layers3, Play, ShieldCheck, Trophy, UsersRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cash, ROUNDS } from "../lib/board";
 import { emptyProgress, readProgress, type Match } from "../lib/practice";
@@ -68,7 +68,7 @@ export function Dashboard({match}: {match: Match | null}) {
     </main>
     <aside className="dash-side" aria-label="News and featured city">
       <section className="news">
-        <div className="section-header"><h2>What’s New</h2></div>
+        <div className="section-header"><h2><span className="city-pop-icon"><Bell size={17}/></span>City News</h2></div>
         {news.map(item => <article key={item.title}><img src={`/art/${item.art}.webp`} alt=""/><div><strong>{item.title}</strong><small>{item.detail}</small></div><Link href={item.url}>{item.action}</Link></article>)}
       </section>
       <section className="feature card">
