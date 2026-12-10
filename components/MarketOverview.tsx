@@ -10,13 +10,15 @@ export function MarketBrief({event,city=0,living=false}: {event:MarketEvent;city
   </div>;
 }
 
-export function MarketOverview({market,levels,propertyLink,city=0}: {
-  market:MarketEvent|null;city?:number;levels:number[];propertyLink:(id:number)=>string;
+export function MarketOverview({market,forecasts,levels,propertyLink,city=0}: {
+  market:MarketEvent|null;forecasts?:MarketEvent[]|null;city?:number;levels:number[];propertyLink:(id:number)=>string;
 }) {
   const {tiles,districts}=getCity(city);
   return <section className="card panel play-heading">
     <h2>City Economy</h2>
-    {!market&&<p>The first verified roll will announce this match’s opening market event.</p>}
+    {!market&&<p>{forecasts
+      ? "Current prices and rents are at baseline. See City News for district forecasts."
+      :"The first verified roll will announce this match’s opening market event."}</p>}
     <div className="table-scroll">
       <table className="market-table" aria-label="Live property values and rents">
         <thead><tr><th scope="col">Property</th><th scope="col">District</th><th scope="col">Purchase price</th>

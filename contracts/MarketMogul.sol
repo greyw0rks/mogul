@@ -4,7 +4,7 @@ pragma solidity ^0.8.27;
 import {LendingMogul} from "./LendingMogul.sol";
 
 contract MarketMogul is LendingMogul {
-    uint16 private constant BASE = 10_000;
+    uint16 internal constant BASE = 10_000;
 
     struct Market {
         uint8 round;
@@ -20,7 +20,7 @@ contract MarketMogul is LendingMogul {
 
     function viewMarket(uint256 id) external view returns (Market memory) {
         _game(id);
-        return markets[id];
+        return _market(id);
     }
 
     function quoteProperty(uint256 id, uint8 tile) external view returns (uint32 price, uint32 value, uint32 rent) {
@@ -30,7 +30,7 @@ contract MarketMogul is LendingMogul {
         return (_purchasePrice(id, tile), _propertyValue(id, tile, level), _rent(id, tile, level));
     }
 
-    function _onVerifiedRoll(uint256 id, Match storage game, uint32 sample) internal override {
+    function _onVerifiedRoll(uint256 id, Match storage game, uint32 sample) internal virtual override {
         uint8 round = game.turns / 4 + 1;
         Market memory previous = markets[id];
         if (previous.round == round) return;
@@ -46,11 +46,15 @@ contract MarketMogul is LendingMogul {
         emit MarketChanged(id, round, district, eventType, valueBps, rentBps);
     }
 
-    function _rates(uint8 eventType) private pure returns (uint16 valueBps, uint16 rentBps) {
+    function _rates(uint8 eventType) internal pure returns (uint16 valueBps, uint16 rentBps) {
         if (eventType == 0) return (12_000, 12_500);
         if (eventType == 1) return (8_500, 8_000);
         if (eventType == 2) return (11_500, 12_000);
         return (8_000, 7_500);
+    }
+
+    function _market(uint256 id) internal view virtual returns (Market memory) {
+        return markets[id];
     }
 
     function _purchasePrice(uint256 id, uint8 tile) internal view override returns (uint32) {
@@ -62,13 +66,13 @@ contract MarketMogul is LendingMogul {
     }
 
     function _rent(uint256 id, uint8 tile, uint8 level) internal view override returns (uint32) {
-        Market storage market = markets[id];
+        Market memory market = _market(id);
         uint32 baseRent = super._rent(id, tile, level);
         return market.round != 0 && tile / 6 == market.district ? baseRent * market.rentBps / BASE : baseRent;
     }
 
     function _adjustValue(uint256 id, uint8 tile, uint32 baseValue) private view returns (uint32) {
-        Market storage market = markets[id];
+        Market memory market = _market(id);
         return market.round != 0 && tile / 6 == market.district ? baseValue * market.valueBps / BASE : baseValue;
     }
 }

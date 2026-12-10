@@ -1,5 +1,5 @@
-import { getAddress, Interface, toBeHex, zeroPadValue, type Filter, type Log } from "ethers";
-import { roomContract, roomQuery, sepoliaReader, type RoomMode } from "./chain";
+import { getAddress, Interface, ZeroAddress, toBeHex, zeroPadValue, type Filter, type Log } from "ethers";
+import { chainContract, roomContract, roomQuery, sepoliaReader, type RoomMode } from "./chain";
 import abi from "./mogul.abi.json";
 import { verifiedAchievements, type PropertyEvent } from "./achievements";
 import { progression, type SeatRecord, type VerifiedResult } from "./progression";
@@ -15,7 +15,7 @@ const blockRange = 5000;
 const sources: {mode:RoomMode;label:string}[] = [
   {mode:"",label:"Classic"}, {mode:"1",label:"Quick Play"}, {mode:"2",label:"Quick Play"},
   {mode:"ranked",label:"Ranked"}, {mode:"tournament",label:"Tournament"},
-  {mode:"lending",label:"Lending Match"}, {mode:"market",label:"Market Match"}, {mode:"cities",label:"City Match"}
+  {mode:"lending",label:"Lending Match"}, {mode:"market",label:"Market Match"}, {mode:"cities",label:"City Match"}, {mode:"world",label:"Living World Match"}
 ];
 const deployments = new Map(sources.flatMap(source => {
   const address = roomContract(source.mode);
@@ -80,9 +80,11 @@ export async function readProfile(wallet:string) {
   return {
     ...snapshot,
     achievements:verifiedAchievements(seats,propertyEvents,results),
-    history:snapshot.history.map(result => {
+    history:await Promise.all(snapshot.history.map(async result => {
       const source = deployments.get(result.contract)!;
-      return {...result,label:source.label,href:`/app/match?${roomQuery(result.room,source.mode)}`};
-    })
+      const bots=source.mode==="world"?await chainContract(result.contract).quickMatchBots(result.room,{blockTag:block}):null;
+      const mode=bots&&bots[0]!==ZeroAddress?"6":source.mode;
+      return {...result,label:source.label,href:`/app/match?${roomQuery(result.room,mode)}`};
+    }))
   };
 }

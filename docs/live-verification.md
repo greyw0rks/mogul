@@ -190,3 +190,19 @@ The host rolled first. The second player blocked one Zama proof request in the t
 | Request the dice proof | [Host rolls](https://sepolia.etherscan.io/tx/0xd623408d894bc887b26b330d3130249a1333383fa5025854f5d8cca86be2e7e6) |
 | Verify the host’s result from a different seat | [Proof settlement](https://sepolia.etherscan.io/tx/0xa5c4a95b0f5a23333f44591421950efe89c31da0c001c1beaf099a041b953b98) |
 | Advance the host’s expired turn | [Turn advancement](https://sepolia.etherscan.io/tx/0x90f288d3ed0ee19cef83dc9e25191111982c17eb4b72adb0e678fcc8a79b2239) |
+
+## Living World district warnings and recovery
+
+[WorldMogul](https://sepolia.etherscan.io/address/0xC8F8f66859Bd8351a472710399564335c0b03874) deployed on Sepolia in block 12311054. [Deployment receipt](https://sepolia.etherscan.io/tx/0x5ba1dce4838a5651add6bfd81170bc6248cc7025a05eeb33cc9f06fde9c57191)
+
+The production Quick Play test used one test wallet and three server-managed opponents in New Manhattan. The first verified roll published a district forecast for Hudsonfront. Mobile Chromium showed the current stage in City News at each boundary. City Economy agreed with the contract quote for Juniper Brownstones through the warning, full impact, both recovery rounds, and restoration. [Live City Economy](https://mogul-hackathon-preview.vercel.app/app/economy/?room=1&quick=6) · [Match board](https://mogul-hackathon-preview.vercel.app/app/match/?room=1&quick=6)
+
+| Round | Stage | Property values | Rent | Purchase quote | Rent quote | Sepolia receipt |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Advance warning | 0% | 0% | M$ 340 | M$ 68 | [Stage transition](https://sepolia.etherscan.io/tx/0xf50bbb8d7701826e8b2ea577cc1f166832acfa0e47703538a5c87450f759f2c2) |
+| 2 | Full impact | -20% | -25% | M$ 272 | M$ 51 | [Stage transition](https://sepolia.etherscan.io/tx/0x437b9ae4e3a4fe043822d9c876b837e5a3d003b43bcb5e2e8a57e63c4f900881) |
+| 3 | Recovery 1 | -10% | -12.5% | M$ 306 | M$ 59 | [Stage transition](https://sepolia.etherscan.io/tx/0xb13706574b98a094b300e26b407f41c6678e654f4dfd96fbbc63b000221609b9) |
+| 4 | Recovery 2 | -5% | -6.25% | M$ 323 | M$ 63 | [Stage transition](https://sepolia.etherscan.io/tx/0x4963b982eb824c40fade3bdab620443c1bae8378af32fb885c84b85179908a20) |
+| 5 | Restored | 0% | 0% | M$ 340 | M$ 136 | [Stage transition](https://sepolia.etherscan.io/tx/0x672b6e1dc6c4f98233ff273fdaffbd1359f9bbce72c110b86f20f9533301e406) |
+
+Juniper Brownstones gained one development level during the second recovery round. The restored M$ 136 rent is the property’s level-one baseline. The production board also displayed a City News notification as the second recovery round began.

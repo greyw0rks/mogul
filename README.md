@@ -39,6 +39,14 @@ Open the same room link and connect the wallet you joined with. The board refres
 
 For a pending public result, choose **Verify Result**. The room shows when it is waiting for Zama and when it is ready for a wallet transaction. Use **Retry Verification** if the proof is unavailable or you decline the request. Any funded Sepolia wallet can verify the public proof. If a player leaves mid-turn, any funded wallet can choose **Advance Expired Turn** after Sepolia confirms the deadline. Settle a pending proof or auction before advancing.
 
+### Living World districts
+
+New Quick Play matches and the **Living World Lobby** use the Sepolia [WorldMogul contract](https://sepolia.etherscan.io/address/0xC8F8f66859Bd8351a472710399564335c0b03874). Choose any of the three cities. The first eligible verified dice roll forecasts a district event. Prices and rents stay at baseline for that warning round. The next round applies the full modifier, followed by one round at half strength and one at quarter strength. Rates return to baseline the following round or at final scoring. A new forecast needs enough match time for both recovery rounds.
+
+**City News** shows the district, current stage, upcoming stages, and exact percentage changes. **City Economy** shows the resulting purchase price, property value, and rent. The contract applies those same values to purchases, auctions, rents, and scoring.
+
+To deploy this variant, set `MOGUL_DEPLOY_CONTRACT=WorldMogul` and run `npm run deploy:sepolia`. Set `NEXT_PUBLIC_MOGUL_WORLD_ADDRESS` for the static export and `MOGUL_QUICK_WORLD_CONTRACT` for the worker. Living World lobbies use `world=1` and managed rooms use `quick=6`. Existing City Lobby links and wallet friend invites continue to use the earlier CityMogul deployment.
+
 ### Quick Play against three bots
 
 Open [Play MOGUL](https://mogul-hackathon-preview.vercel.app/app/play/) and follow the three steps. Connect an Ethereum wallet and add or switch to Sepolia. Copy your public wallet address to request test ETH from a faucet. Return to Play to refresh the balance, or choose **Recheck balance**. Test ETH pays network fees. The match gives each player their starting Mogul Cash.

@@ -42,3 +42,28 @@ function change(bps:number) {
 export function marketChanges(event:MarketEvent) {
   return `${change(event.valueBps)} property values · ${change(event.rentBps)} rents`;
 }
+
+const districtStages = [
+  {name:"Advance warning", effect:0},
+  {name:"Full impact", effect:1},
+  {name:"Recovery 1", effect:2},
+  {name:"Recovery 2", effect:4},
+  {name:"Restored", effect:0}
+] as const;
+
+export function districtTimeline(forecast:MarketEvent) {
+  return districtStages.map(({name,effect},index)=>{
+    const round=forecast.round+index;
+    const rate=(bps:number)=>effect?Math.floor((bps+10_000*(effect-1))/effect):10_000;
+    return {name,round,market:{...forecast,round,valueBps:rate(forecast.valueBps),rentBps:rate(forecast.rentBps)}};
+  });
+}
+
+export function districtUpdate(forecast:MarketEvent,round:number,city:number) {
+  const stage=districtTimeline(forecast).find(step=>step.round===round);
+  if (!stage) return "";
+  const changes=stage.name==="Advance warning"
+    ? `Round ${round+1}: ${marketChanges(forecast)}. Prices and rents are unchanged this round.`
+    : stage.name==="Restored" ? "Property values and rents are back to baseline." : `${marketChanges(stage.market)}.`;
+  return `${stage.name} · ${marketHeadline(forecast,city,true)}. ${changes}`;
+}

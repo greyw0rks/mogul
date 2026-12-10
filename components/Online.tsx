@@ -16,7 +16,7 @@ import { CityMusic, HumanTurn, LiveCityNews, TimedHumanTurn } from "./CityMoment
 import { QuickPlayStatus, useQuickRunner } from "./QuickPlay";
 import { MatchTitle, PropertyPanel } from "./Practice";
 import { cash, COLORS, getCity, upgradeCost } from "../lib/board";
-import { LENDING_CONTRACT, MARKET_CONTRACT, SOCIAL_CONTRACT, cityMode, marketMode, roomContract, roomQuery, type RoomMode, chainContract, connectWallet, readWallet, advanceOrdinaryTurn, recoverRoomProof, rememberRoom, describe, fetchRoom, readRoom, reveal, seal, shortAddress, verifyRoom, wallet, writeAt, type Room, type WalletStatus } from "../lib/chain";
+import { LENDING_CONTRACT, MARKET_CONTRACT, SOCIAL_CONTRACT, cityMode, worldMode, marketMode, managedMode, timedQuickMode, roomContract, roomQuery, type RoomMode, chainContract, connectWallet, readWallet, advanceOrdinaryTurn, recoverRoomProof, rememberRoom, describe, fetchRoom, readRoom, reveal, seal, shortAddress, verifyRoom, wallet, writeAt, type Room, type WalletStatus } from "../lib/chain";
 
 const phases = { LOBBY:0, ROLL:1, BUY:2, MANAGE:3, AUCTION:4, SCORING:5, COMPLETE:6 };
 const jobs = ["", "Dice roll", "Property purchase", "Rent or city dues", "Development", "Auction winner", "Trade settlement", "Match winner", "Loan request", "Loan repayment"];
@@ -88,14 +88,14 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const target = roomContract(quick);
   const ranked = quick==="ranked";
   const tournament = quick==="tournament";
-  const quickMode = quick==="1" || quick==="2" || quick==="3" || quick==="4" || quick==="5" ? quick : "";
+  const quickMode = managedMode(quick);
   const market=marketMode(quick);
   const lending = market || quick==="3" || quick==="lending";
-  const timed = quick==="2" || quick==="3" || quick==="4" || quick==="5";
+  const timed = timedQuickMode(quick);
   const held = Boolean(timed && mine && room && room.deadline===Number((1n<<64n)-1n));
   const isLive = Boolean(roomId && target);
   const timedOut = Boolean(room && (timed&&mine?now>=room.deadline:now>room.deadline));
-  const runner = useQuickRunner(ranked||tournament||quick==="lending"||quick==="market"||quick==="cities"?null:roomId,address,room?.phase,quickMode);
+  const runner = useQuickRunner(ranked||tournament||quick==="lending"||quick==="market"||quick==="cities"||quick==="world"?null:roomId,address,room?.phase,quickMode);
   const botAt = (index: number) => runner.team.find(bot=>bot.address.toLowerCase()===room?.players[index]?.toLowerCase());
   const ownerLabel = (index: number) => index === seat ? "You" : botAt(index)?.name??`Player ${index+1}`;
   const url = (route: string) => roomId?`/app/${route}?${roomQuery(roomId,quick)}`:`/app/${route}`;
@@ -173,7 +173,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   function go(value: string) {
     const id = readRoom(value.trim());
     if (!id) {setError("Enter a valid room number.");return;}
-    setError(""); setRoom(null); router.push(`/app/lobby?${roomQuery(id,quick==="market"||quick==="lending"||quick==="cities"?quick:"")}`);
+    setError(""); setRoom(null); router.push(`/app/lobby?${roomQuery(id,quick==="market"||quick==="lending"||quick==="cities"||quick==="world"?quick:"")}`);
   }
   async function create() {
     await perform("Creating room",async()=>{
@@ -203,7 +203,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
     <div className="card panel empty"><ShieldCheck/><h2>Sepolia deployment needed</h2><p>This build has no MOGUL contract address. Practice is ready to play in your browser.</p><Link href="/app/match" className="button primary">Start Practice <ArrowRight size={17}/></Link></div>
   </main>;
   if (!roomId) return <main id="main" className="inner">
-    <MatchTitle city={pickedCity} label={cityMode(quick)?"City lobby · Sepolia":market?"Market lobby · Sepolia":lending?"Lending lobby · Sepolia":"Sepolia multiplayer"}/>
+    <MatchTitle city={pickedCity} label={worldMode(quick)?"Living World lobby · Sepolia":cityMode(quick)?"City lobby · Sepolia":market?"Market lobby · Sepolia":lending?"Lending lobby · Sepolia":"Sepolia multiplayer"}/>
     {messages}
     <div className="screen-grid">
       <section className="card panel"><h2>Create a room</h2><p>Invite three other Sepolia wallets. The first turn starts when the fourth player joins.</p>
@@ -221,7 +221,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
 
   const city=room.city;
   const {name:cityName,tiles,districts}=getCity(city);
-  const roomLabel=`${tournament?"Tournament · Sepolia":ranked?"Ranked · Sepolia":market?"Dynamic Economy · Sepolia":lending?"City Lending · Sepolia":"Sepolia"} · Room #${roomId}`;
+  const roomLabel=`${tournament?"Tournament · Sepolia":ranked?"Ranked · Sepolia":worldMode(quick)?"Living World · Sepolia":market?"Dynamic Economy · Sepolia":lending?"City Lending · Sepolia":"Sepolia"} · Room #${roomId}`;
   const bracketUrl=`/app/tournaments?bracket=${room.tournamentId}`;
   const capacity=tournament&&room.seats===2&&room.phase!==phases.LOBBY?2:4;
   const readyToPlay=room.seats===capacity;
@@ -420,9 +420,9 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
     {!complete&&<QuickPlayStatus runner={runner}/>}{proof}{recovery}
     {!firstTurn&&timed&&mine&&!room.bankrupt[seat]&&room.phase>=phases.ROLL&&room.phase<=phases.AUCTION&&turnClock}
     {section==="match"&&quick==="1"&&<HumanTurn ready={mine&&!room.bankrupt[seat]&&room.phase>=phases.ROLL&&room.phase<=phases.MANAGE} turn={room.turns} busy={Boolean(busy)}/>}
-    {section==="economy" ? <><LiveCityNews room={room} label={ownerLabel} living={cityMode(quick)}/><MarketOverview city={city} market={room.market} levels={room.levels}
+    {section==="economy" ? <><LiveCityNews room={room} label={ownerLabel} living={cityMode(quick)}/><MarketOverview city={city} market={room.market} forecasts={room.world} levels={room.levels}
       propertyLink={tile=>`${url("match")}&tile=${tile}`}/></> : section==="bank" ? <div className="screen-grid">{bank}{vaultLoans}</div> : section==="auctions" ? auctionPanel : section==="empire/deals" ? trade : complete
-      ? <><section className="card panel results"><div className="result-art"><img src="/art/ranked.webp" alt=""/><Trophy size={52}/></div>
+      ? <>{room.world&&<LiveCityNews room={room} label={ownerLabel} living/>}<section className="card panel results"><div className="result-art"><img src="/art/ranked.webp" alt=""/><Trophy size={52}/></div>
         <div><h2>{room.winner===seat && seat>=0 ? `You win ${cityName}!` : room.winner>=0 ? `${ownerLabel(room.winner)} wins ${cityName}` : "Match complete"}</h2><p>The match contract verified the result. Final balances remain private.</p>{seat>=0&&<p>+{xpForResult(room.winner===seat)} XP after two block confirmations.</p>}
           <div className="actions"><Link className="button primary" href={tournament?bracketUrl:ranked?"/app/competitive":"/app/play"}>{tournament?"View Bracket":ranked?"View Leaderboard":"Back to Play"}</Link>
           {seat>=0&&<Link className="button secondary" href="/app/profile">View My Profile</Link>}</div></div></section>

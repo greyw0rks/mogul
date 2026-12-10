@@ -5,6 +5,8 @@ const { abi: tournaments } = require("../artifacts/contracts/TournamentMogul.sol
 const { abi: lending } = require("../artifacts/contracts/LendingMogul.sol/LendingMogul.json");
 const { abi: market } = require("../artifacts/contracts/MarketMogul.sol/MarketMogul.json");
 const { abi: cities } = require("../artifacts/contracts/CityMogul.sol/CityMogul.json");
+const { abi: world } = require("../artifacts/contracts/WorldMogul.sol/WorldMogul.json");
+const worldNames = new Set(["viewWorld","DistrictForecast"]);
 const cityNames = new Set(["createCityMatch","createCityQuickMatch","cityOf","basePriceForRoom","cityTilePrice","CitySelected"]);
 const marketNames = new Set(["viewMarket","quoteProperty","MarketChanged"]);
 const lendingNames = new Set(["viewLoan","borrow","repayLoan","LoanOpened","LoanRepaid","LoanDefaulted","LoanDecision"]);
@@ -23,6 +25,8 @@ fs.writeFileSync("lib/tournament.abi.json", JSON.stringify(tournaments.filter(it
 fs.writeFileSync("lib/lending.abi.json", JSON.stringify(lending.filter(item=>lendingNames.has(item.name)), null, 2) + "\n");
 fs.writeFileSync("lib/market.abi.json", JSON.stringify(market.filter(item=>marketNames.has(item.name)), null, 2) + "\n");
 fs.writeFileSync("lib/city.abi.json", JSON.stringify(cities.filter(item=>cityNames.has(item.name)), null, 2) + "\n");
+
+fs.writeFileSync("lib/world.abi.json", JSON.stringify(world.filter(item=>worldNames.has(item.name)), null, 2) + "\n");
 
 const { abi: social } = require("../artifacts/contracts/MogulSocial.sol/MogulSocial.json");
 fs.writeFileSync("lib/social.abi.json", JSON.stringify(social, null, 2) + "\n");

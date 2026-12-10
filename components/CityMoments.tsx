@@ -4,7 +4,7 @@ import { Bell, Clock3, Volume2, VolumeX, X, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Room } from "../lib/chain";
 import { getCity } from "../lib/board";
-import { marketChanges, marketHeadline } from "../lib/market";
+import { districtTimeline, districtUpdate, marketChanges, marketHeadline, worldEvent, type MarketEvent } from "../lib/market";
 import { MarketBrief } from "./MarketOverview";
 
 export function CityMusic() {
@@ -87,18 +87,37 @@ export function HumanTurn({ready,turn,busy}: {ready:boolean;turn:number;busy:boo
   </div>;
 }
 
+function DistrictTimeline({forecast,round,city,closed}: {forecast:MarketEvent;round:number;city:number;closed:boolean}) {
+  return <div className="district-timeline">
+    <strong>{marketHeadline(forecast,city,true)}</strong>
+    <p>{worldEvent(forecast).detail}</p>
+    <ol aria-label={`District event timeline for ${worldEvent(forecast).name}`}>
+      {districtTimeline(forecast).map(step=><li key={step.round} aria-current={step.round===round?"step":undefined} data-past={step.round<round}>
+        <span>{step.round===9?"Final scoring":`Round ${step.round}`}</span>
+        <div><strong>{step.name}</strong><small>{closed&&step.round>round?"Match ended":
+          step.market.valueBps===10_000&&step.market.rentBps===10_000?"Baseline prices and rents":marketChanges(step.market)}</small></div>
+      </li>)}
+    </ol>
+  </div>;
+}
+
 export function LiveCityNews({room,label,living=false}: {room:Room;label:(index:number)=>string;living?:boolean}) {
   const previous=useRef(room);
   const [items,setItems]=useState<string[]>([]);
   const [expanded,setExpanded]=useState(false);
   const [alert,setAlert]=useState("");
+  const round=Math.floor(room.turns/4)+1;
+  const forecast=room.world?.at(-1);
   useEffect(()=>{
     const old=previous.current;
     previous.current=room;
     if (old===room) return;
     const {tiles}=getCity(room.city);
-    const marketNotice=room.market&&old.market?.round!==room.market.round
-      ? `${marketHeadline(room.market,room.city,living)}. ${marketChanges(room.market)}.`:"";
+    const marketNotice=forecast
+      ? old.world?.at(-1)?.round!==forecast.round||Math.floor(old.turns/4)+1!==round
+        ? districtUpdate(forecast,round,room.city) : ""
+      : room.market&&old.market?.round!==room.market.round
+        ? `${marketHeadline(room.market,room.city,living)}. ${marketChanges(room.market)}.`:"";
     let announcement="";
     const acquisition=room.owners.findIndex((owner,id)=>owner>=0&&owner!==old.owners[id]);
     const development=room.levels.findIndex((level,id)=>level>old.levels[id]);
@@ -112,7 +131,7 @@ export function LiveCityNews({room,label,living=false}: {room:Room;label:(index:
       setItems(current=>[...updates,...current].slice(0,6));
       setAlert(updates[0]);
     }
-  },[room,label,living]);
+  },[room,label,living,forecast,round]);
   useEffect(()=>{
     if (!alert) return;
     const timer=setTimeout(()=>setAlert(""),6500);
@@ -121,10 +140,15 @@ export function LiveCityNews({room,label,living=false}: {room:Room;label:(index:
   return <>
     <section className="card panel city-news-live">
       <button type="button" className="news-expand" aria-expanded={expanded} onClick={()=>setExpanded(open=>!open)}>
-        <span className="city-pop-icon"><Bell size={18}/></span><span><strong>{living?"MOGUL Live · City News":"City News"}</strong><small>{room.market?"Market and property updates":items[0]||"Property and auction updates appear here."}</small></span>
+        <span className="city-pop-icon"><Bell size={18}/></span><span><strong>{living?"MOGUL Live · City News":"City News"}</strong><small>{room.world?"District forecasts and property updates":room.market?"Market and property updates":items[0]||"Property and auction updates appear here."}</small></span>
         {items.length>0&&<span className="pill">{items.length}</span>}
       </button>
-      {room.market&&<MarketBrief city={room.city} event={room.market} living={living}/>}
+      {forecast&&<DistrictTimeline forecast={forecast} round={round} city={room.city} closed={room.phase>=5}/>}
+      {room.world&&expanded&&room.world.slice(0,-1).reverse().map(earlier=><DistrictTimeline key={earlier.round} forecast={earlier} round={round} city={room.city} closed={room.phase>=5}/>)}
+      {room.world&&!forecast&&<p className="district-forecast-empty">{round>5||room.phase>=5
+        ?"The forecast window has closed. Prices and rents are at baseline."
+        :"The first verified roll publishes the district forecast. Prices and rents are at baseline."}</p>}
+      {!room.world&&room.market&&<MarketBrief city={room.city} event={room.market} living={living}/>}
       {expanded&&items.length>0&&<ol className="city-news-list">{items.map((item,index)=><li key={index}>{item}</li>)}</ol>}
     </section>
     {alert&&<aside className="city-pop city-news-pop" role="status">
