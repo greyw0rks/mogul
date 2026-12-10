@@ -75,3 +75,9 @@ The profile reads wallet-indexed `PlayerJoined` events and corresponding `MatchC
 The XP calculation uses only public membership and outcomes. Zama balances, loan balances, sealed bids and offer prices stay under the match contract’s existing access rules.
 
 Achievements reuse the profile’s confirmed block cutoff and membership indexed by deployment and room. First Investment pairs a successful purchase approval with the corresponding property award in the same receipt. Auction Winner and Match Winner use the winner seat from the contract’s settlement or completion event. Each badge links to the earliest qualifying transaction across configured deployments.
+
+## Friends and match invitations
+
+`MogulSocial` records mutual wallet friendships and recipient-indexed invitations on Sepolia. A request becomes a friendship when the receiving wallet accepts. The sender can cancel a pending request, the receiver can decline it, and either wallet can remove an accepted friend. Paginated reads supply the Community page and the friend picker.
+
+Only the host of an open registered lobby can invite an accepted friend. The contract checks that the recipient has yet to join and that the lobby has a free seat. The contract rejects a duplicate recipient and room pair. Each invitation retains both the game contract address and room ID. The recipient’s Community inbox derives its status from the match contract. Opening the lobby and signing its existing join transaction claims the seat.

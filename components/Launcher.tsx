@@ -12,6 +12,7 @@ import { WalletSetup } from "./WalletSetup";
 import { Dashboard, modes } from "./Dashboard";
 import { Online, useWallet } from "./Online";
 import { QuickPlayLaunch } from "./QuickPlay";
+import { Community } from "./Social";
 import { Profile } from "./Profile";
 import { Practice } from "./Practice";
 import { cash, TILES } from "../lib/board";
@@ -138,11 +139,7 @@ function SideScreen({section,match}: {section:string;match:Match|null}) {
         <div className="actions"><Link href="/app/match" className="button primary">Open Practice Match</Link><Link href="/app/lobby" className="button secondary">Find Online Room</Link></div></div></article>
     </main>;
   }
-  return <main id="main" className="inner"><Heading title="Community" description="Invite friends to a table in Emerald City."/>
-    <article className="card play-card compact-play"><img src="/art/city.webp" alt=""/><div>
-      <h2>Play with three friends</h2><p>Share an invite link from your Sepolia lobby so other players can join the match.</p>
-      <Link href="/app/lobby" className="button primary">Open Online Lobby <ArrowRight size={16}/></Link></div></article>
-  </main>;
+  return null;
 }
 
 function MatchQuery({sync}: {sync: (params: {get(name: string): string | null}) => void}) {
@@ -157,6 +154,7 @@ export function Launcher({section}: {section:string}) {
   const [room,setRoom] = useState<bigint|null>(null);
   const [explicit,setExplicit] = useState<bigint|null>(null);
   const [quick,setQuick] = useState<RoomMode>("");
+  const [requestedFriend,setRequestedFriend]=useState<string|null>(null);
   const [requestedProfile,setRequestedProfile]=useState<string|null>(null);
   const [bracket,setBracket]=useState<bigint|null>(null);
   const [newRoomMode,setNewRoomMode]=useState<RoomMode>("");
@@ -171,6 +169,7 @@ export function Launcher({section}: {section:string}) {
     setNewRoomMode(params.get("cities")==="1"?"cities":params.get("market")==="1"?"market":params.get("lending")==="1"?"lending":CITY_CONTRACT?"cities":"");
     setBracket(readRoom(params.get("bracket")));
     setRequestedProfile(params.get("wallet"));
+    setRequestedFriend(params.get("friend"));
     setPracticePortfolio(params.get("view")==="practice");
     const explicitMode=queryRoomMode(params);
     try {
@@ -198,6 +197,7 @@ export function Launcher({section}: {section:string}) {
   else if (section==="guide") content=<Guide/>;
   else if (section==="settings") content=<SettingsPage walletState={walletState}/>;
   else if (!ready) content=<main className="inner" id="main"><p role="status">Loading MOGUL…</p></main>;
+  else if (section==="community") content=<Community requested={requestedFriend} walletState={walletState}/>;
   else if (section==="profile") content=<Profile requested={requestedProfile} walletState={walletState}/>;
   else if (section==="empire") content=<Empire match={match} room={room} explicit={explicit} quick={quick} view={practicePortfolio||!CONTRACT?"practice":"live"} walletState={walletState}/>;
   else if (online) content=<Online key={`${section}/${explicit || room}/${onlineMode}`} quick={onlineMode} section={section} walletState={walletState} roomId={section==="lobby"?explicit:explicit || room} startTile={startTile}/>;

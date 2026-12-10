@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Building2, CircleUserRound, Copy, ExternalLink, Gavel, ShieldCheck, Star, Trophy } from "lucide-react";
+import { ArrowRight, Building2, CircleUserRound, Copy, ExternalLink, Gavel, ShieldCheck, Star, Trophy, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ACHIEVEMENTS } from "../lib/achievements";
-import { shortAddress } from "../lib/chain";
+import { shortAddress, SOCIAL_CONTRACT } from "../lib/chain";
 import { profileAddress, profilesAvailable, profileUrl, readProfile } from "../lib/profile-chain";
 import { COMPLETION_XP, WIN_XP, XP_PER_LEVEL } from "../lib/progression";
 import { WalletSetup, type WalletContext } from "./WalletSetup";
@@ -63,6 +63,7 @@ function WalletProfile({address,own}: {address:string;own:boolean}) {
         </div>
         <div className="actions">
           {!own&&<Link className="button secondary" href="/app/profile">My Profile</Link>}
+          {!own&&SOCIAL_CONTRACT&&<Link className="button secondary" href={`/app/community?friend=${address}`}><UserPlus size={16}/> Add Friend</Link>}
           <button className="button secondary" type="button" onClick={copyProfile}><Copy size={16}/> Copy Profile Link</button>
           {copyStatus&&<small role="status">{copyStatus}</small>}
         </div>

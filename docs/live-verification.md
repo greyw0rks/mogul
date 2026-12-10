@@ -121,3 +121,19 @@ The production browser check matched each badge to its earliest qualifying Sepol
 | First Investment | [Test buyer](https://mogul-hackathon-preview.vercel.app/app/profile/?wallet=0xADd56d4C9F82D567f2966e045e0b820E2D3Ba3e9) | [Direct property purchase](https://sepolia.etherscan.io/tx/0xeada871a45c1378d270a7052b4665931a6c16148429a93fd3c289c21c27cd9aa) |
 | Auction Winner | [Test auction winner](https://mogul-hackathon-preview.vercel.app/app/profile/?wallet=0xADd56d4C9F82D567f2966e045e0b820E2D3Ba3e9) | [Sealed auction settlement](https://sepolia.etherscan.io/tx/0x000465e0a3ceb00b9e8dcae4df533bd93ca1e49b4eb8b718116950bb4d27b6ab) |
 | Match Winner | [Test match winner](https://mogul-hackathon-preview.vercel.app/app/profile/?wallet=0xE57d43683D9d2ED42ADBcC92FC3F1Da84d872080) | [Match result](https://sepolia.etherscan.io/tx/0xf331c0e237d325702594441714fafeb02a9c5b916106ba8fbd56bee3711fc558) |
+
+## Wallet friends and invites
+
+[MogulSocial](https://sepolia.etherscan.io/address/0x9BfDA79D6C4AEf902900646059E12Db4668625eD) was deployed on Sepolia in block 12310274. [Deployment transaction](https://sepolia.etherscan.io/tx/0xbfd2e9f527e762ddd5ea470ace0b0355ca32a1c833d85346fad1f47819d9f8f3)
+
+Two dedicated wallets sent and accepted a friend request through the production UI. Both Community views recognized the friendship. The host selected its friend from the New Manhattan lobby. The recipient’s mobile inbox displayed the invite and opened the exact room, then the recipient signed the join. Two more test wallets filled the room and the browser opened the board. After joining, the inbox showed the room as joined. Dismissing the invite stayed in effect after reload. A different wallet’s inbox had no copy of the invite. [Community](https://mogul-hackathon-preview.vercel.app/app/community/) · [Open test room](https://mogul-hackathon-preview.vercel.app/app/match/?room=4&cities=1)
+
+| Step | Sepolia receipt |
+| --- | --- |
+| Send request | [Friend request](https://sepolia.etherscan.io/tx/0x3bb4b2031a4cc9662bc459050801953da0db17620e8b1ba7beb157fc96737024) |
+| Accept request | [Wallet acceptance](https://sepolia.etherscan.io/tx/0x3ddb60dbc51223e72709727a3aac1c1e0f0b91c4b7943cb9904f4494f97d3e9b) |
+| Create New Manhattan lobby | [Room creation](https://sepolia.etherscan.io/tx/0x4f6e85807447afca96a6d239ad9fcd485f8ff786c9530bceddf7c8b7c96dd996) |
+| Send room invitation | [Direct invite](https://sepolia.etherscan.io/tx/0x1904a4a87ec0bcbd5fe194b21e0f180645015fed78075650acfb0f3de06e8e87) |
+| Recipient joins | [Invited wallet joins](https://sepolia.etherscan.io/tx/0xae638b63372a455b50e1cc852daf9700acd6526238eb907ca037262f554e9e66) |
+| Fourth seat joins and opens match | [Fourth wallet joins](https://sepolia.etherscan.io/tx/0x9eb9bf4da45f71f1315939b1c25d95ca03fedcd271fb77a340bea2381be1e08b) |
+| Mark invitation dismissed | [Dismiss invite](https://sepolia.etherscan.io/tx/0x200d41e9dbdb39acd321ca2a07e7f4fdd0d0d5ffeab283e6e02f4e3c605d5db4) |

@@ -532,3 +532,15 @@ form .button.full { justify-self:stretch; }
 .achievement-badge p { font-size:12px; color:var(--muted); }
 .achievement-badge a { display:inline-flex; align-items:center; gap:5px; margin-top:auto; min-height:32px; color:var(--primary-dark); font-size:12px; font-weight:750; }
 @media(max-width:690px) { .achievement-grid { grid-template-columns:minmax(0,1fr); } }
+
+.social-panel .eyeline { margin-bottom:7px; }
+.social-panel form { display:grid; justify-items:start; gap:9px; margin-top:14px; }
+.social-panel form input,.lobby-friend-form select { width:100%; max-width:430px; }
+.lobby-friend-form select { min-height:44px; padding:8px 10px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--ink); }
+.lobby-friend-form { margin-bottom:14px; }
+.social-list { padding:0; margin:0 0 12px; list-style:none; }
+.social-list:empty { display:none; }
+.social-list li { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--border); }
+.social-list small { display:block; }
+.social-list .actions { margin-top:0; }
+.social-wallet-link { color:var(--primary-dark); font-weight:750; }

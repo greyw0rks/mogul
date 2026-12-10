@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Building2, Copy, Dice5, Gavel, Handshake, Landmark, LockKeyhole, ShieldCheck, Trophy, Wallet } from "lucide-react";
+import { LobbyFriends } from "./Social";
+import { socialLobby } from "../lib/social";
 import { MarketOverview } from "./MarketOverview";
 import { xpForResult } from "../lib/progression";
 import { propertyQuote } from "../lib/market";
@@ -14,7 +16,7 @@ import { CityMusic, HumanTurn, LiveCityNews, TimedHumanTurn } from "./CityMoment
 import { QuickPlayStatus, useQuickRunner } from "./QuickPlay";
 import { MatchTitle, PropertyPanel } from "./Practice";
 import { cash, COLORS, getCity, upgradeCost } from "../lib/board";
-import { LENDING_CONTRACT, MARKET_CONTRACT, cityMode, marketMode, roomContract, roomQuery, type RoomMode, chainContract, connectWallet, readWallet, rememberRoom, describe, fetchRoom, readRoom, reveal, seal, shortAddress, verifyRoom, wallet, writeAt, type Room, type WalletStatus } from "../lib/chain";
+import { LENDING_CONTRACT, MARKET_CONTRACT, SOCIAL_CONTRACT, cityMode, marketMode, roomContract, roomQuery, type RoomMode, chainContract, connectWallet, readWallet, rememberRoom, describe, fetchRoom, readRoom, reveal, seal, shortAddress, verifyRoom, wallet, writeAt, type Room, type WalletStatus } from "../lib/chain";
 
 const phases = { LOBBY:0, ROLL:1, BUY:2, MANAGE:3, AUCTION:4, SCORING:5, COMPLETE:6 };
 const jobs = ["", "Dice roll", "Property purchase", "Rent or city dues", "Development", "Auction winner", "Trade settlement", "Match winner", "Loan request", "Loan repayment"];
@@ -223,6 +225,8 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
           : !address ? connectButton : seat<0 ? <button className="button primary" disabled={Boolean(busy)} onClick={()=>send("Joining room","joinMatch",roomId)}>Join Room</button> : <span className="pill">You’ve joined</span>}
       </div>
     </section>
+    {SOCIAL_CONTRACT&&room.phase===phases.LOBBY&&seat===0&&socialLobby(quick)&&
+      <LobbyFriends key={address} address={address} game={target} room={roomId} players={room.players}/>}
   </main>;
 
   const id = selected ?? startTile ?? room.positions[room.turn];

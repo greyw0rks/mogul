@@ -97,6 +97,14 @@ The profile shows three achievements, each with a Sepolia receipt once earned. *
 
 The profile reads indexed public events from the configured MOGUL deployments. Set `NEXT_PUBLIC_MOGUL_PROFILE_START_BLOCK` before rebuilding if a custom deployment requires an earlier scan start.
 
+### Friends and match invites
+
+Open [Community](https://mogul-hackathon-preview.vercel.app/app/community/) with a Sepolia wallet. Enter a friend’s wallet address or choose **Add Friend** on their player profile. The recipient accepts the request from **Friend Requests**, and both wallets then see the friendship.
+
+Create a room in the [City Lobby](https://mogul-hackathon-preview.vercel.app/app/lobby/?cities=1), choose a friend under **Invite Friends**, and confirm **Send Match Invite**. The recipient opens the same room from **Community → Match Invites** and confirms **Join Room**. The fourth seat starts the match. An invite lets them find the lobby while a seat is open.
+
+Friendships and invites use public Sepolia data. Sending or responding uses a wallet transaction and test ETH. To deploy that contract, configure the Classic, City, Lending, and Market contract addresses and set `MOGUL_DEPLOY_CONTRACT=MogulSocial` before running `npm run deploy:sepolia`. Set `NEXT_PUBLIC_MOGUL_SOCIAL_ADDRESS` for the frontend build.
+
 ### Reproduce the contract deployment
 
 The [Sepolia integration guide](https://docs.zama.org/protocol/solidity-guides/getting-started/quick-start-tutorial/turn_it_into_fhevm) describes the FHEVM network configuration.

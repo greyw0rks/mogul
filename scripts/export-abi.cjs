@@ -23,3 +23,6 @@ fs.writeFileSync("lib/tournament.abi.json", JSON.stringify(tournaments.filter(it
 fs.writeFileSync("lib/lending.abi.json", JSON.stringify(lending.filter(item=>lendingNames.has(item.name)), null, 2) + "\n");
 fs.writeFileSync("lib/market.abi.json", JSON.stringify(market.filter(item=>marketNames.has(item.name)), null, 2) + "\n");
 fs.writeFileSync("lib/city.abi.json", JSON.stringify(cities.filter(item=>cityNames.has(item.name)), null, 2) + "\n");
+
+const { abi: social } = require("../artifacts/contracts/MogulSocial.sol/MogulSocial.json");
+fs.writeFileSync("lib/social.abi.json", JSON.stringify(social, null, 2) + "\n");

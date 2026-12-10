@@ -4,8 +4,14 @@ async function main() {
   const [signer] = await ethers.getSigners();
   if (!signer) throw new Error("Set DEPLOYER_PRIVATE_KEY to a funded Sepolia deployer.");
   const contract = process.env.MOGUL_DEPLOY_CONTRACT || "Mogul";
-  if (!["Mogul","RankedMogul","TournamentMogul","LendingMogul","MarketMogul","CityMogul"].includes(contract)) throw new Error("Choose Mogul, RankedMogul, TournamentMogul, LendingMogul, MarketMogul or CityMogul.");
-  const game = await ethers.deployContract(contract);
+  const games = [
+    process.env.NEXT_PUBLIC_MOGUL_CITY_ADDRESS,
+    process.env.NEXT_PUBLIC_MOGUL_LENDING_ADDRESS,
+    process.env.NEXT_PUBLIC_MOGUL_MARKET_ADDRESS
+  ].filter(Boolean);
+  if (!["Mogul","RankedMogul","TournamentMogul","LendingMogul","MarketMogul","CityMogul","MogulSocial"].includes(contract)) throw new Error("Choose Mogul, RankedMogul, TournamentMogul, LendingMogul, MarketMogul, CityMogul or MogulSocial.");
+  const args = contract==="MogulSocial" ? [process.env.NEXT_PUBLIC_MOGUL_ADDRESS || ethers.ZeroAddress,games] : [];
+  const game = await ethers.deployContract(contract,args);
   await game.waitForDeployment();
   console.log(JSON.stringify({
     network: network.name,
