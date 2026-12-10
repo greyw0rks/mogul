@@ -22,7 +22,7 @@ A dedicated contract records eight wallet sign-ups, accepts withdrawals before t
 
 The human seat starts each turn without a deadline. Only the human wallet can activate its current turn. Once activated, the deadline is the timestamp of the activation block plus 60 seconds and stays fixed through dice resolution and financial actions. Auctions initiated on that turn close by the same deadline. Settlement finishes before a pass so submitted bids and escrow are handled by the ordinary auction rules.
 
-The UI queues the timeout before requesting the activation transaction. The worker checks the onchain deadline and the original turn number before submitting an expired pass. It resolves any pending public proof or auction settlement, then advances the bot turns. The next human turn has a fresh activation requirement. Timed Quick Play uses the `quick=2` room link. Classic and earlier Quick Play links retain their original contracts.
+The UI queues the timeout before requesting the activation transaction. The worker checks the original turn number and onchain deadline before submitting an expired pass. While the human clock is running, it also resolves a pending public proof if the normal handoff was missed. After expiry, it completes any remaining settlement before it advances the bot turns. The next human turn has a fresh activation requirement. Timed Quick Play uses the `quick=2` room link. Classic and earlier Quick Play links retain their original contracts.
 
 ## Cash and access
 

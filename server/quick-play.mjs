@@ -201,6 +201,12 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
     return {state:"auction",message:`${bot.name} is placing a sealed bid.`,transactions:hash?[hash]:[]};
   }
 
+  async function settleProof(room,job,team) {
+    const proof=await (await getRelayer()).publicDecrypt([job.handle]);
+    const hash=await broadcast(team[0],"resolve",[room,proof.abiEncodedClearValues,proof.decryptionProof]);
+    return {state:"proof",message:"Verifying the Zama result on Sepolia.",transactions:hash?[hash]:[]};
+  }
+
   async function advance(room,host,team) {
     const [view,head]=await Promise.all([
       game.viewMatch(room).catch(()=>null),provider.getBlock("latest")
@@ -222,11 +228,7 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
       return {state:"joining",message:"Confirming the three bot seats on Sepolia.",transactions:receipts.filter(Boolean)};
     }
     const job=await game.pendingJob(room);
-    if (job.kind!==0n) {
-      const proof=await (await getRelayer()).publicDecrypt([job.handle]);
-      const hash=await broadcast(team[0],"resolve",[room,proof.abiEncodedClearValues,proof.decryptionProof]);
-      return {state:"proof",message:"Verifying the Zama result on Sepolia.",transactions:hash?[hash]:[]};
-    }
+    if (job.kind!==0n) return settleProof(room,job,team);
     if (view.phase===5n) {
       const hash=await broadcast(team[0],"scoreNext",[room]);
       return {state:"scoring",message:"Scoring the match on Sepolia.",transactions:hash?[hash]:[]};
@@ -279,9 +281,16 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
       if (!timed) return "done";
       if (human && turn===job.turn && view.phase<5n) {
         if (view.deadline===(1n<<64n)-1n) return now<job.watchUntil?"wait":"done";
+        const pending=await game.pendingJob(room);
+        // This job is scheduled before the turn starts. It can settle a proof even
+        // when the separate action handoff was lost or the player closed the tab.
+        if (pending.kind!==0n) {
+          await settleProof(room,pending,team);
+          return "continue";
+        }
         const head=await provider.getBlock("latest");
         if (!head || BigInt(head.timestamp)<=view.deadline) return "wait";
-        if (view.phase<4n && (await game.pendingJob(room)).kind===0n) {
+        if (view.phase<4n) {
           await broadcast(team[0],"endTurn",[room]);
           return "continue";
         }

@@ -141,3 +141,24 @@ Two dedicated wallets sent and accepted a friend request through the production 
 ## MOGUL Live and Living World
 
 The production browser check opened [New Manhattan Quick Play room 1](https://mogul-hackathon-preview.vercel.app/app/match/?room=1&quick=5). MOGUL Live showed a sewer failure in the Exchange District, with six affected board tiles. City Economy agreed with the live Sepolia quote for Copper Exchange at M$ 516 to buy and M$ 96 rent after the event. [Verified market event](https://sepolia.etherscan.io/tx/0x09aa8233d56bb8b50d6eb140684477ed9d5be8c67f42323ec6bdd180a6f22f50)
+
+## Full Quick Play match and recovery
+
+[New Manhattan Quick Play room 5](https://mogul-hackathon-preview.vercel.app/app/match/?room=5&quick=5) ran an eight-round match with one dedicated human test wallet and three production managed bots. The browser created the room and exercised the failure cases. The test harness submitted the remaining human moves through the same Sepolia contract and queued them through the production API. The production workers handled the bots and final scoring.
+
+The wallet adapter rejected the first **Play Turn** transaction and the board remained held. A retry activated the turn. A deliberate duplicate activation reverted on Sepolia. It neither restarted the clock nor advanced the turn. The test then withheld the browser’s dice-proof handoff for the test room and closed the tab. The original worker recovered the proof after the deadline and passed the expired turn.
+
+After deployment of the fix, the test withheld the handoff again in the same room. This time the already-scheduled timeout worker verified the roll with **36 seconds left**. The player continued that turn and bought a property. The fault injection was limited to the test browser’s queue request. The shared Zama relayer remained live.
+
+The contract counted **32 turn steps** and recorded market events in all eight rounds. Scoring evaluated four seats and the final receipt disclosed only the winning seat code, which matched seat **3** in the match state. The test wallet’s profile recorded the result once, awarded **100 XP**, and moved from **450 to 550 XP**. Reloading the profile preserved the result and its receipt link.
+
+| Check | Sepolia receipt |
+| --- | --- |
+| Room creation | [Create Quick Play room](https://sepolia.etherscan.io/tx/0x035524bc5403fbc68b671af532b79302d80896ec1ea36989e36eb503b085f924) |
+| Failed duplicate activation | [Reverted transaction](https://sepolia.etherscan.io/tx/0xe48d29d36984cba19392c541c5ec1727e4eb16804a6081e81afc873013caa06f) |
+| Original offline proof recovery | [Proof verified after expiry](https://sepolia.etherscan.io/tx/0x9aa0cff549faac204605e17e77cb62cd7a6ac5abcb5af3fe28580a934e173089) |
+| Recovery during the active turn | [Proof verified before expiry](https://sepolia.etherscan.io/tx/0x3a32af0b7ade758a6507f3457f06713f7a0cd42f7ae154488dd7b75deaacde2e) |
+| Request final winner proof | [Encrypted score outcome request](https://sepolia.etherscan.io/tx/0x034e4040e0c725df3142368328946816572bc05f755f1933bbcb3d685981583a) |
+| Final result and XP source | [Confirmed match result](https://sepolia.etherscan.io/tx/0xc15679170db1ab3c7fd47da3c51fe3a28e5b5cf721cedf63bf4233389b48c19b) |
+
+[Open the test wallet profile](https://mogul-hackathon-preview.vercel.app/app/profile/?wallet=0x4908c697eab8a8a2FE95121d7dF8E3b5c16dc0a7)
