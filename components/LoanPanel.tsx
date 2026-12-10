@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Landmark, LockKeyhole } from "lucide-react";
 import { useState } from "react";
-import { cash, TILES } from "../lib/board";
+import { cash, getCity } from "../lib/board";
 import type { Room } from "../lib/chain";
 
 const outcomes = [
@@ -22,8 +22,9 @@ export function LoanPanel({room,seat,canTransact,canReveal,clearDebt,onReveal,on
   const [amount,setAmount]=useState("");
   const [showDebt,setShowDebt]=useState(false);
   const loan=room.loan;
-  const pledged=loan&&loan.tile>=0 ? TILES[loan.tile]:null;
-  const eligible=TILES.filter(property=>property.property&&room.owners[property.id]===seat);
+  const {tiles}=getCity(room.city);
+  const pledged=loan&&loan.tile>=0 ? tiles[loan.tile]:null;
+  const eligible=tiles.filter(property=>property.property&&room.owners[property.id]===seat);
   const selected=eligible.find(property=>property.id===tile)??eligible[0];
   const limit=selected?Math.floor(selected.price/2):0;
   const numeric=/^\d{1,10}$/.test(amount)?Number(amount):0;

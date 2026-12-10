@@ -1,6 +1,6 @@
 # MOGUL
 
-MOGUL is a four-seat city strategy game. Acquire and develop property, collect rent, enter sealed auctions and offer private sales. The goal in Emerald City is to remain solvent and finish eight rounds with the highest net worth.
+MOGUL is a four-seat city strategy game. Acquire and develop property, collect rent, enter sealed auctions and offer private sales. The goal is to remain solvent and finish eight rounds with the highest net worth.
 
 [Play MOGUL](https://mogul-hackathon-preview.vercel.app/app/) · [Watch the live Sepolia room](https://mogul-hackathon-preview.vercel.app/app/match/?room=1)
 
@@ -35,7 +35,7 @@ The hosted build uses [MOGUL on Ethereum Sepolia](https://sepolia.etherscan.io/a
 
 ### Quick Play against three bots
 
-Open [Play MOGUL](https://mogul-hackathon-preview.vercel.app/app/play/) and choose **Start Quick Play**. Connect an Ethereum wallet on the Play page. The setup helps switch to Sepolia, shows available test ETH, and links to a faucet and a balance recheck. Confirm room creation in your wallet and sign the room authorization. **Play without a wallet** opens the practice match immediately. Victor Sterling, Victoria Chase and Adrian Blackwood take the other three seats through live Sepolia transactions. After you end your turn, the server completes the three bot turns even with the game tab closed. When the bots finish, the match holds your seat until you choose **Play Turn** and confirm it in your wallet. This starts a 60-second onchain countdown that runs with the tab closed. The server submits a pass at expiry and completes the bot turns. Any in-progress proof or auction settlement finishes before the pass. On the board, **Lobby Music** plays the jazz loop and **City News** tracks purchases, developments, and auctions.
+Open [Play MOGUL](https://mogul-hackathon-preview.vercel.app/app/play/), choose a city, and select **Start Quick Play**. Connect an Ethereum wallet on the Play page. The setup helps switch to Sepolia, shows available test ETH, and links to a faucet and a balance recheck. Confirm room creation in your wallet and sign the room authorization. **Play without a wallet** opens the practice match immediately. Victor Sterling, Victoria Chase and Adrian Blackwood take the other three seats through live Sepolia transactions. After you end your turn, the server completes the three bot turns even with the game tab closed. When the bots finish, the match holds your seat until you choose **Play Turn** and confirm it in your wallet. This starts a 60-second onchain countdown that runs with the tab closed. The server submits a pass at expiry and completes the bot turns. Any in-progress proof or auction settlement finishes before the pass. On the board, **Lobby Music** plays the jazz loop and **City News** tracks purchases, developments, and auctions.
 
 The Quick Play API and Vercel Queues worker limit requests to a signed room intent, validate the caller against the onchain room host and uses the public board plus each bot's authorized Zama values. Bot keys are held in the sensitive Vercel variable `MOGUL_QUICK_PLAY_KEYS` as a JSON array of three dedicated Sepolia signer keys. The Otari-generated numeric profiles are bundled with the bot runner. Each bot needs an available testnet gas balance.
 
@@ -78,6 +78,14 @@ Start [Quick Play](https://mogul-hackathon-preview.vercel.app/app/play/) or crea
 **City Economy** shows the current prices, asset values, and rent for the selected room. The contract uses those prices for purchases and auction reserves, those rents for payments, and those property values in the final score. Development costs and property-backed lending limits use base prices.
 
 Deploy `MarketMogul` by setting `MOGUL_DEPLOY_CONTRACT=MarketMogul` and running `npm run deploy:sepolia`. Use its address as `NEXT_PUBLIC_MOGUL_MARKET_ADDRESS` in the frontend build and `MOGUL_QUICK_MARKET_CONTRACT` in the worker. Market room URLs use `market=1` or `quick=4`.
+
+### Choose a city
+
+Pick **Emerald City**, **New Manhattan**, or **Neo Tokyo** before starting [Quick Play](https://mogul-hackathon-preview.vercel.app/app/play/) or opening a room in the [City Lobby](https://mogul-hackathon-preview.vercel.app/app/lobby/?cities=1). The picker previews the board and its four districts. Quick Play seats three managed bots. The City Lobby gives you an invite link for three other Sepolia wallets.
+
+New Manhattan features Hudsonfront, Exchange District, Grand Avenue, and East Docks. Neo Tokyo features Sakura Ward, Neon Crossing, Quantum Heights, and Bay Arc. Each board has 24 tiles, including 18 properties with its own base prices and rents. City News, the City Economy, auctions, private deals, and My Empire use the room’s city.
+
+To deploy the multi-city contract, set `MOGUL_DEPLOY_CONTRACT=CityMogul` and run `npm run deploy:sepolia`. Set `NEXT_PUBLIC_MOGUL_CITY_ADDRESS` in the frontend build and `MOGUL_QUICK_CITY_CONTRACT` in the worker. City Lobby rooms use `cities=1`; managed rooms use `quick=5`. Browser practice, ranked matchmaking, and tournaments continue on Emerald City.
 
 ### Reproduce the contract deployment
 

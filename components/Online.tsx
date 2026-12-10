@@ -7,12 +7,13 @@ import { ArrowRight, Building2, Copy, Dice5, Gavel, Handshake, Landmark, LockKey
 import { MarketOverview } from "./MarketOverview";
 import { propertyQuote } from "../lib/market";
 import { LendingEntry, LoanPanel } from "./LoanPanel";
+import { CityPicker } from "./CityPicker";
 import { Board } from "./Board";
 import { CityMusic, HumanTurn, LiveCityNews, TimedHumanTurn } from "./CityMoments";
 import { QuickPlayStatus, useQuickRunner } from "./QuickPlay";
 import { MatchTitle, PropertyPanel } from "./Practice";
-import { cash, COLORS, DISTRICTS, TILES, upgradeCost } from "../lib/board";
-import { LENDING_CONTRACT, MARKET_CONTRACT, marketMode, roomContract, roomQuery, type RoomMode, chainContract, connectWallet, readWallet, rememberRoom, describe, fetchRoom, readRoom, reveal, seal, shortAddress, verifyRoom, wallet, writeAt, type Room, type WalletStatus } from "../lib/chain";
+import { cash, COLORS, getCity, upgradeCost } from "../lib/board";
+import { LENDING_CONTRACT, MARKET_CONTRACT, cityMode, marketMode, roomContract, roomQuery, type RoomMode, chainContract, connectWallet, readWallet, rememberRoom, describe, fetchRoom, readRoom, reveal, seal, shortAddress, verifyRoom, wallet, writeAt, type Room, type WalletStatus } from "../lib/chain";
 
 const phases = { LOBBY:0, ROLL:1, BUY:2, MANAGE:3, AUCTION:4, SCORING:5, COMPLETE:6 };
 const jobs = ["", "Dice roll", "Property purchase", "Rent or city dues", "Development", "Auction winner", "Trade settlement", "Match winner", "Loan request", "Loan repayment"];
@@ -66,6 +67,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const [tick,setTick] = useState(0);
   const [offset,setOffset] = useState(0);
   const [now,setNow] = useState(0);
+  const [pickedCity,setPickedCity] = useState(0);
   const [roomCode,setRoomCode] = useState("");
   const [selected,setSelected] = useState<number | null>(null);
   const [buyer,setBuyer] = useState("");
@@ -82,14 +84,14 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const target = roomContract(quick);
   const ranked = quick==="ranked";
   const tournament = quick==="tournament";
-  const quickMode = quick==="1" || quick==="2" || quick==="3" || quick==="4" ? quick : "";
+  const quickMode = quick==="1" || quick==="2" || quick==="3" || quick==="4" || quick==="5" ? quick : "";
   const market=marketMode(quick);
   const lending = market || quick==="3" || quick==="lending";
-  const timed = quick==="2" || quick==="3" || quick==="4";
+  const timed = quick==="2" || quick==="3" || quick==="4" || quick==="5";
   const held = Boolean(timed && mine && room && room.deadline===Number((1n<<64n)-1n));
   const isLive = Boolean(roomId && target);
   const timedOut = Boolean(room && (timed&&mine?now>=room.deadline:now>room.deadline));
-  const runner = useQuickRunner(ranked||tournament||quick==="lending"||quick==="market"?null:roomId,address,room?.phase,quickMode);
+  const runner = useQuickRunner(ranked||tournament||quick==="lending"||quick==="market"||quick==="cities"?null:roomId,address,room?.phase,quickMode);
   const botAt = (index: number) => runner.team.find(bot=>bot.address.toLowerCase()===room?.players[index]?.toLowerCase());
   const ownerLabel = (index: number) => index === seat ? "You" : botAt(index)?.name??`Player ${index+1}`;
   const url = (route: string) => roomId?`/app/${route}?${roomQuery(roomId,quick)}`:`/app/${route}`;
@@ -158,11 +160,11 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   function go(value: string) {
     const id = readRoom(value.trim());
     if (!id) {setError("Enter a valid room number.");return;}
-    setError(""); setRoom(null); router.push(`/app/lobby?${roomQuery(id,quick==="market"||quick==="lending"?quick:"")}`);
+    setError(""); setRoom(null); router.push(`/app/lobby?${roomQuery(id,quick==="market"||quick==="lending"||quick==="cities"?quick:"")}`);
   }
   async function create() {
     await perform("Creating room",async()=>{
-      const receipt = await writeAt(target,"createMatch");
+      const receipt = cityMode(quick) ? await writeAt(target,"createCityMatch",pickedCity) : await writeAt(target,"createMatch");
       const contract = chainContract(target);
       for (const log of receipt.logs) {
         if (log.address.toLowerCase()!==target.toLowerCase()) continue;
@@ -184,10 +186,11 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
     <div className="card panel empty"><ShieldCheck/><h2>Sepolia deployment needed</h2><p>This build has no MOGUL contract address. Practice is ready to play in your browser.</p><Link href="/app/match" className="button primary">Start Practice <ArrowRight size={17}/></Link></div>
   </main>;
   if (!roomId) return <main id="main" className="inner">
-    <MatchTitle label={market?"Market lobby · Sepolia":lending?"Lending lobby · Sepolia":"Sepolia multiplayer"}/>
+    <MatchTitle city={pickedCity} label={cityMode(quick)?"City lobby · Sepolia":market?"Market lobby · Sepolia":lending?"Lending lobby · Sepolia":"Sepolia multiplayer"}/>
     {messages}
     <div className="screen-grid">
       <section className="card panel"><h2>Create a room</h2><p>Invite three other Sepolia wallets. The first turn starts when the fourth player joins.</p>
+        {cityMode(quick)&&<CityPicker city={pickedCity} onChange={setPickedCity} disabled={Boolean(busy)}/>}
         {address ? <button className="button primary" disabled={Boolean(busy)} onClick={create}>Create Room <ArrowRight size={17}/></button> : connectButton}
       </section>
       <section className="card panel"><h2>Join a room</h2><p>Enter the room number or follow a link from your host.</p><form onSubmit={event=>{event.preventDefault();go(roomCode);}}>
@@ -199,13 +202,15 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   if (!room) return <main id="main" className="inner"><MatchTitle label={`Room #${roomId}`}/>{messages}
     {!readError && <p role="status">Loading room…</p>}<Link className="button secondary" href="/app/lobby">Back to Lobby</Link></main>;
 
+  const city=room.city;
+  const {name:cityName,tiles,districts}=getCity(city);
   const roomLabel=`${tournament?"Tournament · Sepolia":ranked?"Ranked · Sepolia":market?"Dynamic Economy · Sepolia":lending?"City Lending · Sepolia":"Sepolia"} · Room #${roomId}`;
   const bracketUrl=`/app/tournaments?bracket=${room.tournamentId}`;
   const capacity=tournament&&room.seats===2&&room.phase!==phases.LOBBY?2:4;
   const readyToPlay=room.seats===capacity;
 
   if (section==="lobby" || room.phase===phases.LOBBY) return <main id="main" className="inner">
-    <MatchTitle label={roomLabel}>
+    <MatchTitle city={city} label={roomLabel}>
       <button className="button secondary" disabled={Boolean(busy)} onClick={()=>perform("Copying link",()=>navigator.clipboard.writeText(new URL(url("lobby"),location.origin).href),"Invite link copied.")}><Copy size={16}/> {tournament?"Copy Room Link":"Copy Invite Link"}</button>
     </MatchTitle>
     {messages}<QuickPlayStatus runner={runner}/>
@@ -220,7 +225,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   </main>;
 
   const id = selected ?? startTile ?? room.positions[room.turn];
-  const landed = TILES[room.positions[room.turn]];
+  const landed = tiles[room.positions[room.turn]];
   const available = !busy && !readError;
   const canPlay = available && !room.job && mine && !held && !timedOut && !room.bankrupt[seat];
   const startClock = () => perform("Starting your turn",async()=>{
@@ -253,8 +258,8 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const allBids = room.bankrupt.every((out,i)=>out || (room.auction.mask & (1<<i))!==0);
   const auctionPanel = !auction ? <section className="card panel empty"><Gavel/><h2>No active auction</h2><p>An unowned property can go to auction when the active player lands on it.</p></section>
     : <section className="card panel"><div className="eyeline"><Gavel size={17}/> Sealed-bid auction</div>
-      <h2>{TILES[room.auction.tile].name}</h2>
-      <p>Reserve {cash(Math.floor(propertyQuote(room.auction.tile,0,room.market).price/2))} · {room.auction.resolved ? "Settling" : `${Math.max(0,room.deadline-now)} seconds remaining`}</p>
+      <h2>{tiles[room.auction.tile].name}</h2>
+      <p>Reserve {cash(Math.floor(propertyQuote(room.auction.tile,0,room.market,city).price/2))} · {room.auction.resolved ? "Settling" : `${Math.max(0,room.deadline-now)} seconds remaining`}</p>
       <div className="bid-list">{room.players.map((_,i)=><div key={i}><span>{ownerLabel(i)}</span><strong>{room.bankrupt[i] ? "Bankrupt" : room.auction.mask & (1<<i) ? "Sealed" : "Pending"}</strong></div>)}</div>
       {address && !timedOut && !room.job && !room.auction.resolved && seat>=0 && !room.bankrupt[seat] && !(room.auction.mask & (1<<seat)) &&
         <form onSubmit={event=>{event.preventDefault();void perform("Encrypting and submitting bid",async()=>{
@@ -262,7 +267,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
           await writeAt(target,"bid",roomId,...await seal(address,Number(bid),target));setBid("");
         },"Sealed bid confirmed.");}}>
           <label htmlFor="sealed-bid">Your bid (M$)</label>
-          <input id="sealed-bid" type="number" min={Math.floor(propertyQuote(room.auction.tile,0,room.market).price/2)} max="4294967295" step="1" required value={bid} onChange={e=>setBid(e.target.value)}/>
+          <input id="sealed-bid" type="number" min={Math.floor(propertyQuote(room.auction.tile,0,room.market,city).price/2)} max="4294967295" step="1" required value={bid} onChange={e=>setBid(e.target.value)}/>
           <div className="actions"><button className="button primary" disabled={!available}><LockKeyhole size={16}/> Place Private Bid</button>
           <button type="button" className="button quiet" disabled={!available} onClick={()=>perform("Passing",async()=>{if (quickMode) await runner.enqueue("bid",room.turns); await writeAt(target,"bid",roomId,...await seal(address,0,target));},"Pass confirmed.")}>Pass</button></div>
           <small>Eligible bids reserve funds. The highest eligible bid wins, with ties going to the lower seat number.</small>
@@ -271,7 +276,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
       {room.auction.resolved && <><p>{room.auction.winner>=0 ? `${ownerLabel(room.auction.winner)} won. The bid amount stays sealed.` : "No eligible bid. The property stays with the city."}</p>
         {address && <button className="button primary" disabled={!available} onClick={()=>send("Releasing bid escrow","releaseBid",roomId)}>Release Escrow · {room.auction.refunds}/4</button>}</>}
     </section>;
-  const offeredAssets = TILES.filter(t=>seat>=0 && room.owners[t.id]===seat && t.id!==room.loan?.tile);
+  const offeredAssets = tiles.filter(t=>seat>=0 && room.owners[t.id]===seat && t.id!==room.loan?.tile);
   const trade = <div className="screen-grid">
     <section className="card panel"><div className="eyeline"><Handshake size={17}/> Private trade</div><h2>Make an offer</h2>
       {seat>=0 && !complete && room.phase<phases.SCORING && offeredAssets.length ? <form onSubmit={event=>{
@@ -294,7 +299,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
         const current = room.owners[d.tile]===d.seller;
         const taker = d.buyer===seat;
         return <article className="deal" key={String(d.id)}>
-          <strong>{TILES[d.tile].name}</strong><span className="pill">{expired?"Expired":dealStates[d.state]}</span>
+          <strong>{tiles[d.tile].name}</strong><span className="pill">{expired?"Expired":dealStates[d.state]}</span>
           <small>{taker?`From ${ownerLabel(d.seller)}`:`To ${ownerLabel(d.buyer)}`}</small>
           <p>{quote!==undefined ? cash(quote) : "Asking price sealed"}</p>
           <div className="actions">
@@ -315,7 +320,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
     {address ? <button className="button primary" disabled={!available} onClick={()=>perform("Finding and submitting proof",()=>verifyRoom(roomId,room.jobHandle,target),"Game result verified.")}><ShieldCheck size={17}/> Verify Result</button> : connectButton}
   </section>;
   return <main id="main" className="inner">
-    <MatchTitle turns={room.turns} label={roomLabel}>
+    <MatchTitle city={city} turns={room.turns} label={roomLabel}>
       <div className="actions"><CityMusic/>{address ? <Link className="button secondary" href={url("lobby")}>Room Details</Link> : connectButton}</div>
     </MatchTitle>
     <nav className="tab-row" aria-label="Match navigation">
@@ -327,33 +332,33 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
     {timed&&mine&&!room.bankrupt[seat]&&room.phase>=phases.ROLL&&room.phase<=phases.AUCTION&&
       <TimedHumanTurn held={held} seconds={Math.max(0,Math.min(60,room.deadline-now))} busy={!available||room.job!==0} onStart={startClock}/>}
     {section==="match"&&quick==="1"&&<HumanTurn ready={mine&&!room.bankrupt[seat]&&room.phase>=phases.ROLL&&room.phase<=phases.MANAGE} turn={room.turns} busy={Boolean(busy)}/>}
-    {section==="economy" ? <><LiveCityNews room={room} label={ownerLabel}/><MarketOverview market={room.market} levels={room.levels}
+    {section==="economy" ? <><LiveCityNews room={room} label={ownerLabel}/><MarketOverview city={city} market={room.market} levels={room.levels}
       propertyLink={tile=>`${url("match")}&tile=${tile}`}/></> : section==="bank" ? <div className="screen-grid">{bank}{vaultLoans}</div> : section==="auctions" ? auctionPanel : section==="empire/deals" ? trade : complete
       ? <><section className="card panel results"><div className="result-art"><img src="/art/ranked.webp" alt=""/><Trophy size={52}/></div>
-        <div><h2>{room.winner===seat && seat>=0 ? "You win Emerald City!" : room.winner>=0 ? `${ownerLabel(room.winner)} wins Emerald City` : "Match complete"}</h2><p>The match contract verified the result. Final balances remain private.</p><Link className="button primary" href={tournament?bracketUrl:ranked?"/app/competitive":"/app/play"}>{tournament?"View Bracket":ranked?"View Leaderboard":"Back to Play"}</Link></div></section>
-        {startTile!==undefined&&<div className="play-heading"><PropertyPanel id={id} owner={room.owners[id]>=0?ownerLabel(room.owners[id]):undefined} level={room.levels[id]} market={room.market}/></div>}
+        <div><h2>{room.winner===seat && seat>=0 ? `You win ${cityName}!` : room.winner>=0 ? `${ownerLabel(room.winner)} wins ${cityName}` : "Match complete"}</h2><p>The match contract verified the result. Final balances remain private.</p><Link className="button primary" href={tournament?bracketUrl:ranked?"/app/competitive":"/app/play"}>{tournament?"View Bracket":ranked?"View Leaderboard":"Back to Play"}</Link></div></section>
+        {startTile!==undefined&&<div className="play-heading"><PropertyPanel city={city} id={id} owner={room.owners[id]>=0?ownerLabel(room.owners[id]):undefined} level={room.levels[id]} market={room.market}/></div>}
       </>
       : <>
         <div className="player-row">{room.players.slice(0,capacity).map((p,i)=><div className={`player-card card ${room.turn===i?"current":""}`} key={i}>
           <span className="avatar" style={{background:COLORS[i]}}>{i+1}</span><div><strong>{ownerLabel(i)}</strong><small>{room.bankrupt[i]?(tournament?"Eliminated":"Bankrupt"):room.turn===i?"Taking a turn":botAt(i)?.style??shortAddress(p)}</small></div>
         </div>)}</div>
         <div className="match-grid">
-          <div><div className="card board-card"><Board owners={room.owners} levels={room.levels} positions={room.positions.map((p,i)=>room.bankrupt[i]?-1:p)} active={room.turn} tile={id} onSelect={setSelected}/>
-            <div className="legend">{DISTRICTS.map(d=><span key={d.name}><i style={{background:d.color}}/>{d.name}</span>)}</div></div>
+          <div><div className="card board-card"><Board city={city} owners={room.owners} levels={room.levels} positions={room.positions.map((p,i)=>room.bankrupt[i]?-1:p)} active={room.turn} tile={id} onSelect={setSelected}/>
+            <div className="legend">{districts.map(d=><span key={d.name}><i style={{background:d.color}}/>{d.name}</span>)}</div></div>
           <section className="card panel game-dock"><div><strong>{room.phase===phases.SCORING ? "Verifying the winner" : mine?"Your turn":`${ownerLabel(room.turn)}’s turn`}</strong>
             <small>{room.dice>0 && `Rolled ${room.dice} · ${landed.name}`}{!room.job && !auction && room.phase<=phases.MANAGE && !(quickMode&&room.turn===0) && ` · ${Math.max(0,room.deadline-now)}s left`}</small></div>
             <div className="actions">
               {address && !room.job && room.phase===phases.SCORING && <button className="button primary" disabled={!available} onClick={()=>send("Scoring match","scoreNext",roomId)}>{room.score<4 ? `Score Next Player · ${room.score}/4` : "Request Winner"}</button>}
               {canPlay && room.phase===phases.ROLL && <button className="button primary" onClick={()=>send("Requesting dice","roll",roomId)}><Dice5 size={18}/> Roll Dice</button>}
-              {canPlay && room.phase===phases.BUY && <>{!room.triedPurchase && <button className="button primary" onClick={()=>send("Checking purchase","buy",roomId)}>Buy for {cash(propertyQuote(landed.id,0,room.market).price)}</button>}
+              {canPlay && room.phase===phases.BUY && <>{!room.triedPurchase && <button className="button primary" onClick={()=>send("Checking purchase","buy",roomId)}>Buy for {cash(propertyQuote(landed.id,0,room.market,city).price)}</button>}
                 <button className="button secondary" onClick={()=>send("Opening auction","openAuction",roomId)}><Gavel size={17}/> Auction</button></>}
               {address && !room.job && room.phase<=phases.MANAGE && ((timedOut && !(timed&&mine)) || mine && !timedOut && room.phase>=phases.BUY) && <button className="button secondary" disabled={!available} onClick={()=>send("Advancing turn","endTurn",roomId)}>{timedOut?"Advance Expired Turn":room.phase===phases.BUY?"Pass":"End Turn"}</button>}
               {(ranked||tournament)&&canPlay&&room.phase>=phases.ROLL&&room.phase<=phases.MANAGE&&<button className="button quiet" onClick={()=>{
                 if(window.confirm(tournament?"Concede this match and leave the tournament bracket?":"Concede this ranked match? This records a loss when the match finishes.")) send("Conceding match",tournament?"concedeTournament":"concedeRanked",roomId);
               }}>Concede Match</button>}
             </div></section></div>
-          <aside className="match-side"><LiveCityNews room={room} label={ownerLabel}/>{bank}{auction ? auctionPanel : <PropertyPanel id={id} owner={room.owners[id]>=0?ownerLabel(room.owners[id]):undefined} level={room.levels[id]} market={room.market}>
-            {canPlay && room.phase===phases.MANAGE && room.owners[id]===seat && room.levels[id]<4 && <button className="button primary full" onClick={()=>send("Checking development","upgrade",roomId,id)}><Building2 size={16}/> Develop · {cash(upgradeCost(id,room.levels[id]))}</button>}
+          <aside className="match-side"><LiveCityNews room={room} label={ownerLabel}/>{bank}{auction ? auctionPanel : <PropertyPanel city={city} id={id} owner={room.owners[id]>=0?ownerLabel(room.owners[id]):undefined} level={room.levels[id]} market={room.market}>
+            {canPlay && room.phase===phases.MANAGE && room.owners[id]===seat && room.levels[id]<4 && <button className="button primary full" onClick={()=>send("Checking development","upgrade",roomId,id)}><Building2 size={16}/> Develop · {cash(upgradeCost(id,room.levels[id],city))}</button>}
           </PropertyPanel>}</aside>
         </div>
       </>}

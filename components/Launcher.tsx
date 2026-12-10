@@ -14,7 +14,7 @@ import { Online, useWallet } from "./Online";
 import { QuickPlayLaunch } from "./QuickPlay";
 import { Practice } from "./Practice";
 import { cash, TILES } from "../lib/board";
-import { ACTIVE_ROOM_KEY, ACTIVE_ROOM_MODE_KEY, CONTRACT, LENDING_CONTRACT, MARKET_CONTRACT, marketMode, queryRoomMode, readRoomMode, readRoom, roomQuery, type RoomMode } from "../lib/chain";
+import { ACTIVE_ROOM_KEY, ACTIVE_ROOM_MODE_KEY, CITY_CONTRACT, CONTRACT, LENDING_CONTRACT, MARKET_CONTRACT, marketMode, queryRoomMode, readRoomMode, readRoom, roomQuery, type RoomMode } from "../lib/chain";
 import { readPractice, type Match } from "../lib/practice";
 
 const destinations = [
@@ -70,12 +70,12 @@ function Heading({title,description}: {title:string;description:string}) {
 }
 
 function Play({match,room,quick,walletState}: {match:Match|null;room:bigint|null;quick:RoomMode;walletState:ReturnType<typeof useWallet>}) {
-  return <main id="main" className="inner"><Heading title="Play MOGUL" description="Choose how you want to enter Emerald City."/>
+  return <main id="main" className="inner"><Heading title="Play MOGUL" description="Choose how to play."/>
     <QuickPlayLaunch walletState={walletState}/>
     <div className="screen-grid play-heading">
       <RankedEntry/>
       <article className="card play-card"><img src="/art/city.webp" alt="Emerald City"/><div><span className="pill">Classic · Practice</span><h2>Play against AI</h2><p>Learn the board with three rivals. Your practice match is saved in this browser.</p><Link className="button primary" href="/app/match">{match?.phase==="complete"?"View Practice Result":match?"Resume Practice":"Start Practice"} <ArrowRight size={17}/></Link></div></article>
-      <article className="card play-card"><img src="/art/corporate.webp" alt="City skyscrapers"/><div><span className="pill">Classic · Sepolia</span><h2>Play with friends</h2><p>Invite three wallets to a contract-enforced match. The economy uses Zama encryption.</p><Link className="button primary" href={room?`/app/lobby?${roomQuery(room,quick)}`:"/app/lobby"}>{room?"Resume Online Room":"Open Online Lobby"} <ArrowRight size={17}/></Link>{MARKET_CONTRACT?<Link className="button secondary" href="/app/lobby?market=1">Open Market Lobby</Link>:LENDING_CONTRACT&&<Link className="button secondary" href="/app/lobby?lending=1">Open Lending Lobby</Link>}</div></article>
+      <article className="card play-card"><img src="/art/corporate.webp" alt="City skyscrapers"/><div><span className="pill">Classic · Sepolia</span><h2>Play with friends</h2><p>Invite three wallets to a contract-enforced match. The economy uses Zama encryption.</p><Link className="button primary" href={room?`/app/lobby?${roomQuery(room,quick)}`:CITY_CONTRACT?"/app/lobby?cities=1":"/app/lobby"}>{room?"Resume Online Room":CITY_CONTRACT?"Open City Lobby":"Open Online Lobby"} <ArrowRight size={17}/></Link>{room&&CITY_CONTRACT&&<Link className="button secondary" href="/app/lobby?cities=1">Open City Lobby</Link>}{!CITY_CONTRACT&&(MARKET_CONTRACT?<Link className="button secondary" href="/app/lobby?market=1">Open Market Lobby</Link>:LENDING_CONTRACT&&<Link className="button secondary" href="/app/lobby?lending=1">Open Lending Lobby</Link>)}</div></article>
     </div>
     <div className="section-header play-heading"><h2>Planned modes</h2></div>
     <div className="mode-grid planned">{modes.filter(mode=>!mode.supported).map(({name,detail,art,icon:Icon})=><article className="mode-card" key={name}><img src={`/art/${art}.webp`} alt=""/><div><Icon size={20}/><span><strong>{name}</strong><small>{detail}</small></span></div></article>)}</div>
@@ -166,7 +166,7 @@ export function Launcher({section}: {section:string}) {
     const queryRoom = readRoom(params.get("room"));
     setMatch(readPractice());
     setExplicit(queryRoom);
-    setNewRoomMode(params.get("market")==="1"?"market":params.get("lending")==="1"?"lending":"");
+    setNewRoomMode(params.get("cities")==="1"?"cities":params.get("market")==="1"?"market":params.get("lending")==="1"?"lending":CITY_CONTRACT?"cities":"");
     setBracket(readRoom(params.get("bracket")));
     setPracticePortfolio(params.get("view")==="practice");
     const explicitMode=queryRoomMode(params);

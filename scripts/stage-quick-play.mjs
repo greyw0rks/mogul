@@ -11,7 +11,7 @@ const frontend=join(root,"out");
 if (!existsSync(join(frontend,"app","play","index.html"))) throw new Error("Build the Sepolia static export before staging.");
 mkdirSync(destination,{recursive:true});
 cpSync(frontend,join(destination,"public"),{recursive:true});
-for (const relative of ["api/quick-play.js","api/quick-worker.js","server/quick-queue.mjs","server/quick-play.mjs","lib/quick-intent.mjs","lib/bot-strategies.json","lib/mogul.abi.json","lib/market.abi.json"]) {
+for (const relative of ["api/quick-play.js","api/quick-worker.js","server/quick-queue.mjs","server/quick-play.mjs","lib/quick-intent.mjs","lib/bot-strategies.json","lib/mogul.abi.json","lib/market.abi.json","lib/city.abi.json"]) {
   const target=join(destination,relative);
   mkdirSync(dirname(target),{recursive:true});
   cpSync(join(root,relative),target);

@@ -93,13 +93,21 @@ contract Mogul is ZamaEthereumConfig {
     event DealClosed(uint256 indexed gameId, uint256 indexed dealId, bool settled);
     event MatchCompleted(uint256 indexed gameId, uint8 winner);
 
-    function createMatch() external returns (uint256 id) {
+    function createMatch() external returns (uint256) {
+        return _createMatch();
+    }
+
+    function _createMatch() internal returns (uint256 id) {
         id = ++matchCount;
         emit MatchCreated(id, msg.sender);
         _join(id, games[id]);
     }
 
-    function createQuickMatch(address[3] calldata bots) external returns (uint256 id) {
+    function createQuickMatch(address[3] calldata bots) external returns (uint256) {
+        return _createQuickMatch(bots);
+    }
+
+    function _createQuickMatch(address[3] calldata bots) internal returns (uint256 id) {
         for (uint8 i = 0; i < 3; i++) {
             if (bots[i] == address(0) || bots[i] == msg.sender) revert InvalidAction();
             for (uint8 j = 0; j < i; j++) {
@@ -216,7 +224,7 @@ contract Mogul is ZamaEthereumConfig {
     function upgrade(uint256 id, uint8 tile) external {
         Match storage game = _active(id, Phase.Manage);
         if (tile >= 24 || game.owners[tile] != game.turn + 1 || game.levels[tile] == 4) revert InvalidAction();
-        uint32 cost = (tilePrice(tile) / 2) * (game.levels[tile] + 1);
+        uint32 cost = (_basePrice(id, tile) / 2) * (game.levels[tile] + 1);
         _check(id, game, Job.Upgrade, tile, 0, cost, 0);
     }
 
@@ -439,7 +447,7 @@ contract Mogul is ZamaEthereumConfig {
         _renew(game);
         emit Rolled(id, seat, total, tile);
         uint8 owner = game.owners[tile];
-        if (tilePrice(tile) != 0 && owner == 0) {
+        if (_basePrice(id, tile) != 0 && owner == 0) {
             game.phase = Phase.Buy;
         } else if (owner != 0 && owner != seat) {
             _check(id, game, Job.Rent, tile, owner, _rent(id, tile, game.levels[tile]), 0);
@@ -492,17 +500,21 @@ contract Mogul is ZamaEthereumConfig {
 
     function _onVerifiedRoll(uint256, Match storage, uint32) internal virtual {}
 
-    function _purchasePrice(uint256, uint8 tile) internal view virtual returns (uint32) {
+    function _basePrice(uint256, uint8 tile) internal view virtual returns (uint32) {
         return tilePrice(tile);
     }
 
-    function _propertyValue(uint256, uint8 tile, uint8 level) internal view virtual returns (uint32) {
-        uint32 price = tilePrice(tile);
+    function _purchasePrice(uint256 id, uint8 tile) internal view virtual returns (uint32) {
+        return _basePrice(id, tile);
+    }
+
+    function _propertyValue(uint256 id, uint8 tile, uint8 level) internal view virtual returns (uint32) {
+        uint32 price = _basePrice(id, tile);
         return price + (price / 2) * level;
     }
 
-    function _rent(uint256, uint8 tile, uint8 level) internal view virtual returns (uint32) {
-        return (tilePrice(tile) / 5) * (level + 1);
+    function _rent(uint256 id, uint8 tile, uint8 level) internal view virtual returns (uint32) {
+        return (_basePrice(id, tile) / 5) * (level + 1);
     }
 
     function _canTrade(uint256, uint8, uint8) internal view virtual returns (bool) {

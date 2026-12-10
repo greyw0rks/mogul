@@ -5,20 +5,21 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Building2, Dice5, Gavel, Handshake, Landmark, LockKeyhole, Trophy } from "lucide-react";
 import { Board } from "./Board";
 import { botProfile } from "../lib/bots";
-import { cash, DISTRICTS, ROUNDS, TILES, upgradeCost } from "../lib/board";
+import { cash, DISTRICTS, getCity, ROUNDS, TILES, upgradeCost } from "../lib/board";
 import { propertyQuote, type MarketEvent } from "../lib/market";
 import { act, botAction, dice, newMatch, readPractice, storePractice, worth, type Action, type Match } from "../lib/practice";
 
-export function MatchTitle({turns, label, children}: {turns?: number; label: string; children?: React.ReactNode}) {
-  return <div className="page-heading"><div><span className="pill">{label}</span><h1>Emerald City</h1>
+export function MatchTitle({turns, label, children, city=0}: {city?:number;turns?: number; label: string; children?: React.ReactNode}) {
+  return <div className="page-heading"><div><span className="pill">{label}</span><h1>{getCity(city).name}</h1>
     {turns !== undefined && <p>Classic · Round {Math.min(ROUNDS, Math.floor(turns/4)+1)} of {ROUNDS}</p>}</div>{children}</div>;
 }
 
-export function PropertyPanel({id, owner, level, children, market=null}: {
-  id:number;owner?:string;level:number;children?:React.ReactNode;market?:MarketEvent|null;
+export function PropertyPanel({id, owner, level, children, market=null, city=0}: {
+  id:number;owner?:string;level:number;city?:number;children?:React.ReactNode;market?:MarketEvent|null;
 }) {
-  const tile = TILES[id], district = DISTRICTS[tile.district];
-  const quote=propertyQuote(id,level,market);
+  const {tiles,districts}=getCity(city);
+  const tile = tiles[id], district = districts[tile.district];
+  const quote=propertyQuote(id,level,market,city);
   return <section className="card panel property">
     <div className="eyeline"><i style={{background:district.color}}/>{tile.property ? district.name : "City tile"}</div>
     <h2>{tile.name}</h2>

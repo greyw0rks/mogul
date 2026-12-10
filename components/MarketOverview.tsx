@@ -1,18 +1,19 @@
 import Link from "next/link";
 import { TrendingUp } from "lucide-react";
-import { cash, DISTRICTS, TILES } from "../lib/board";
+import { cash, getCity } from "../lib/board";
 import { marketChanges, marketHeadline, propertyQuote, type MarketEvent } from "../lib/market";
 
-export function MarketBrief({event}: {event:MarketEvent}) {
+export function MarketBrief({event,city=0}: {event:MarketEvent;city?:number}) {
   return <div className="market-brief" data-market-event={event.eventType}>
     <TrendingUp size={17} aria-hidden="true"/>
-    <div><strong>{marketHeadline(event)}</strong><small>{marketChanges(event)} · Round {event.round}</small></div>
+    <div><strong>{marketHeadline(event,city)}</strong><small>{marketChanges(event)} · Round {event.round}</small></div>
   </div>;
 }
 
-export function MarketOverview({market,levels,propertyLink}: {
-  market:MarketEvent|null;levels:number[];propertyLink:(id:number)=>string;
+export function MarketOverview({market,levels,propertyLink,city=0}: {
+  market:MarketEvent|null;city?:number;levels:number[];propertyLink:(id:number)=>string;
 }) {
+  const {tiles,districts}=getCity(city);
   return <section className="card panel play-heading">
     <h2>City Economy</h2>
     {!market&&<p>The first verified roll will announce this match’s opening market event.</p>}
@@ -20,11 +21,11 @@ export function MarketOverview({market,levels,propertyLink}: {
       <table className="market-table" aria-label="Live property values and rents">
         <thead><tr><th scope="col">Property</th><th scope="col">District</th><th scope="col">Purchase price</th>
           <th scope="col">Property value</th><th scope="col">Rent per landing</th></tr></thead>
-        <tbody>{TILES.filter(tile=>tile.property).map(tile=>{
-          const quote=propertyQuote(tile.id,levels[tile.id],market);
+        <tbody>{tiles.filter(tile=>tile.property).map(tile=>{
+          const quote=propertyQuote(tile.id,levels[tile.id],market,city);
           return <tr key={tile.id} data-affected={quote.affected}>
             <th scope="row"><Link href={propertyLink(tile.id)}>{tile.name}</Link></th>
-            <td>{DISTRICTS[tile.district].name}</td><td>{cash(quote.price)}</td><td>{cash(quote.value)}</td><td>{cash(quote.rent)}</td>
+            <td>{districts[tile.district].name}</td><td>{cash(quote.price)}</td><td>{cash(quote.value)}</td><td>{cash(quote.rent)}</td>
           </tr>;
         })}</tbody>
       </table>

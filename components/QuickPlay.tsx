@@ -5,14 +5,15 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Bot, Zap } from "lucide-react";
 import { BrowserProvider } from "ethers";
 import { useCallback, useEffect, useState } from "react";
-import { CONTRACT, LENDING_CONTRACT, MARKET_CONTRACT, roomContract, roomQuery, type QuickMode, chainContract, connectedAddress, rememberRoom, describe, wallet, writeAt } from "../lib/chain";
+import { CityPicker } from "./CityPicker";
+import { CITY_CONTRACT, CONTRACT, LENDING_CONTRACT, MARKET_CONTRACT, roomContract, roomQuery, type QuickMode, chainContract, connectedAddress, rememberRoom, describe, wallet, writeAt } from "../lib/chain";
 import { useSepoliaFunds, WalletFunding, WalletSetup, type WalletContext } from "./WalletSetup";
 import { quickIntent } from "../lib/quick-intent.mjs";
 
 export const QUICK_PLAY = process.env.NEXT_PUBLIC_MOGUL_QUICK_PLAY==="1";
 const api="/api/quick-play";
-const modeKey=(mode:QuickMode)=>mode==="4"?"market-":mode==="3"?"lending-":mode==="2"?"timed-":mode==="1"?"wait-":"";
-const resumeKey=(address:string,mode:QuickMode="")=>`mogul-quick-${modeKey(mode)}room-${address.toLowerCase()}`;
+const modeKey=(mode:QuickMode)=>mode==="5"?"cities-":mode==="4"?"market-":mode==="3"?"lending-":mode==="2"?"timed-":mode==="1"?"wait-":"";
+const resumeKey=(address:string,mode:QuickMode="",city=0)=>`mogul-quick-${modeKey(mode)}room-${address.toLowerCase()}${mode==="5"?`-${city}`:""}`;
 const sessionKey=(room:bigint,address:string,mode:QuickMode="")=>`mogul-quick-${modeKey(mode)}session-${room}-${address.toLowerCase()}`;
 type BotSeat={id:string;name:string;style:string;address:string};
 type Intent={address:string;room:string;expires:number;signature:string};
@@ -32,7 +33,7 @@ async function authorize(room:bigint,address:string,mode:QuickMode="") {
   return data;
 }
 
-async function availability():Promise<{available:boolean;bots:BotSeat[];contract:string;waitingTurns?:boolean;timedTurns?:boolean;lending?:boolean;market?:boolean}> {
+async function availability():Promise<{available:boolean;bots:BotSeat[];contract:string;waitingTurns?:boolean;timedTurns?:boolean;lending?:boolean;market?:boolean;cities?:boolean}> {
   const response=await fetch(api,{cache:"no-store",signal:AbortSignal.timeout(12000)});
   if (!response.ok) throw new Error("Quick Play is temporarily unavailable.");
   return response.json();
@@ -49,6 +50,7 @@ async function schedule(intent:Intent,trigger:Trigger,turn:number,mode:QuickMode
 
 export function QuickPlayLaunch({walletState}: {walletState:WalletContext}) {
   const router=useRouter();
+  const [city,setCity]=useState(0);
   const [busy,setBusy]=useState(false);
   const [status,setStatus]=useState("");
   const [error,setError]=useState("");
@@ -67,22 +69,22 @@ export function QuickPlayLaunch({walletState}: {walletState:WalletContext}) {
       const address=await connectedAddress();
       if (!address) throw new Error("Switch your wallet to Sepolia.");
       if (ready.bots.some(bot=>bot.address.toLowerCase()===address.toLowerCase())) throw new Error("Use a human-controlled wallet to start Quick Play.");
-      const mode:QuickMode=ready.market?"4":ready.lending?"3":ready.timedTurns?"2":ready.waitingTurns?"1":"";
+      const mode:QuickMode=ready.cities?"5":ready.market?"4":ready.lending?"3":ready.timedTurns?"2":ready.waitingTurns?"1":"";
       const target=roomContract(mode);
       if (!target || ready.contract.toLowerCase()!==target.toLowerCase()) throw new Error("Quick Play is being updated.");
-      const key=resumeKey(address,mode);
+      const key=resumeKey(address,mode,city);
       const saved=localStorage.getItem(key);
       let id=saved&&/^[1-9]\d{0,18}$/.test(saved)?BigInt(saved):null;
       const contract=chainContract(target);
       if (id) {
-        const room=await contract.viewMatch(id).catch(()=>null);
-        const supported=room&&room.players[0].toLowerCase()===address.toLowerCase()&&
+        const [room,roomCity]=await Promise.all([contract.viewMatch(id).catch(()=>null),mode==="5"?contract.cityOf(id).catch(()=>null):0]);
+        const supported=room&&Number(roomCity)===city&&room.players[0].toLowerCase()===address.toLowerCase()&&
           room.players.slice(1,Number(room.seats)).every((player:string)=>ready.bots.some(bot=>bot.address.toLowerCase()===player.toLowerCase()));
         if (!supported || room.phase===6n) id=null;
       }
       if (!id) {
         setStatus("Confirm room creation in your wallet.");
-        const receipt=mode?await writeAt(target,"createQuickMatch",ready.bots.map(bot=>bot.address)):await writeAt(target,"createMatch");
+        const receipt=mode==="5"?await writeAt(target,"createCityQuickMatch",city,ready.bots.map(bot=>bot.address)):mode?await writeAt(target,"createQuickMatch",ready.bots.map(bot=>bot.address)):await writeAt(target,"createMatch");
         for (const log of receipt.logs) {
           if (log.address.toLowerCase()!==target.toLowerCase()) continue;
           const event=contract.interface.parseLog({topics:[...log.topics],data:log.data});
@@ -115,6 +117,7 @@ export function QuickPlayLaunch({walletState}: {walletState:WalletContext}) {
     <div className="eyeline"><Zap size={17}/> Classic · Sepolia</div>
     <h2>Quick Play</h2>
     <p>Play a live Zama match against three bots. Room creation and moves use Sepolia test ETH.{MARKET_CONTRACT?" City market events change property prices and rents.":LENDING_CONTRACT&&" Property-backed loans are available in the Private Vault."}</p>
+    {CITY_CONTRACT&&<CityPicker city={city} onChange={setCity} disabled={busy}/>}
     <WalletSetup walletState={walletState}/>
     {walletState.address&&<WalletFunding key={walletState.address} address={walletState.address} state={funds} needed={gasNeeded}/>}
     <div className="actions">
@@ -203,7 +206,7 @@ export function useQuickRunner(room:bigint|null,address:string,phase:number|unde
     if (!valid) setIntent(grant);
     await schedule(grant,trigger,turn,mode);
   },[address,durable,intent,mode,room]);
-  return {team,active,known:known||durable,durable,timed:mode==="2"||mode==="3"||mode==="4",message,problem,authorizing,resume,enqueue};
+  return {team,active,known:known||durable,durable,timed:mode==="2"||mode==="3"||mode==="4"||mode==="5",message,problem,authorizing,resume,enqueue};
 }
 
 export function QuickPlayStatus({runner}: {runner:ReturnType<typeof useQuickRunner>}) {

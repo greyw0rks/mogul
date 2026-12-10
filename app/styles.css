@@ -472,3 +472,21 @@ form .button.full { justify-self:stretch; }
 .market-table { min-width:590px; }
 .market-table tr[data-affected=true] { background:var(--primary-soft); }
 .market-property-note { font-size:12px; font-weight:700; color:var(--primary-dark)!important; }
+
+.city-picker { min-width:0; margin:18px 0; padding:0; border:0; }
+.city-picker legend { padding:0; margin-bottom:9px; color:var(--ink); font-size:14px; font-weight:750; }
+.city-picker-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start; gap:12px; }
+.city-picker-options { display:grid; gap:7px; }
+.city-choice { display:flex; align-items:center; gap:10px; margin:0; padding:9px 11px; min-height:50px; border:1px solid var(--border); border-radius:11px; cursor:pointer; }
+.city-choice:hover { border-color:var(--primary); }
+.city-choice[data-selected="true"] { border-color:var(--primary); background:var(--primary-soft); }
+.city-choice:has(:focus-visible) { outline:3px solid var(--primary); outline-offset:2px; }
+.city-choice input[type="radio"] { appearance:auto; accent-color:var(--primary-dark); width:16px; height:16px; flex:none; margin:0; padding:0; }
+.city-choice strong,.city-choice small { display:block; }
+.city-choice small { margin-top:2px; }
+.city-picker-preview { overflow:hidden; border:1px solid var(--border); border-radius:11px; background:var(--surface-soft); }
+.city-picker-preview .legend { justify-content:flex-start; }
+.city-picker:disabled .city-choice { cursor:default; }
+.board-stage[data-city="1"] { background:radial-gradient(ellipse at center,#fff1d3 12%,#eaf4ff 77%); }
+.board-stage[data-city="2"] { background:radial-gradient(ellipse at center,#ffe7f4 11%,#edeaff 78%); }
+@media(max-width:650px) { .city-picker-layout { grid-template-columns:minmax(0,1fr); } }

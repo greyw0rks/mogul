@@ -3,6 +3,7 @@ import abi from "./mogul.abi.json";
 import rankedAbi from "./ranked.abi.json";
 import tournamentAbi from "./tournament.abi.json";
 import lendingAbi from "./lending.abi.json";
+import cityAbi from "./city.abi.json";
 import marketAbi from "./market.abi.json";
 import type { MarketEvent } from "./market";
 
@@ -22,16 +23,19 @@ const lendingBundled = process.env.NEXT_PUBLIC_MOGUL_LENDING_ADDRESS || "";
 export const LENDING_CONTRACT = isAddress(lendingBundled) && lendingBundled !== ZeroAddress ? lendingBundled : "";
 const marketBundled = process.env.NEXT_PUBLIC_MOGUL_MARKET_ADDRESS || "";
 export const MARKET_CONTRACT = isAddress(marketBundled) && marketBundled !== ZeroAddress ? marketBundled : "";
-export type QuickMode = "" | "1" | "2" | "3" | "4";
-export type RoomMode = QuickMode | "ranked" | "tournament" | "lending" | "market";
-export const marketMode = (mode:RoomMode) => mode==="market" || mode==="4";
-export const roomContract = (mode:RoomMode) => marketMode(mode) ? MARKET_CONTRACT : mode==="lending" || mode==="3" ? LENDING_CONTRACT : mode==="tournament" ? TOURNAMENT_CONTRACT : mode==="ranked" ? RANKED_CONTRACT : mode==="2" ? QUICK_TIMED_CONTRACT : mode==="1" ? QUICK_WAIT_CONTRACT : CONTRACT;
-export const roomQuery = (id:bigint,mode:RoomMode) => `room=${id}${mode==="market"?"&market=1":mode==="lending"?"&lending=1":mode==="tournament"?"&tournament=1":mode==="ranked"?"&ranked=1":mode?`&quick=${mode}`:""}`;
+const cityBundled = process.env.NEXT_PUBLIC_MOGUL_CITY_ADDRESS || "";
+export const CITY_CONTRACT = isAddress(cityBundled) && cityBundled !== ZeroAddress ? cityBundled : "";
+export type QuickMode = "" | "1" | "2" | "3" | "4" | "5";
+export type RoomMode = QuickMode | "ranked" | "tournament" | "lending" | "market" | "cities";
+export const cityMode = (mode:RoomMode) => mode==="cities" || mode==="5";
+export const marketMode = (mode:RoomMode) => cityMode(mode) || mode==="market" || mode==="4";
+export const roomContract = (mode:RoomMode) => cityMode(mode) ? CITY_CONTRACT : marketMode(mode) ? MARKET_CONTRACT : mode==="lending" || mode==="3" ? LENDING_CONTRACT : mode==="tournament" ? TOURNAMENT_CONTRACT : mode==="ranked" ? RANKED_CONTRACT : mode==="2" ? QUICK_TIMED_CONTRACT : mode==="1" ? QUICK_WAIT_CONTRACT : CONTRACT;
+export const roomQuery = (id:bigint,mode:RoomMode) => `room=${id}${mode==="cities"?"&cities=1":mode==="market"?"&market=1":mode==="lending"?"&lending=1":mode==="tournament"?"&tournament=1":mode==="ranked"?"&ranked=1":mode?`&quick=${mode}`:""}`;
 export function readRoomMode(value:string|null):RoomMode {
-  return value==="ranked" || value==="tournament" || value==="lending" || value==="market" || value==="3" || value==="4" ? value : value==="2" ? "2" : value==="1" || value==="quick" ? "1" : "";
+  return value==="cities" || value==="5" || value==="ranked" || value==="tournament" || value==="lending" || value==="market" || value==="3" || value==="4" ? value : value==="2" ? "2" : value==="1" || value==="quick" ? "1" : "";
 }
 export function queryRoomMode(params:{get(name:string):string|null}):RoomMode {
-  return readRoomMode(params.get("market")==="1"?"market":params.get("lending")==="1"?"lending":params.get("tournament")==="1"?"tournament":params.get("ranked")==="1"?"ranked":params.get("quick"));
+  return readRoomMode(params.get("cities")==="1"?"cities":params.get("market")==="1"?"market":params.get("lending")==="1"?"lending":params.get("tournament")==="1"?"tournament":params.get("ranked")==="1"?"ranked":params.get("quick"));
 }
 type PlayedRoom = { id:bigint; mode:RoomMode };
 export function rememberRoom(address: string, id: bigint, mode:RoomMode) {
@@ -60,7 +64,8 @@ const rankedMatchAbi = [...abi,...rankedAbi];
 const tournamentMatchAbi = [...abi,...tournamentAbi];
 const lendingMatchAbi = [...abi,...lendingAbi];
 const marketMatchAbi = [...lendingMatchAbi,...marketAbi];
-const matchAbi = (target:string) => target===MARKET_CONTRACT ? marketMatchAbi : target===LENDING_CONTRACT ? lendingMatchAbi : target===TOURNAMENT_CONTRACT ? tournamentMatchAbi : target===RANKED_CONTRACT ? rankedMatchAbi : abi;
+const cityMatchAbi = [...marketMatchAbi,...cityAbi];
+const matchAbi = (target:string) => target===CITY_CONTRACT ? cityMatchAbi : target===MARKET_CONTRACT ? marketMatchAbi : target===LENDING_CONTRACT ? lendingMatchAbi : target===TOURNAMENT_CONTRACT ? tournamentMatchAbi : target===RANKED_CONTRACT ? rankedMatchAbi : abi;
 
 type Wallet = Eip1193Provider & { on?: (event: string, listener: () => void) => void; removeListener?: (event: string, listener: () => void) => void };
 export const wallet = () => (window as Window & {ethereum?:Wallet}).ethereum;
@@ -113,7 +118,7 @@ export async function writeAt(target: string, name: string, ...args: unknown[]):
   const contract = new Contract(target,matchAbi(target),await provider.getSigner());
   const action = contract.getFunction(name);
   const startsRooms = target===TOURNAMENT_CONTRACT && ["signUpTournament","concedeTournament","resolve","endTurn"].includes(name);
-  const lendingProof=(target===LENDING_CONTRACT||target===MARKET_CONTRACT) && ["borrow","repayLoan","resolve"].includes(name);
+  const lendingProof=(target===LENDING_CONTRACT||target===MARKET_CONTRACT||target===CITY_CONTRACT) && ["borrow","repayLoan","resolve"].includes(name);
   let gasLimit:bigint|undefined;
   if (startsRooms||lendingProof) {
     const estimated=await action.estimateGas(...args);
@@ -135,7 +140,7 @@ export async function connectedAddress() {
 
 export async function findRecentRoom(address: string): Promise<PlayedRoom|null> {
   const modes: RoomMode[]=["","1","2","ranked","tournament"];
-  const contracts=[...modes,"lending" as const,"market" as const].map(mode=>({mode,target:roomContract(mode)})).filter(entry=>entry.target);
+  const contracts=[...modes,"lending" as const,"market" as const,"cities" as const].map(mode=>({mode,target:roomContract(mode)})).filter(entry=>entry.target);
   if (!contracts.length) return null;
   const event=new Interface(abi).getEvent("PlayerJoined");
   if (!event) throw new Error("Room membership events are unavailable.");
@@ -150,9 +155,9 @@ export async function findRecentRoom(address: string): Promise<PlayedRoom|null> 
   const entry=latest&&contracts.find(item=>item.target.toLowerCase()===latest.address.toLowerCase());
   if (!entry) return null;
   const id=BigInt(latest.topics[1]);
-  if (entry.mode==="lending" || entry.mode==="market") {
+  if (entry.mode==="lending" || entry.mode==="market" || entry.mode==="cities") {
     const bots=await chainContract(entry.target).quickMatchBots(id);
-    return {id,mode:bots[0]===ZeroAddress?entry.mode:entry.mode==="market"?"4":"3"};
+    return {id,mode:bots[0]===ZeroAddress?entry.mode:entry.mode==="cities"?"5":entry.mode==="market"?"4":"3"};
   }
   return {id,mode:entry.mode};
 }
@@ -224,20 +229,21 @@ function normalizeMarket(value:Record<keyof MarketEvent,bigint>|null):MarketEven
 export async function readPortfolio(id:bigint,mode:RoomMode) {
   const contract=chainContract(roomContract(mode));
   const at={blockTag:await reader.getBlockNumber()};
-  const [view,ranked,tournament,market]=await Promise.all([contract.viewMatch(id,at),mode==="ranked"?contract.rankedMatches(id,at):true,
-    mode==="tournament"?contract.tournamentRooms(id,at):null,marketMode(mode)?contract.viewMarket(id,at):null]);
+  const [view,ranked,tournament,market,city]=await Promise.all([contract.viewMatch(id,at),mode==="ranked"?contract.rankedMatches(id,at):true,
+    mode==="tournament"?contract.tournamentRooms(id,at):null,marketMode(mode)?contract.viewMarket(id,at):null,cityMode(mode)?contract.cityOf(id,at):0]);
   verifyRoomMode(ranked,tournament);
   return {...matchHoldings(view),players:Array.from(view.players) as string[],phase:Number(view.phase),
-    round:Math.floor(Number(view.turns)/4)+1,market:normalizeMarket(market)};
+    round:Math.floor(Number(view.turns)/4)+1,market:normalizeMarket(market),city:Number(city)};
 }
 
 export async function fetchRoom(id: bigint, address: string, dealPage: number | null, target = CONTRACT) {
   const contract = chainContract(target);
   const blockTag = await reader.getBlockNumber();
   const at = {blockTag};
-  const [view,job,ranked,tournament,market] = await Promise.all([contract.viewMatch(id,at),contract.pendingJob(id,at),
+  const [view,job,ranked,tournament,market,city] = await Promise.all([contract.viewMatch(id,at),contract.pendingJob(id,at),
     target===RANKED_CONTRACT?contract.rankedMatches(id,at):true,target===TOURNAMENT_CONTRACT?contract.tournamentRooms(id,at):null,
-    target===MARKET_CONTRACT?contract.viewMarket(id,at):null]);
+    target===MARKET_CONTRACT||target===CITY_CONTRACT?contract.viewMarket(id,at):null,
+    target===CITY_CONTRACT?contract.cityOf(id,at):0]);
   verifyRoomMode(ranked,tournament);
   const phase = Number(view.phase);
   const players = Array.from(view.players) as string[];
@@ -248,7 +254,7 @@ export async function fetchRoom(id: bigint, address: string, dealPage: number | 
     phase===5 ? contract.scoringProgress(id,at) : 0,
     dealPage===null ? [] : contract.recentDeals(id,dealPage,at),
     seat<0 ? undefined : contract.viewBalance(id,seat+1,at) as Promise<string>,
-    seat>=0 && (target===LENDING_CONTRACT||target===MARKET_CONTRACT) ? contract.viewLoan(id,seat+1,{...at,from:address}):null
+    seat>=0 && (target===LENDING_CONTRACT||target===MARKET_CONTRACT||target===CITY_CONTRACT) ? contract.viewLoan(id,seat+1,{...at,from:address}):null
   ]);
   const balanceHandles = players.map((_,i)=>i===seat ? ownHandle : undefined);
   const deals = await Promise.all((Array.from(ids) as bigint[]).map(async dealId => {
@@ -265,7 +271,7 @@ export async function fetchRoom(id: bigint, address: string, dealPage: number | 
       winner:Number(auction?.winner ?? 0)-1, refunds:Number(auction?.refundCursor ?? 0)},
     triedPurchase:Boolean(triedPurchase), score:Number(score), deals, balanceHandles,
     loan:loan?{tile:Number(loan.collateral)-1,handle:loan.outstanding as string,status:Number(loan.status)}:null,
-    tournamentId:(tournament?.bracket??0n) as bigint,market:normalizeMarket(market)
+    tournamentId:(tournament?.bracket??0n) as bigint,market:normalizeMarket(market),city:Number(city)
   };
 }
 export async function readTournament(requested:bigint|null) {

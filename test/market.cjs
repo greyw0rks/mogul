@@ -109,7 +109,8 @@ describe("Verified dynamic markets",function(){
           }
         } else if((await game.pendingJob(id)).kind===3n) {
           if(owner&&owner!==seat) {
-            const [payer,recipient]=await Promise.all([balance(id,seat),balance(id,owner)]);
+            const payer=await balance(id,seat);
+            const recipient=await balance(id,owner);
             await resolve(id,3);
             const paid=payer<quote.rent?payer:quote.rent;
             assert.equal(await balance(id,owner),recipient+paid);

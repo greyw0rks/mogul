@@ -33,7 +33,7 @@ contract LendingMogul is Mogul {
         Match storage game = _loanTurn(id);
         uint8 seat = game.turn + 1;
         if (tile >= 24 || game.owners[tile] != seat || loans[id][seat].collateral != 0) revert InvalidAction();
-        uint32 limit = tilePrice(tile) / 2;
+        uint32 limit = _basePrice(id, tile) / 2;
         euint32 amount = _readInput(encryptedAmount, inputProof);
         ebool eligible = FHE.and(FHE.gt(amount, 0), FHE.le(amount, limit));
         euint32 decision = FHE.select(eligible, FHE.asEuint32(1), FHE.asEuint32(0));

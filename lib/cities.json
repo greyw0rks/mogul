@@ -1,0 +1,158 @@
+[
+  {
+    "name": "New Manhattan",
+    "description": "Waterfront towers, trading halls, and brownstone avenues.",
+    "districts": [
+      {
+        "name": "Hudsonfront",
+        "color": "#3b91cc",
+        "land": "#c6e6f6"
+      },
+      {
+        "name": "Exchange District",
+        "color": "#d39a40",
+        "land": "#f7e2aa"
+      },
+      {
+        "name": "Grand Avenue",
+        "color": "#8d70b7",
+        "land": "#e8d9f6"
+      },
+      {
+        "name": "East Docks",
+        "color": "#399788",
+        "land": "#c5e8df"
+      }
+    ],
+    "names": [
+      "Union Headquarters",
+      "Juniper Brownstones",
+      "Hudson Pier Lofts",
+      "Ferry Row",
+      "Slate Quay",
+      "Harbor Grant",
+      "Copper Exchange",
+      "Meridian Trading Hall",
+      "Broad Street Arcade",
+      "Revenue Office",
+      "Guild Square",
+      "Ledger House",
+      "Vanderline Tower",
+      "Madison Commons",
+      "Grand Avenue Hotel",
+      "Lantern Theater",
+      "Crescent Plaza",
+      "City Dividend",
+      "Anchor Depot",
+      "East Docks Terminal",
+      "Canalworks",
+      "Dock Duties",
+      "North Bridge Tower",
+      "Liberty Gate"
+    ],
+    "prices": [
+      0,
+      340,
+      390,
+      470,
+      535,
+      0,
+      645,
+      705,
+      775,
+      0,
+      870,
+      960,
+      1035,
+      0,
+      1140,
+      1205,
+      1310,
+      0,
+      1370,
+      1435,
+      1510,
+      0,
+      1635,
+      1710
+    ]
+  },
+  {
+    "name": "Neo Tokyo",
+    "description": "Lantern-lined wards, neon markets, and layered tech towers.",
+    "districts": [
+      {
+        "name": "Sakura Ward",
+        "color": "#d4659e",
+        "land": "#f7d6eb"
+      },
+      {
+        "name": "Neon Crossing",
+        "color": "#795de0",
+        "land": "#e1d8ff"
+      },
+      {
+        "name": "Quantum Heights",
+        "color": "#3fa6d2",
+        "land": "#ccf2ff"
+      },
+      {
+        "name": "Bay Arc",
+        "color": "#36ae9b",
+        "land": "#c5f3df"
+      }
+    ],
+    "names": [
+      "City Nexus",
+      "Sakura Courtyard",
+      "Lantern Row",
+      "Koi Garden Lofts",
+      "Blossom Terrace",
+      "Ward Grant",
+      "Hikari Market",
+      "Pulse Arcade",
+      "Lumen Crossing",
+      "Municipal Levy",
+      "Signal Station",
+      "Midnight Exchange",
+      "Quantum Spire",
+      "Cloud Garden",
+      "Prism Labs",
+      "Aurora Stack",
+      "Skyrail Center",
+      "Transit Dividend",
+      "Glass Harbor",
+      "Tideglass Wharf",
+      "Coral Terminal",
+      "Port Duties",
+      "Bay Arc Hotel",
+      "Horizon Gate"
+    ],
+    "prices": [
+      0,
+      325,
+      405,
+      450,
+      520,
+      0,
+      690,
+      735,
+      805,
+      0,
+      920,
+      980,
+      1060,
+      0,
+      1165,
+      1275,
+      1335,
+      0,
+      1420,
+      1485,
+      1530,
+      0,
+      1640,
+      1735
+    ]
+  }
+]

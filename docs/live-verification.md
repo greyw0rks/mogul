@@ -92,3 +92,16 @@ A hosted Quick Play match seated a test wallet and three managed bots. The first
 | Deploy the market game | [MarketMogul on Sepolia](https://sepolia.etherscan.io/address/0xD236AC3D9c2A3841A12AEbF2DA0E2Fd5E3C104A6) |
 | Create the market Quick Play room | [Room creation transaction](https://sepolia.etherscan.io/tx/0x582d392516bd8c7d85286f91c46f92e6bab38d740a0b927d78d01d6f25b20772) |
 | Verify the roll and publish the event | [Market event transaction](https://sepolia.etherscan.io/tx/0xcf63f509ada479fd8f52d6d97659371701386e07261242f9fab69f0dc288379d) |
+
+## Additional cities
+
+[CityMogul](https://sepolia.etherscan.io/address/0xB0cDF04e567e732D06222B6cC7fB1BeddB2593dB) was deployed on Sepolia at block 12308648. [Deployment transaction](https://sepolia.etherscan.io/tx/0xe68aa224fda046703bd044252a159776973462643cdcb42a88bab13708ca2552)
+
+In both Quick Play browser tests, the picker preview matched the onchain city ID, three managed bot wallets filled the room, and the human confirmed **Play Turn** and rolled. City News showed the selected district’s market event, and the City Economy table agreed with the contract’s purchase and rent quotes. My Empire resolved both named cities from the test wallet’s Sepolia room links.
+
+| City | Quick Play | Room creation | Verified opening roll | Affected property | Live quotes |
+| --- | --- | --- | --- | --- | --- |
+| New Manhattan | [Room 1](https://mogul-hackathon-preview.vercel.app/app/match/?room=1&quick=5) | [Create](https://sepolia.etherscan.io/tx/0xe9b011c4ccb2aeba2d65215b27055907f1a5696ba44fa998c763afbdf03fd080) | [Market proof](https://sepolia.etherscan.io/tx/0x09aa8233d56bb8b50d6eb140684477ed9d5be8c67f42323ec6bdd180a6f22f50) | Copper Exchange, Exchange District | M$ 516 purchase · M$ 96 rent |
+| Neo Tokyo | [Room 2](https://mogul-hackathon-preview.vercel.app/app/match/?room=2&quick=5) | [Create](https://sepolia.etherscan.io/tx/0xa91cb62d69d1706799beae815f9f3223040c18b7c94c559f4621127400ac27fd) | [Market proof](https://sepolia.etherscan.io/tx/0xcbc3ab86b9d7b5de42aaddd617de898eed03adba166cea508e3ea406d6cfe69d) | Quantum Spire, Quantum Heights | M$ 1272 purchase · M$ 265 rent |
+
+The City Lobby also created [a Neo Tokyo room](https://mogul-hackathon-preview.vercel.app/app/lobby/?room=3&cities=1) on a mobile-width browser. Four test wallets filled its seats, and the game opened on the selected board. [Room creation](https://sepolia.etherscan.io/tx/0x4225886d7754e25eea104420b1d6e887feee14212aa969dfda7bfcd20ecc37a6) · [Fourth wallet joins](https://sepolia.etherscan.io/tx/0xd0bd9c2d29ffe438057e2d78fd0195b9605155c262cd6aa658485ed92d53c3f0)

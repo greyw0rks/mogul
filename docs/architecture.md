@@ -59,3 +59,11 @@ The same market state drives purchase prices, sealed auction reserves, encrypted
 The Hardhat suite covers private balance and trade ACLs, replay protection, deterministic ties, timeout progression, sealed reserves and winning-seat publication. It asserts the documented devnet budgets of 20 million aggregate and 5 million sequential HCU per tested transaction. Live budgets and latency require Sepolia measurement. [Zama HCU guide](https://docs.zama.org/protocol/solidity-guides/development-guide/hcu)
 
 Players can observe ownership, positions, bid participation, bankruptcy, and the affordability of specific attempted actions. Combined with known game prices and taxes, these facts may reveal clues about a rival's cash. Successful trades and auctions publish no secret payment amount. Older ciphertexts remain decryptable by the wallets originally authorized for those values. Each transaction requires testnet gas.
+
+## Match cities
+
+`CityMogul` extends `MarketMogul` and stores an immutable city ID for each newly created room. Existing creation methods default to Emerald City. The city-specific methods emit `CitySelected`, and the UI reads `cityOf` alongside the room snapshot at the same block.
+
+All cities use the same 24-tile turn and event rules. The onchain base-price lookup drives purchases, asset valuation, rent, development, auction reserves, and collateral. City market multipliers apply to purchase prices, asset values, and rent. The frontend board catalog supplies names, district palettes, and building art. Contract tests compare every configured base price with the catalog.
+
+The Quick Play worker routes requests using the deployed contract address and reads city-specific quotes and development costs. A wallet can resume one active Quick Play room per city from the picker, and each room has its own bot authorization.

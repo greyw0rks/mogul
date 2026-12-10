@@ -54,7 +54,7 @@ contract MarketMogul is LendingMogul {
     }
 
     function _purchasePrice(uint256 id, uint8 tile) internal view override returns (uint32) {
-        return _adjustValue(id, tile, tilePrice(tile));
+        return _adjustValue(id, tile, _basePrice(id, tile));
     }
 
     function _propertyValue(uint256 id, uint8 tile, uint8 level) internal view override returns (uint32) {

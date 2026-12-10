@@ -3,7 +3,7 @@
 import { Bell, Clock3, Volume2, VolumeX, X, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Room } from "../lib/chain";
-import { TILES } from "../lib/board";
+import { getCity } from "../lib/board";
 import { marketChanges, marketHeadline } from "../lib/market";
 import { MarketBrief } from "./MarketOverview";
 
@@ -93,14 +93,15 @@ export function LiveCityNews({room,label}: {room:Room;label:(index:number)=>stri
     const old=previous.current;
     previous.current=room;
     if (old===room) return;
+    const {tiles}=getCity(room.city);
     const marketNotice=room.market&&old.market?.round!==room.market.round
-      ? `${marketHeadline(room.market)}. ${marketChanges(room.market)}.`:"";
+      ? `${marketHeadline(room.market,room.city)}. ${marketChanges(room.market)}.`:"";
     let announcement="";
     const acquisition=room.owners.findIndex((owner,id)=>owner>=0&&owner!==old.owners[id]);
     const development=room.levels.findIndex((level,id)=>level>old.levels[id]);
-    if (acquisition>=0) announcement=`${label(room.owners[acquisition])} acquired ${TILES[acquisition].name}.`;
-    else if (development>=0) announcement=`${TILES[development].name} was developed.`;
-    else if (old.phase!==4&&room.phase===4) announcement=`An auction opened for ${TILES[room.auction.tile].name}.`;
+    if (acquisition>=0) announcement=`${label(room.owners[acquisition])} acquired ${tiles[acquisition].name}.`;
+    else if (development>=0) announcement=`${tiles[development].name} was developed.`;
+    else if (old.phase!==4&&room.phase===4) announcement=`An auction opened for ${tiles[room.auction.tile].name}.`;
     else if (room.phase===4&&room.auction.resolved&&!old.auction.resolved) announcement=room.auction.winner>=0
       ? `${label(room.auction.winner)} won the sealed auction.`:"The city auction closed without a sale.";
     const updates=[marketNotice,announcement].filter(Boolean);
@@ -120,7 +121,7 @@ export function LiveCityNews({room,label}: {room:Room;label:(index:number)=>stri
         <span className="city-pop-icon"><Bell size={18}/></span><span><strong>City News</strong><small>{room.market?"Market and property updates":items[0]||"Property and auction updates appear here."}</small></span>
         {items.length>0&&<span className="pill">{items.length}</span>}
       </button>
-      {room.market&&<MarketBrief event={room.market}/>}
+      {room.market&&<MarketBrief city={room.city} event={room.market}/>}
       {expanded&&items.length>0&&<ol className="city-news-list">{items.map((item,index)=><li key={index}>{item}</li>)}</ol>}
     </section>
     {alert&&<aside className="city-pop city-news-pop" role="status">

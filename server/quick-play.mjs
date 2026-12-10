@@ -2,6 +2,7 @@ import { Contract, JsonRpcProvider, Wallet, getAddress, hexlify, isAddress, pars
 import { createInstance, SepoliaConfig } from "@zama-fhe/relayer-sdk/node";
 import { quickIntent } from "../lib/quick-intent.mjs";
 import abi from "../lib/mogul.abi.json" with { type: "json" };
+import cityAbi from "../lib/city.abi.json" with { type: "json" };
 import marketAbi from "../lib/market.abi.json" with { type: "json" };
 import profiles from "../lib/bot-strategies.json" with { type: "json" };
 
@@ -55,8 +56,8 @@ function viewBots(team) {
   return team.map(({id,name,style,wallet})=>({id,name,style,address:wallet.address}));
 }
 
-function service(address,queued,timed=false,lending=false,market=false) {
-  const game=new Contract(address,market?[...abi,...marketAbi]:abi,provider);
+function service(address,queued,timed=false,lending=false,market=false,cities=false) {
+  const game=new Contract(address,cities?[...abi,...marketAbi,...cityAbi]:market?[...abi,...marketAbi]:abi,provider);
   const locks=new Set();
   function requireIntent(input,origin,now) {
     if (!input || typeof input !== "object" || typeof input.room !== "string" || !/^[1-9]\d{0,18}$/.test(input.room) ||
@@ -76,7 +77,7 @@ function service(address,queued,timed=false,lending=false,market=false) {
   async function availableBots() {
     const team=bots();
     const balances=await Promise.all(team.map(bot=>provider.getBalance(bot.wallet.address)));
-    return { bots:viewBots(team), waitingTurns:queued, timedTurns:timed, lending, market, available:balances.every(balance=>balance>=minimumGas), chainId:chain.chainId, contract:address };
+    return { bots:viewBots(team), waitingTurns:queued, timedTurns:timed, lending, market, cities, available:balances.every(balance=>balance>=minimumGas), chainId:chain.chainId, contract:address };
   }
 
   async function broadcast(bot,method,args) {
@@ -163,7 +164,8 @@ function service(address,queued,timed=false,lending=false,market=false) {
       if (offer!==null) return run("accept",[offer],`${label} is accepting your private offer.`);
     }
     if (phase===3 && Number(view.owners[tile])===seat && view.levels[tile]===0n) {
-      const cost=Math.floor(price(tile)/2);
+      const basePrice=cities?Number(await game.basePriceForRoom(room,tile)):price(tile);
+      const cost=Math.floor(basePrice/2);
       const roundsLeft=8-Math.floor(Number(view.turns)/4)-1;
       if ((await quote(room,tile,0)).rent*roundsLeft*profile.development>=cost) {
         const cash=await openOwn(room,seat,bot,head);
@@ -305,21 +307,22 @@ function service(address,queued,timed=false,lending=false,market=false) {
 }
 
 const legacy=service(legacyAddress,false);
-function configuredService(name,timed,loans=false,market=false) {
+function configuredService(name,timed,loans=false,market=false,cities=false) {
   const address=process.env[name];
-  return address&&isAddress(address)?{address:getAddress(address),game:service(getAddress(address),true,timed,loans,market)}:null;
+  return address&&isAddress(address)?{address:getAddress(address),game:service(getAddress(address),true,timed,loans,market,cities)}:null;
 }
 const durable=configuredService("MOGUL_QUICK_WAIT_CONTRACT",false);
 const timed=configuredService("MOGUL_QUICK_TIMED_CONTRACT",true);
 const lending=configuredService("MOGUL_QUICK_LENDING_CONTRACT",true,true);
+const cities=configuredService("MOGUL_QUICK_CITY_CONTRACT",true,true,true,true);
 const market=configuredService("MOGUL_QUICK_MARKET_CONTRACT",true,true,true);
 
 function quickService(address) {
   if (!address) return durable?.game;
-  return [market,lending,timed,durable].find(entry=>entry?.address.toLowerCase()===String(address).toLowerCase())?.game;
+  return [cities,market,lending,timed,durable].find(entry=>entry?.address.toLowerCase()===String(address).toLowerCase())?.game;
 }
 
-export const availableBots=()=>(market?.game??lending?.game??timed?.game??durable?.game??legacy).availableBots();
+export const availableBots=()=>(cities?.game??market?.game??lending?.game??timed?.game??durable?.game??legacy).availableBots();
 export const quickStep=(input,origin)=>legacy.quickStep(input,origin);
 export function prepareJob(input,origin) {
   const game=quickService(input?.contract);
