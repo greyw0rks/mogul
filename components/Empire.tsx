@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { ArrowRight, Building2, Coins, Layers3, LockKeyhole, MapPin } from "lucide-react";
 import { useEffect, useState } from "react";
-import { cash, DISTRICTS, propertyValue, TILES, tileRent } from "../lib/board";
+import { cash, DISTRICTS, TILES } from "../lib/board";
 import { CONTRACT, findRecentRoom, readPortfolio, roomQuery, walletRoom, type RoomMode } from "../lib/chain";
+import { propertyQuote, type MarketEvent } from "../lib/market";
 import type { Match } from "../lib/practice";
 import { WalletSetup, type WalletContext } from "./WalletSetup";
 
@@ -12,13 +13,13 @@ type Destination = {id:bigint;mode:RoomMode};
 type Snapshot = {destination:Destination;data:Awaited<ReturnType<typeof readPortfolio>>};
 type Route = "live" | "practice";
 
-function Holdings({owners,levels,seat,link}: {
-  owners:readonly number[];levels:readonly number[];seat:number;link:(id:number)=>string;
+function Holdings({owners,levels,seat,link,market=null}: {
+  owners:readonly number[];levels:readonly number[];seat:number;link:(id:number)=>string;market?:MarketEvent|null;
 }) {
   const owned=TILES.filter(tile=>tile.property&&owners[tile.id]===seat);
   const districts=DISTRICTS.map((district,index)=>({district,tiles:owned.filter(tile=>tile.district===index)})).filter(group=>group.tiles.length);
-  const value=owned.reduce((total,tile)=>total+propertyValue(tile.id,levels[tile.id]),0);
-  const rent=owned.reduce((total,tile)=>total+tileRent(tile.id,levels[tile.id]),0);
+  const value=owned.reduce((total,tile)=>total+propertyQuote(tile.id,levels[tile.id],market).value,0);
+  const rent=owned.reduce((total,tile)=>total+propertyQuote(tile.id,levels[tile.id],market).rent,0);
   const stats=[
     {name:"Properties",value:owned.length,Icon:Building2},
     {name:"Districts represented",value:districts.length,Icon:Layers3},
@@ -35,7 +36,7 @@ function Holdings({owners,levels,seat,link}: {
     {districts.map(({district,tiles})=><section className="play-heading" key={district.name}>
       <div className="section-header"><h2 className="portfolio-district"><span style={{background:district.color}}/>{district.name}</h2></div>
       <div className="screen-grid">{tiles.map(tile=><article className="card panel portfolio-property" key={tile.id}>
-        <div><h3>{tile.name}</h3><p>Level {levels[tile.id]+1} of 5 · {cash(tileRent(tile.id,levels[tile.id]))} rent</p></div>
+        <div><h3>{tile.name}</h3><p>Level {levels[tile.id]+1} of 5 · {cash(propertyQuote(tile.id,levels[tile.id],market).rent)} rent</p></div>
         <Link className="button secondary" href={link(tile.id)} aria-label={`View ${tile.name} on the board`}>View Property <ArrowRight size={15}/></Link>
       </article>)}</div>
     </section>)}
@@ -109,7 +110,7 @@ function LivePortfolio({address,explicit,saved}: {address:string;explicit:Destin
       </div>
     </section>
     {status==="error"&&<p className="alert" role="status">Showing the last confirmed holdings while Sepolia reconnects.</p>}
-    <Holdings owners={data.owners} levels={data.levels} seat={seat} link={id=>`/app/match?${query}&tile=${id}`}/>
+    <Holdings owners={data.owners} levels={data.levels} seat={seat} market={data.market} link={id=>`/app/match?${query}&tile=${id}`}/>
   </>;
 }
 

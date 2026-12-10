@@ -210,8 +210,7 @@ contract Mogul is ZamaEthereumConfig {
         uint8 tile = game.positions[game.turn];
         if (game.triedPurchase) revert InvalidAction();
         game.triedPurchase = true;
-        uint32 price = tilePrice(tile);
-        _check(id, game, Job.Purchase, tile, 0, price, 0);
+        _check(id, game, Job.Purchase, tile, 0, _purchasePrice(id, tile), 0);
     }
 
     function upgrade(uint256 id, uint8 tile) external {
@@ -252,7 +251,7 @@ contract Mogul is ZamaEthereumConfig {
             block.timestamp > game.deadline || (auction.submittedMask & bit) != 0) revert InvalidAction();
         euint32 amount = _readInput(input, proof);
         euint32 balance = game.balances[seat - 1];
-        ebool valid = FHE.and(FHE.ge(amount, tilePrice(auction.tile) / 2), FHE.le(amount, balance));
+        ebool valid = FHE.and(FHE.ge(amount, _purchasePrice(id, auction.tile) / 2), FHE.le(amount, balance));
         euint32 reserve = FHE.select(valid, amount, FHE.asEuint32(0));
         FHE.allowThis(reserve);
         auction.reserves[seat - 1] = reserve;
@@ -351,8 +350,7 @@ contract Mogul is ZamaEthereumConfig {
         uint32 assetValue;
         for (uint8 i = 0; i < 24; i++) {
             if (game.owners[i] != seat) continue;
-            uint32 price = tilePrice(i);
-            assetValue += price + (price / 2) * game.levels[i];
+            assetValue += _propertyValue(id, i, game.levels[i]);
         }
         euint32 score = _netWorth(id, game, seat, assetValue);
         euint32 ranked = FHE.add(FHE.shl(score, 3), uint32(5 - seat));
@@ -379,6 +377,7 @@ contract Mogul is ZamaEthereumConfig {
                 _renew(game);
                 return;
             }
+            _onVerifiedRoll(id, game, random);
             _move(id, game, uint8(one % 6 + two % 6 + 2));
         } else if (work.kind == Job.Auction || work.kind == Job.Victory) {
             uint32 code = abi.decode(clear, (uint32));
@@ -440,11 +439,10 @@ contract Mogul is ZamaEthereumConfig {
         _renew(game);
         emit Rolled(id, seat, total, tile);
         uint8 owner = game.owners[tile];
-        uint32 price = tilePrice(tile);
-        if (price != 0 && owner == 0) {
+        if (tilePrice(tile) != 0 && owner == 0) {
             game.phase = Phase.Buy;
         } else if (owner != 0 && owner != seat) {
-            _check(id, game, Job.Rent, tile, owner, (price / 5) * (game.levels[tile] + 1), 0);
+            _check(id, game, Job.Rent, tile, owner, _rent(id, tile, game.levels[tile]), 0);
         } else if (tile == 9 || tile == 21) {
             _check(id, game, Job.Rent, tile, 0, tile == 9 ? 180 : 150, 0);
         } else if (tile == 5 || tile == 17) {
@@ -490,6 +488,21 @@ contract Mogul is ZamaEthereumConfig {
         game.phase = Phase.Complete;
         game.winner = winner;
         emit MatchCompleted(id, winner);
+    }
+
+    function _onVerifiedRoll(uint256, Match storage, uint32) internal virtual {}
+
+    function _purchasePrice(uint256, uint8 tile) internal view virtual returns (uint32) {
+        return tilePrice(tile);
+    }
+
+    function _propertyValue(uint256, uint8 tile, uint8 level) internal view virtual returns (uint32) {
+        uint32 price = tilePrice(tile);
+        return price + (price / 2) * level;
+    }
+
+    function _rent(uint256, uint8 tile, uint8 level) internal view virtual returns (uint32) {
+        return (tilePrice(tile) / 5) * (level + 1);
     }
 
     function _canTrade(uint256, uint8, uint8) internal view virtual returns (bool) {

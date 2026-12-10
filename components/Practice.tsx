@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Building2, Dice5, Gavel, Handshake, Landmark, LockKeyhole, Trophy } from "lucide-react";
 import { Board } from "./Board";
 import { botProfile } from "../lib/bots";
-import { cash, DISTRICTS, ROUNDS, TILES, tileRent, upgradeCost } from "../lib/board";
+import { cash, DISTRICTS, ROUNDS, TILES, upgradeCost } from "../lib/board";
+import { propertyQuote, type MarketEvent } from "../lib/market";
 import { act, botAction, dice, newMatch, readPractice, storePractice, worth, type Action, type Match } from "../lib/practice";
 
 export function MatchTitle({turns, label, children}: {turns?: number; label: string; children?: React.ReactNode}) {
@@ -13,12 +14,20 @@ export function MatchTitle({turns, label, children}: {turns?: number; label: str
     {turns !== undefined && <p>Classic · Round {Math.min(ROUNDS, Math.floor(turns/4)+1)} of {ROUNDS}</p>}</div>{children}</div>;
 }
 
-export function PropertyPanel({id, owner, level, children}: {id: number; owner?: string; level: number; children?: React.ReactNode}) {
+export function PropertyPanel({id, owner, level, children, market=null}: {
+  id:number;owner?:string;level:number;children?:React.ReactNode;market?:MarketEvent|null;
+}) {
   const tile = TILES[id], district = DISTRICTS[tile.district];
+  const quote=propertyQuote(id,level,market);
   return <section className="card panel property">
     <div className="eyeline"><i style={{background:district.color}}/>{tile.property ? district.name : "City tile"}</div>
     <h2>{tile.name}</h2>
-    {tile.property ? <><dl className="property-data"><div><dt>Owner</dt><dd>{owner || "City"}</dd></div><div><dt>{owner ? "Development" : "List price"}</dt><dd>{owner ? `Level ${level+1} of 5` : cash(tile.price)}</dd></div><div><dt>Rent</dt><dd>{cash(tileRent(id,level))}</dd></div></dl>{children}</>
+    {tile.property ? <><dl className="property-data">
+      <div><dt>Owner</dt><dd>{owner || "City"}</dd></div>
+      <div><dt>{owner ? "Development" : "List price"}</dt><dd>{owner ? `Level ${level+1} of 5` : cash(quote.price)}</dd></div>
+      {owner&&market&&<div><dt>Market value</dt><dd>{cash(quote.value)}</dd></div>}
+      <div><dt>Rent</dt><dd>{cash(quote.rent)}</dd></div>
+    </dl>{quote.affected&&<p className="market-property-note">Current district event affects this property.</p>}{children}</>
       : <p>{id===0 ? "Collect M$ 350 each time you pass Headquarters." : tile.bonus>0 ? `Collect ${cash(tile.bonus)} when you land here.` : tile.bonus<0 ? `Pay ${cash(-tile.bonus)} when you land here.` : "Take a breather. Your turn has no payment here."}</p>}
   </section>;
 }

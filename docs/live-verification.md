@@ -82,3 +82,13 @@ Four funded test wallets filled a lending room. A buyer acquired a property, ple
 | Clear debt and release the property | [Full payoff settlement](https://sepolia.etherscan.io/tx/0xe178007411f171cc307bbe71793462aab51683228c87868370467d6ff009e257) |
 
 A separate hosted Quick Play test used the lending contract, seated three Otari-profiled bots through the worker, held the human turn, and opened the lending controls in the Vault. [Quick Play lending room](https://mogul-hackathon-preview.vercel.app/app/match/?room=2&quick=3) · [Room creation transaction](https://sepolia.etherscan.io/tx/0xd377e668684733f4ce20c37113a079123ed3a365add5af4649fab2ee44e7b634)
+
+## Dynamic market event on Sepolia
+
+A hosted Quick Play match seated a test wallet and three managed bots. The first verified roll published **Transit Expansion** in Market Quarter. The open match showed a City News toast and kept the event visible as an active market brief. The City Economy table and property panel matched the Sepolia quotes. Paper Lantern Market moved from M$ 630 to M$ 724 in purchase price and from M$ 126 to M$ 151 in rent. Prices and rent in an unaffected district matched their base rates. Local FHEVM tests also confirmed actual purchases and rent payments at changed rates and replacement of the event in the next round. [Live City Economy](https://mogul-hackathon-preview.vercel.app/app/economy/?room=1&quick=4)
+
+| Step | Evidence |
+| --- | --- |
+| Deploy the market game | [MarketMogul on Sepolia](https://sepolia.etherscan.io/address/0xD236AC3D9c2A3841A12AEbF2DA0E2Fd5E3C104A6) |
+| Create the market Quick Play room | [Room creation transaction](https://sepolia.etherscan.io/tx/0x582d392516bd8c7d85286f91c46f92e6bab38d740a0b927d78d01d6f25b20772) |
+| Verify the roll and publish the event | [Market event transaction](https://sepolia.etherscan.io/tx/0xcf63f509ada479fd8f52d6d97659371701386e07261242f9fab69f0dc288379d) |

@@ -3,6 +3,8 @@ const { abi } = require("../artifacts/contracts/Mogul.sol/Mogul.json");
 const { abi: ranked } = require("../artifacts/contracts/RankedMogul.sol/RankedMogul.json");
 const { abi: tournaments } = require("../artifacts/contracts/TournamentMogul.sol/TournamentMogul.json");
 const { abi: lending } = require("../artifacts/contracts/LendingMogul.sol/LendingMogul.json");
+const { abi: market } = require("../artifacts/contracts/MarketMogul.sol/MarketMogul.json");
+const marketNames = new Set(["viewMarket","quoteProperty","MarketChanged"]);
 const lendingNames = new Set(["viewLoan","borrow","repayLoan","LoanOpened","LoanRepaid","LoanDefaulted","LoanDecision"]);
 const tournamentNames = new Set([
   "viewTournament", "signUpTournament", "withdrawTournament", "tournamentRooms", "concedeTournament",
@@ -17,3 +19,4 @@ fs.writeFileSync("lib/mogul.abi.json", JSON.stringify(abi, null, 2) + "\n");
 fs.writeFileSync("lib/ranked.abi.json", JSON.stringify(ranked.filter(item=>rankedNames.has(item.name)), null, 2) + "\n");
 fs.writeFileSync("lib/tournament.abi.json", JSON.stringify(tournaments.filter(item=>tournamentNames.has(item.name)), null, 2) + "\n");
 fs.writeFileSync("lib/lending.abi.json", JSON.stringify(lending.filter(item=>lendingNames.has(item.name)), null, 2) + "\n");
+fs.writeFileSync("lib/market.abi.json", JSON.stringify(market.filter(item=>marketNames.has(item.name)), null, 2) + "\n");

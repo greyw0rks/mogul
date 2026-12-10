@@ -2,6 +2,7 @@ import { Contract, JsonRpcProvider, Wallet, getAddress, hexlify, isAddress, pars
 import { createInstance, SepoliaConfig } from "@zama-fhe/relayer-sdk/node";
 import { quickIntent } from "../lib/quick-intent.mjs";
 import abi from "../lib/mogul.abi.json" with { type: "json" };
+import marketAbi from "../lib/market.abi.json" with { type: "json" };
 import profiles from "../lib/bot-strategies.json" with { type: "json" };
 
 const legacyAddress = "0xFb4eE5Af42D03A8c419c34C1bBc72f5e6AA53A13";
@@ -54,8 +55,8 @@ function viewBots(team) {
   return team.map(({id,name,style,wallet})=>({id,name,style,address:wallet.address}));
 }
 
-function service(address,queued,timed=false,lending=false) {
-  const game=new Contract(address,abi,provider);
+function service(address,queued,timed=false,lending=false,market=false) {
+  const game=new Contract(address,market?[...abi,...marketAbi]:abi,provider);
   const locks=new Set();
   function requireIntent(input,origin,now) {
     if (!input || typeof input !== "object" || typeof input.room !== "string" || !/^[1-9]\d{0,18}$/.test(input.room) ||
@@ -75,7 +76,7 @@ function service(address,queued,timed=false,lending=false) {
   async function availableBots() {
     const team=bots();
     const balances=await Promise.all(team.map(bot=>provider.getBalance(bot.wallet.address)));
-    return { bots:viewBots(team), waitingTurns:queued, timedTurns:timed, lending, available:balances.every(balance=>balance>=minimumGas), chainId:chain.chainId, contract:address };
+    return { bots:viewBots(team), waitingTurns:queued, timedTurns:timed, lending, market, available:balances.every(balance=>balance>=minimumGas), chainId:chain.chainId, contract:address };
   }
 
   async function broadcast(bot,method,args) {
@@ -120,6 +121,14 @@ function service(address,queued,timed=false,lending=false) {
   async function openOwn(room,seat,bot,head) {
     return openForBot(await game.viewBalance(room,seat),bot,head);
   }
+  async function quote(room,tile,level) {
+    if (!market) {
+      const value=price(tile);
+      return {price:value,value:value+Math.floor(value/2)*level,rent:Math.floor(value/5)*(level+1)};
+    }
+    const [cost,value,rent]=await game.quoteProperty(room,tile);
+    return {price:Number(cost),value:Number(value),rent:Number(rent)};
+  }
   async function tradeOffer(room,view,seat,bot,head,profile) {
     const ids=await game.recentDeals(room,0);
     if (!ids.length) return null;
@@ -129,9 +138,8 @@ function service(address,queued,timed=false,lending=false) {
     if (index<0) return null;
     const deal=offers[index];
     const tile=Number(deal.tile);
-    const [asking,cash]=await Promise.all([openForBot(deal.price,bot,head),openOwn(room,seat,bot,head)]);
-    const value=price(tile)+Math.floor(price(tile)/2)*Number(view.levels[tile]);
-    return asking>0 && asking<=Math.min(value*profile.tradeRatio,cash-reserve(view,seat,tile,profile))?ids[index]:null;
+    const [asking,cash,property]=await Promise.all([openForBot(deal.price,bot,head),openOwn(room,seat,bot,head),quote(room,tile,Number(view.levels[tile]))]);
+    return asking>0 && asking<=Math.min(property.value*profile.tradeRatio,cash-reserve(view,seat,tile,profile))?ids[index]:null;
   }
   function reserve(view,seat,tile,profile) {
     const owned=view.owners.reduce((count,owner,id)=>count+(id!==tile&&Number(owner)===seat&&Math.floor(id/6)===Math.floor(tile/6)?1:0),0);
@@ -147,8 +155,8 @@ function service(address,queued,timed=false,lending=false) {
     if (phase===1) return run("roll",[room],`${label} is rolling the dice.`);
     const profile=profiles[bot.id];
     if (phase===2 && !await game.purchaseAttempted(room)) {
-      const cash=await openOwn(room,seat,bot,head);
-      if (cash-price(tile)>=reserve(view,seat,tile,profile)) return run("buy",[room],`${label} is acquiring a property.`);
+      const [cash,property]=await Promise.all([openOwn(room,seat,bot,head),quote(room,tile,0)]);
+      if (cash-property.price>=reserve(view,seat,tile,profile)) return run("buy",[room],`${label} is acquiring a property.`);
     }
     if (phase===3) {
       const offer=await tradeOffer(room,view,seat,bot,head,profile);
@@ -157,7 +165,7 @@ function service(address,queued,timed=false,lending=false) {
     if (phase===3 && Number(view.owners[tile])===seat && view.levels[tile]===0n) {
       const cost=Math.floor(price(tile)/2);
       const roundsLeft=8-Math.floor(Number(view.turns)/4)-1;
-      if (price(tile)/5*roundsLeft*profile.development>=cost) {
+      if ((await quote(room,tile,0)).rent*roundsLeft*profile.development>=cost) {
         const cash=await openOwn(room,seat,bot,head);
         if (cash-cost>=reserve(view,seat,tile,profile)) return run("upgrade",[room,tile],`${label} is developing a property.`);
       }
@@ -179,9 +187,9 @@ function service(address,queued,timed=false,lending=false) {
     if (view.deadline-BigInt(head.timestamp)>auctionMax) throw new Error("Unexpected auction deadline");
     const bot=team.find(entry=>entry.wallet.address===view.players[seat-1]);
     const profile=profiles[bot.id];
-    const cash=await openOwn(room,seat,bot,head);
-    const cap=Math.min(cash-reserve(view,seat,tile,profile),Math.floor(price(tile)*profile.auctionRatio));
-    const amount=cap>=Math.floor(price(tile)/2)?cap:0;
+    const [cash,property]=await Promise.all([openOwn(room,seat,bot,head),quote(room,tile,0)]);
+    const cap=Math.min(cash-reserve(view,seat,tile,profile),Math.floor(property.price*profile.auctionRatio));
+    const amount=cap>=Math.floor(property.price/2)?cap:0;
     const input=(await getRelayer()).createEncryptedInput(address,bot.wallet.address);
     input.add32(amount);
     const sealed=await input.encrypt();
@@ -297,20 +305,21 @@ function service(address,queued,timed=false,lending=false) {
 }
 
 const legacy=service(legacyAddress,false);
-function configuredService(name,timed,loans=false) {
+function configuredService(name,timed,loans=false,market=false) {
   const address=process.env[name];
-  return address&&isAddress(address)?{address:getAddress(address),game:service(getAddress(address),true,timed,loans)}:null;
+  return address&&isAddress(address)?{address:getAddress(address),game:service(getAddress(address),true,timed,loans,market)}:null;
 }
 const durable=configuredService("MOGUL_QUICK_WAIT_CONTRACT",false);
 const timed=configuredService("MOGUL_QUICK_TIMED_CONTRACT",true);
 const lending=configuredService("MOGUL_QUICK_LENDING_CONTRACT",true,true);
+const market=configuredService("MOGUL_QUICK_MARKET_CONTRACT",true,true,true);
 
 function quickService(address) {
   if (!address) return durable?.game;
-  return [lending,timed,durable].find(entry=>entry?.address.toLowerCase()===String(address).toLowerCase())?.game;
+  return [market,lending,timed,durable].find(entry=>entry?.address.toLowerCase()===String(address).toLowerCase())?.game;
 }
 
-export const availableBots=()=>(lending?.game??timed?.game??durable?.game??legacy).availableBots();
+export const availableBots=()=>(market?.game??lending?.game??timed?.game??durable?.game??legacy).availableBots();
 export const quickStep=(input,origin)=>legacy.quickStep(input,origin);
 export function prepareJob(input,origin) {
   const game=quickService(input?.contract);

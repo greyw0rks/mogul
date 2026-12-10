@@ -71,6 +71,14 @@ The Vault keeps the debt masked until you authorize **Reveal Loan Balance**. Sub
 
 To deploy the lending contract, set `MOGUL_DEPLOY_CONTRACT=LendingMogul` and run `npm run deploy:sepolia`. Publish its address as `NEXT_PUBLIC_MOGUL_LENDING_ADDRESS` in the frontend build and `MOGUL_QUICK_LENDING_CONTRACT` for the Quick Play worker. Lending room links use `quick=3` or `lending=1`.
 
+### Dynamic city economy
+
+Start [Quick Play](https://mogul-hackathon-preview.vercel.app/app/play/) or create a four-wallet room in the [Market Lobby](https://mogul-hackathon-preview.vercel.app/app/lobby/?market=1). The first verified dice roll of each round selects a district and announces an investment surge, market slowdown, transit expansion, or business closures. The chosen event changes property values and rent for that district until the next event. City News announces both percentages and keeps the active event visible.
+
+**City Economy** shows the current prices, asset values, and rent for the selected room. The contract uses those prices for purchases and auction reserves, those rents for payments, and those property values in the final score. Development costs and property-backed lending limits use base prices.
+
+Deploy `MarketMogul` by setting `MOGUL_DEPLOY_CONTRACT=MarketMogul` and running `npm run deploy:sepolia`. Use its address as `NEXT_PUBLIC_MOGUL_MARKET_ADDRESS` in the frontend build and `MOGUL_QUICK_MARKET_CONTRACT` in the worker. Market room URLs use `market=1` or `quick=4`.
+
 ### Reproduce the contract deployment
 
 The [Sepolia integration guide](https://docs.zama.org/protocol/solidity-guides/getting-started/quick-start-tutorial/turn_it_into_fhevm) describes the FHEVM network configuration.

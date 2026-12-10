@@ -465,3 +465,10 @@ form .button.full { justify-self:stretch; }
 .loan-form { display:grid; gap:7px; }
 .loan-form small { color:var(--muted); }
 .loan-form .actions { margin-top:4px; }
+
+.market-brief { display:flex; align-items:flex-start; gap:9px; padding:9px; margin:8px 0; border-radius:10px; background:var(--primary-soft); color:var(--primary-dark); }
+.market-brief strong,.market-brief small { display:block; }
+.market-brief svg { flex:none; margin-top:2px; }
+.market-table { min-width:590px; }
+.market-table tr[data-affected=true] { background:var(--primary-soft); }
+.market-property-note { font-size:12px; font-weight:700; color:var(--primary-dark)!important; }

@@ -48,6 +48,12 @@ The lending deployment accepts Zama-encrypted principal and payment inputs. The 
 
 Collateral stays in the borrower's estate and is excluded from private sales until payoff. Bankruptcy releases the property with the rest of the estate and closes its loan. Scoring subtracts the remaining encrypted debt before ranking net worth. The collateral property, transaction activity, approval and payoff are public signals. Loan amounts and outstanding balances require borrower authorization.
 
+## Dynamic markets
+
+The market deployment selects a district and event from the first valid Zama dice proof in each round. The event applies before landing effects are evaluated. The stored market updates one district at a time. A later event replaces it, and an identical event in the same district cannot repeat immediately. Rates are integer basis points and each price, value, and rent rounds down to whole Mogul Cash.
+
+The same market state drives purchase prices, sealed auction reserves, encrypted rent payments, and end-of-match asset values. City Economy and My Empire calculate quotes against that state at the same block as ownership and development levels. The managed bot worker asks the contract for current quotes. Construction costs, taxes, and lending limits use their original base rules.
+
 ## Limits and verification
 
 The Hardhat suite covers private balance and trade ACLs, replay protection, deterministic ties, timeout progression, sealed reserves and winning-seat publication. It asserts the documented devnet budgets of 20 million aggregate and 5 million sequential HCU per tested transaction. Live budgets and latency require Sepolia measurement. [Zama HCU guide](https://docs.zama.org/protocol/solidity-guides/development-guide/hcu)

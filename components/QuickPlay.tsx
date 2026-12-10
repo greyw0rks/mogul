@@ -5,13 +5,13 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Bot, Zap } from "lucide-react";
 import { BrowserProvider } from "ethers";
 import { useCallback, useEffect, useState } from "react";
-import { CONTRACT, LENDING_CONTRACT, roomContract, roomQuery, type QuickMode, chainContract, connectedAddress, rememberRoom, describe, wallet, writeAt } from "../lib/chain";
+import { CONTRACT, LENDING_CONTRACT, MARKET_CONTRACT, roomContract, roomQuery, type QuickMode, chainContract, connectedAddress, rememberRoom, describe, wallet, writeAt } from "../lib/chain";
 import { useSepoliaFunds, WalletFunding, WalletSetup, type WalletContext } from "./WalletSetup";
 import { quickIntent } from "../lib/quick-intent.mjs";
 
 export const QUICK_PLAY = process.env.NEXT_PUBLIC_MOGUL_QUICK_PLAY==="1";
 const api="/api/quick-play";
-const modeKey=(mode:QuickMode)=>mode==="3"?"lending-":mode==="2"?"timed-":mode==="1"?"wait-":"";
+const modeKey=(mode:QuickMode)=>mode==="4"?"market-":mode==="3"?"lending-":mode==="2"?"timed-":mode==="1"?"wait-":"";
 const resumeKey=(address:string,mode:QuickMode="")=>`mogul-quick-${modeKey(mode)}room-${address.toLowerCase()}`;
 const sessionKey=(room:bigint,address:string,mode:QuickMode="")=>`mogul-quick-${modeKey(mode)}session-${room}-${address.toLowerCase()}`;
 type BotSeat={id:string;name:string;style:string;address:string};
@@ -32,7 +32,7 @@ async function authorize(room:bigint,address:string,mode:QuickMode="") {
   return data;
 }
 
-async function availability():Promise<{available:boolean;bots:BotSeat[];contract:string;waitingTurns?:boolean;timedTurns?:boolean;lending?:boolean}> {
+async function availability():Promise<{available:boolean;bots:BotSeat[];contract:string;waitingTurns?:boolean;timedTurns?:boolean;lending?:boolean;market?:boolean}> {
   const response=await fetch(api,{cache:"no-store",signal:AbortSignal.timeout(12000)});
   if (!response.ok) throw new Error("Quick Play is temporarily unavailable.");
   return response.json();
@@ -67,7 +67,7 @@ export function QuickPlayLaunch({walletState}: {walletState:WalletContext}) {
       const address=await connectedAddress();
       if (!address) throw new Error("Switch your wallet to Sepolia.");
       if (ready.bots.some(bot=>bot.address.toLowerCase()===address.toLowerCase())) throw new Error("Use a human-controlled wallet to start Quick Play.");
-      const mode:QuickMode=ready.lending?"3":ready.timedTurns?"2":ready.waitingTurns?"1":"";
+      const mode:QuickMode=ready.market?"4":ready.lending?"3":ready.timedTurns?"2":ready.waitingTurns?"1":"";
       const target=roomContract(mode);
       if (!target || ready.contract.toLowerCase()!==target.toLowerCase()) throw new Error("Quick Play is being updated.");
       const key=resumeKey(address,mode);
@@ -114,7 +114,7 @@ export function QuickPlayLaunch({walletState}: {walletState:WalletContext}) {
   return <section className="card panel">
     <div className="eyeline"><Zap size={17}/> Classic · Sepolia</div>
     <h2>Quick Play</h2>
-    <p>Play a live Zama match against three bots. Room creation and moves use Sepolia test ETH.{LENDING_CONTRACT&&" Property-backed loans are available in the Private Vault."}</p>
+    <p>Play a live Zama match against three bots. Room creation and moves use Sepolia test ETH.{MARKET_CONTRACT?" City market events change property prices and rents.":LENDING_CONTRACT&&" Property-backed loans are available in the Private Vault."}</p>
     <WalletSetup walletState={walletState}/>
     {walletState.address&&<WalletFunding key={walletState.address} address={walletState.address} state={funds} needed={gasNeeded}/>}
     <div className="actions">
@@ -203,7 +203,7 @@ export function useQuickRunner(room:bigint|null,address:string,phase:number|unde
     if (!valid) setIntent(grant);
     await schedule(grant,trigger,turn,mode);
   },[address,durable,intent,mode,room]);
-  return {team,active,known:known||durable,durable,timed:mode==="2"||mode==="3",message,problem,authorizing,resume,enqueue};
+  return {team,active,known:known||durable,durable,timed:mode==="2"||mode==="3"||mode==="4",message,problem,authorizing,resume,enqueue};
 }
 
 export function QuickPlayStatus({runner}: {runner:ReturnType<typeof useQuickRunner>}) {

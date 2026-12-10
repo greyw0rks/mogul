@@ -116,7 +116,7 @@ contract LendingMogul is Mogul {
     function _netWorth(uint256 id, Match storage game, uint8 seat, uint32 assets) internal override returns (euint32) {
         euint32 total = super._netWorth(id, game, seat, assets);
         Loan storage loan = loans[id][seat];
-        // The pledged property remains owned and is worth at least twice the original loan.
+        // The pledged property remains owned. Even the lowest supported market value covers the original loan.
         return loan.collateral == 0 ? total : FHE.sub(total, loan.outstanding);
     }
 }
