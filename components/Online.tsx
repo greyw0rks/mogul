@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Building2, Copy, Dice5, Gavel, Handshake, Landmark, LockKeyhole, ShieldCheck, Trophy, Wallet } from "lucide-react";
 import { MarketOverview } from "./MarketOverview";
+import { xpForResult } from "../lib/progression";
 import { propertyQuote } from "../lib/market";
 import { LendingEntry, LoanPanel } from "./LoanPanel";
 import { CityPicker } from "./CityPicker";
@@ -335,7 +336,9 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
     {section==="economy" ? <><LiveCityNews room={room} label={ownerLabel}/><MarketOverview city={city} market={room.market} levels={room.levels}
       propertyLink={tile=>`${url("match")}&tile=${tile}`}/></> : section==="bank" ? <div className="screen-grid">{bank}{vaultLoans}</div> : section==="auctions" ? auctionPanel : section==="empire/deals" ? trade : complete
       ? <><section className="card panel results"><div className="result-art"><img src="/art/ranked.webp" alt=""/><Trophy size={52}/></div>
-        <div><h2>{room.winner===seat && seat>=0 ? `You win ${cityName}!` : room.winner>=0 ? `${ownerLabel(room.winner)} wins ${cityName}` : "Match complete"}</h2><p>The match contract verified the result. Final balances remain private.</p><Link className="button primary" href={tournament?bracketUrl:ranked?"/app/competitive":"/app/play"}>{tournament?"View Bracket":ranked?"View Leaderboard":"Back to Play"}</Link></div></section>
+        <div><h2>{room.winner===seat && seat>=0 ? `You win ${cityName}!` : room.winner>=0 ? `${ownerLabel(room.winner)} wins ${cityName}` : "Match complete"}</h2><p>The match contract verified the result. Final balances remain private.</p>{seat>=0&&<p>+{xpForResult(room.winner===seat)} XP after two block confirmations.</p>}
+          <div className="actions"><Link className="button primary" href={tournament?bracketUrl:ranked?"/app/competitive":"/app/play"}>{tournament?"View Bracket":ranked?"View Leaderboard":"Back to Play"}</Link>
+          {seat>=0&&<Link className="button secondary" href="/app/profile">View My Profile</Link>}</div></div></section>
         {startTile!==undefined&&<div className="play-heading"><PropertyPanel city={city} id={id} owner={room.owners[id]>=0?ownerLabel(room.owners[id]):undefined} level={room.levels[id]} market={room.market}/></div>}
       </>
       : <>

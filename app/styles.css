@@ -490,3 +490,31 @@ form .button.full { justify-self:stretch; }
 .board-stage[data-city="1"] { background:radial-gradient(ellipse at center,#fff1d3 12%,#eaf4ff 77%); }
 .board-stage[data-city="2"] { background:radial-gradient(ellipse at center,#ffe7f4 11%,#edeaff 78%); }
 @media(max-width:650px) { .city-picker-layout { grid-template-columns:minmax(0,1fr); } }
+
+.player-profile-header,.player-profile-identity { display:flex; align-items:center; gap:14px; }
+.player-profile-header { justify-content:space-between; flex-wrap:wrap; }
+.player-profile-identity,.player-profile-identity>div { min-width:0; }
+.player-profile-identity .avatar { flex:none; width:52px; height:52px; }
+.player-profile-identity h2 { margin:4px 0; }
+.player-profile-address { display:inline-flex; align-items:center; gap:5px; color:var(--primary-dark); overflow-wrap:anywhere; font-size:12px; }
+.player-profile .actions { margin-top:0; }
+.player-progression { display:grid; gap:14px; grid-template-columns:minmax(0,1fr) minmax(0,1fr); margin:16px 0; }
+.player-level { border-radius:var(--radius-card); padding:14px; background:var(--primary-soft); }
+.player-level>div,.player-level h3 { display:flex; align-items:center; gap:8px; }
+.player-level>div { justify-content:space-between; flex-wrap:wrap; }
+.player-level h3 svg { color:var(--primary-dark); }
+.player-level progress { display:block; width:100%; height:12px; margin:10px 0 6px; accent-color:var(--primary-dark); }
+.player-level p,.player-profile-rule { color:var(--muted); font-size:12px; }
+.player-stats { display:flex; flex-wrap:wrap; gap:8px; margin:0; }
+.player-stats div { flex:1; border:1px solid var(--border); border-radius:12px; padding:12px; }
+.player-stats dt { color:var(--muted); font-size:12px; }
+.player-stats dd { margin:4px 0 0; font-size:20px; font-weight:750; }
+.player-history { list-style:none; padding:0; margin:0 0 12px; }
+.player-history li { display:grid; grid-template-columns:minmax(0,1fr) auto auto auto; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--border); }
+.player-history a small { display:block; }
+.player-history li>a:last-child { display:grid; place-items:center; width:30px; min-height:36px; color:var(--primary-dark); }
+.player-history .pill[data-outcome="Win"] { color:var(--success); background:#e6f8ee; }
+@media(max-width:650px) {
+  .player-progression { grid-template-columns:minmax(0,1fr); }
+  .player-history li { gap:6px; font-size:12px; }
+}

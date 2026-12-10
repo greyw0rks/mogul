@@ -67,3 +67,9 @@ Players can observe ownership, positions, bid participation, bankruptcy, and the
 All cities use the same 24-tile turn and event rules. The onchain base-price lookup drives purchases, asset valuation, rent, development, auction reserves, and collateral. City market multipliers apply to purchase prices, asset values, and rent. The frontend board catalog supplies names, district palettes, and building art. Contract tests compare every configured base price with the catalog.
 
 The Quick Play worker routes requests using the deployed contract address and reads city-specific quotes and development costs. A wallet can resume one active Quick Play room per city from the picker, and each room has its own bot authorization.
+
+## Wallet progression
+
+The profile reads wallet-indexed `PlayerJoined` events and corresponding `MatchCompleted` events from the configured Sepolia deployments. It uses one block-height cutoff with two confirmations. A result is paired with its indexed seat and deduplicated by contract address and room ID. Match history links to the completion receipt. There is no profile data in browser storage and no XP claim transaction.
+
+The XP calculation uses only public membership and outcomes. Zama balances, loan balances, sealed bids and offer prices stay under the match contract’s existing access rules.

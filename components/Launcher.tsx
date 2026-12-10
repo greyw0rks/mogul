@@ -12,6 +12,7 @@ import { WalletSetup } from "./WalletSetup";
 import { Dashboard, modes } from "./Dashboard";
 import { Online, useWallet } from "./Online";
 import { QuickPlayLaunch } from "./QuickPlay";
+import { Profile } from "./Profile";
 import { Practice } from "./Practice";
 import { cash, TILES } from "../lib/board";
 import { ACTIVE_ROOM_KEY, ACTIVE_ROOM_MODE_KEY, CITY_CONTRACT, CONTRACT, LENDING_CONTRACT, MARKET_CONTRACT, marketMode, queryRoomMode, readRoomMode, readRoom, roomQuery, type RoomMode } from "../lib/chain";
@@ -24,7 +25,7 @@ const destinations = [
 ] as const;
 const page = (path: string) => path==="home" ? "/app" : "/app/"+path;
 const navigation = [...destinations.map(([path,label])=>({path,label})),
-  {path:"privacy",label:"Privacy Center"},{path:"empire/deals",label:"Deal Room"},{path:"guide",label:"How to Play"},
+  {path:"profile",label:"Player Profile"},{path:"privacy",label:"Privacy Center"},{path:"empire/deals",label:"Deal Room"},{path:"guide",label:"How to Play"},
   {path:"tournaments",label:"Tournaments"},{path:"lobby",label:"Sepolia Rooms"},{path:"match",label:"Emerald City"},...modes.map(mode=>({path:"play",label:mode.name})),
   ...TILES.map(t=>({path:`match?tile=${t.id}`,label:t.name}))];
 
@@ -46,7 +47,7 @@ function Header({address,section}: {address: string; section:string}) {
     <button className="search-button" onClick={()=>{setSearch("");dialog.current?.showModal();}}><Search size={19}/><span>Search games, players or cities</span><kbd>Ctrl K</kbd></button>
     <div className="header-profile">
       <Link className="privacy-badge" href="/app/privacy"><span><ShieldCheck size={23}/></span><div><strong>Built with Zama</strong><small>{section==="match"&&!address ? "Privacy info" : CONTRACT&&address?"Sepolia connected":CONTRACT?"Sepolia available":"Practice available"}</small></div></Link>
-      <Link className="profile-link" href="/app/settings"><div><small>Play as</small><strong>{address?"Wallet player":"Guest player"}</strong></div><span className="avatar">{address?"W":"G"}</span><ChevronDown size={15}/></Link>
+      <Link className="profile-link" href="/app/profile" aria-label="Player Profile"><div><small>Play as</small><strong>{address?"Wallet player":"Guest player"}</strong></div><span className="avatar">{address?"W":"G"}</span><ChevronDown size={15}/></Link>
     </div>
     <dialog ref={dialog} className="search-dialog" onClick={event=>{if (event.target===dialog.current) dialog.current.close();}}>
       <div className="search-dialog-bar"><Search size={20}/><input autoFocus aria-label="Search MOGUL" placeholder="Search MOGUL" value={search} onChange={e=>setSearch(e.target.value)}/><button type="button" aria-label="Close search" className="icon-button" onClick={()=>dialog.current?.close()}><X size={19}/></button></div>
@@ -99,7 +100,7 @@ function SettingsPage({walletState}: {walletState:ReturnType<typeof useWallet>})
   return <main id="main" className="inner"><Heading title="Settings" description="Manage the wallet for your online matches."/>
     <section className="card panel settings-panel"><h2>Wallet</h2><WalletSetup walletState={walletState}/></section>
     <section className="card panel play-heading settings-panel"><h2>Explore MOGUL</h2>
-      <div className="actions">{[["community","Community"],["competitive","Competitive Arena"],["economy","City Economy"],["auctions","Auction House"],["bank","Private Banking"],["privacy","Privacy Center"]].map(([path,label])=><Link key={path} href={page(path)} className="button secondary">{label}</Link>)}</div>
+      <div className="actions">{[["profile","Player Profile"],["community","Community"],["competitive","Competitive Arena"],["economy","City Economy"],["auctions","Auction House"],["bank","Private Banking"],["privacy","Privacy Center"]].map(([path,label])=><Link key={path} href={page(path)} className="button secondary">{label}</Link>)}</div>
     </section>
   </main>;
 }
@@ -156,6 +157,7 @@ export function Launcher({section}: {section:string}) {
   const [room,setRoom] = useState<bigint|null>(null);
   const [explicit,setExplicit] = useState<bigint|null>(null);
   const [quick,setQuick] = useState<RoomMode>("");
+  const [requestedProfile,setRequestedProfile]=useState<string|null>(null);
   const [bracket,setBracket]=useState<bigint|null>(null);
   const [newRoomMode,setNewRoomMode]=useState<RoomMode>("");
   const [practicePortfolio,setPracticePortfolio]=useState(false);
@@ -168,6 +170,7 @@ export function Launcher({section}: {section:string}) {
     setExplicit(queryRoom);
     setNewRoomMode(params.get("cities")==="1"?"cities":params.get("market")==="1"?"market":params.get("lending")==="1"?"lending":CITY_CONTRACT?"cities":"");
     setBracket(readRoom(params.get("bracket")));
+    setRequestedProfile(params.get("wallet"));
     setPracticePortfolio(params.get("view")==="practice");
     const explicitMode=queryRoomMode(params);
     try {
@@ -195,6 +198,7 @@ export function Launcher({section}: {section:string}) {
   else if (section==="guide") content=<Guide/>;
   else if (section==="settings") content=<SettingsPage walletState={walletState}/>;
   else if (!ready) content=<main className="inner" id="main"><p role="status">Loading MOGUL…</p></main>;
+  else if (section==="profile") content=<Profile requested={requestedProfile} walletState={walletState}/>;
   else if (section==="empire") content=<Empire match={match} room={room} explicit={explicit} quick={quick} view={practicePortfolio||!CONTRACT?"practice":"live"} walletState={walletState}/>;
   else if (online) content=<Online key={`${section}/${explicit || room}/${onlineMode}`} quick={onlineMode} section={section} walletState={walletState} roomId={section==="lobby"?explicit:explicit || room} startTile={startTile}/>;
   else if (section==="match") content=<Practice key={startTile??"default"} initial={match} onSave={onSave} startTile={startTile}/>;

@@ -9,7 +9,7 @@
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "compile": "hardhat compile && node scripts/export-abi.cjs",
-    "test": "node --experimental-strip-types --test tests/practice.test.mts && hardhat test",
+    "test": "node --experimental-strip-types --test tests/*.test.mts && hardhat test",
     "test:contracts": "hardhat test",
     "deploy:sepolia": "hardhat run scripts/deploy.cjs --network sepolia",
     "serve": "serve out",

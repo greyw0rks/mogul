@@ -87,6 +87,14 @@ New Manhattan features Hudsonfront, Exchange District, Grand Avenue, and East Do
 
 To deploy the multi-city contract, set `MOGUL_DEPLOY_CONTRACT=CityMogul` and run `npm run deploy:sepolia`. Set `NEXT_PUBLIC_MOGUL_CITY_ADDRESS` in the frontend build and `MOGUL_QUICK_CITY_CONTRACT` in the worker. City Lobby rooms use `cities=1`; managed rooms use `quick=5`. Browser practice, ranked matchmaking, and tournaments continue on Emerald City.
 
+### Player profiles and XP
+
+Open [Player Profile](https://mogul-hackathon-preview.vercel.app/app/profile/) from the header and connect your Sepolia wallet. Profiles show XP, level, match record, and links to match results and Sepolia receipts. **Copy Profile Link** shares a public, wallet-specific view.
+
+Every completed Sepolia match gives seated wallets 100 XP. The winner receives another 150 XP. Every 250 XP advances one level from Level 1. Results enter the profile after two block confirmations, including results from earlier deployments. Players can check progress from any browser with the same wallet or public profile link.
+
+The profile reads indexed public events from the configured MOGUL deployments. Set `NEXT_PUBLIC_MOGUL_PROFILE_START_BLOCK` before rebuilding if a custom deployment requires an earlier scan start.
+
 ### Reproduce the contract deployment
 
 The [Sepolia integration guide](https://docs.zama.org/protocol/solidity-guides/getting-started/quick-start-tutorial/turn_it_into_fhevm) describes the FHEVM network configuration.

@@ -60,6 +60,7 @@ export function walletRoom(address: string): PlayedRoom | null {
 export const ACTIVE_ROOM_MODE_KEY = "mogul-online-room-mode";
 export const ACTIVE_ROOM_KEY = "mogul-online-room";
 const reader = new JsonRpcProvider(RPC, SEPOLIA, { staticNetwork: true });
+export { reader as sepoliaReader };
 const rankedMatchAbi = [...abi,...rankedAbi];
 const tournamentMatchAbi = [...abi,...tournamentAbi];
 const lendingMatchAbi = [...abi,...lendingAbi];
