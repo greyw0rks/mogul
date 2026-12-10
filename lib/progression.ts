@@ -3,8 +3,9 @@ export const WIN_XP = 150;
 export const XP_PER_LEVEL = 250;
 
 export type SeatRecord = { contract:string; room:bigint; seat:number; block:number };
-export type VerifiedResult = { contract:string; room:bigint; winner:number; block:number; index:number; transaction:string };
-const roomKey = ({contract,room}: {contract:string;room:bigint}) => `${contract.toLowerCase()}/${room}`;
+export type MatchEvent = { contract:string; room:bigint; block:number; index:number; transaction:string };
+export type VerifiedResult = MatchEvent & { winner:number };
+export const roomKey = ({contract,room}: {contract:string;room:bigint}) => `${contract.toLowerCase()}/${room}`;
 
 export function xpForResult(won:boolean) {
   return COMPLETION_XP + (won ? WIN_XP : 0);

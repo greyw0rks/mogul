@@ -93,6 +93,8 @@ Open [Player Profile](https://mogul-hackathon-preview.vercel.app/app/profile/) f
 
 Every completed Sepolia match gives seated wallets 100 XP. The winner receives another 150 XP. Every 250 XP advances one level from Level 1. Results enter the profile after two block confirmations, including results from earlier deployments. Players can check progress from any browser with the same wallet or public profile link.
 
+The profile shows three achievements, each with a Sepolia receipt once earned. **First Investment** comes from a verified direct purchase. **Auction Winner** comes from the first settled sealed auction the wallet wins. **Match Winner** comes from the first confirmed match win. Purchase and auction badges can unlock before the match ends.
+
 The profile reads indexed public events from the configured MOGUL deployments. Set `NEXT_PUBLIC_MOGUL_PROFILE_START_BLOCK` before rebuilding if a custom deployment requires an earlier scan start.
 
 ### Reproduce the contract deployment

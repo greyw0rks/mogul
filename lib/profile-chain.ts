@@ -1,11 +1,14 @@
 import { getAddress, Interface, toBeHex, zeroPadValue, type Filter, type Log } from "ethers";
 import { roomContract, roomQuery, sepoliaReader, type RoomMode } from "./chain";
 import abi from "./mogul.abi.json";
-import { progression, type SeatRecord } from "./progression";
+import { verifiedAchievements, type PropertyEvent } from "./achievements";
+import { progression, type SeatRecord, type VerifiedResult } from "./progression";
 
 const events = new Interface(abi);
 const joined = events.getEvent("PlayerJoined")!;
-const completed = events.getEvent("MatchCompleted")!;
+const playerActivity = ["MatchCompleted","AuctionClosed","AffordabilityResolved","Acquired"]
+  .map(name => events.getEvent(name)!.topicHash);
+const purchaseJob = 2n; // Mogul.Job.Purchase
 const configuredStart = Number(process.env.NEXT_PUBLIC_MOGUL_PROFILE_START_BLOCK);
 const historyStart = Number.isSafeInteger(configuredStart) && configuredStart>0 ? configuredStart : 12303670;
 const blockRange = 5000;
@@ -50,23 +53,33 @@ export async function readProfile(wallet:string) {
       seat:Number(events.decodeEventLog(joined,log.data,log.topics).seat),block:log.blockNumber});
     byContract.set(contract,seats);
   }
-  const resultLogs:Log[] = [];
+  const results:VerifiedResult[] = [];
+  const propertyEvents:PropertyEvent[] = [];
   for (const [address,seats] of byContract) {
-    // Scope result lookup to rooms this wallet joined. A room ID is local to its deployment.
+    // Scope activity to rooms this wallet joined. A room ID is local to its deployment.
     for (let offset=0; offset<seats.length; offset+=50) {
       const group = seats.slice(offset,offset+50);
-      resultLogs.push(...await historyLogs({
-        address,topics:[completed.topicHash,group.map(record => toBeHex(record.room,32))]
-      },Math.min(...group.map(record => record.block)),block));
+      const activity = await historyLogs({
+        address,topics:[playerActivity,group.map(record => toBeHex(record.room,32))]
+      },Math.min(...group.map(record => record.block)),block);
+      for (const log of activity) {
+        const event = events.parseLog(log)!;
+        const stamp = {contract:address,room:BigInt(log.topics[1]),block:log.blockNumber,
+          index:log.index,transaction:log.transactionHash};
+        if (event.name==="MatchCompleted") results.push({...stamp,winner:Number(event.args.winner)});
+        if (event.name==="AuctionClosed") propertyEvents.push({...stamp,kind:"auction",seat:Number(event.args.winner)});
+        if (event.name==="Acquired") propertyEvents.push({...stamp,kind:"acquired",seat:Number(event.args.seat)});
+        if (event.name==="AffordabilityResolved"&&event.args.kind===purchaseJob&&event.args.approved) {
+          propertyEvents.push({...stamp,kind:"purchase-approved"});
+        }
+      }
     }
   }
-  const snapshot = progression([...byContract.values()].flat(),resultLogs.map(log => ({
-    contract:log.address.toLowerCase(),room:BigInt(log.topics[1]),
-    winner:Number(events.decodeEventLog(completed,log.data,log.topics).winner),
-    block:log.blockNumber,index:log.index,transaction:log.transactionHash,
-  })));
+  const seats = [...byContract.values()].flat();
+  const snapshot = progression(seats,results);
   return {
     ...snapshot,
+    achievements:verifiedAchievements(seats,propertyEvents,results),
     history:snapshot.history.map(result => {
       const source = deployments.get(result.contract)!;
       return {...result,label:source.label,href:`/app/match?${roomQuery(result.room,source.mode)}`};

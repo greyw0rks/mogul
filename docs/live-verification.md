@@ -111,3 +111,13 @@ The City Lobby also created [a Neo Tokyo room](https://mogul-hackathon-preview.v
 The mobile public profile found the original Classic win and linked to its verified Zama scoring receipt. The profile also loaded earlier Ranked and Tournament results. Wallet switching, the public share link, and a reload returned the same totals for each wallet.
 
 Four dedicated test wallets started [ranked room 2](https://mogul-hackathon-preview.vercel.app/app/match/?room=2&ranked=1). The room contributed zero XP while in progress. A contract-validated concession completed the result in block 12308766. The browser check compared live logs at a block cutoff before completion, then lifted that cutoff. Both open profiles updated automatically to the confirmed result. The winner moved from 500 XP at Level 3 to 750 XP at Level 4, and the other tested wallet gained 100 XP. [Winner’s profile](https://mogul-hackathon-preview.vercel.app/app/profile/?wallet=0x37855e9d3e40a9C10f6555BB752e41d375c6cEE5) · [Sepolia result receipt](https://sepolia.etherscan.io/tx/0xadd59fde08de58f25fcd0606abad49bb48b3c7b17687094f7455b31739687d07)
+
+## Verified player achievements
+
+The production browser check matched each badge to its earliest qualifying Sepolia receipt. A read cutoff at block 12304137 left First Investment locked while Auction Winner was already earned. Lifting the cutoff let the open profile unlock First Investment on its next refresh. The confirmed badges persisted after reload. The mobile profile showed the original match winner’s badge and a wallet with no qualifying actions showed all three badges locked.
+
+| Badge | Profile | Verified Sepolia receipt |
+| --- | --- | --- |
+| First Investment | [Test buyer](https://mogul-hackathon-preview.vercel.app/app/profile/?wallet=0xADd56d4C9F82D567f2966e045e0b820E2D3Ba3e9) | [Direct property purchase](https://sepolia.etherscan.io/tx/0xeada871a45c1378d270a7052b4665931a6c16148429a93fd3c289c21c27cd9aa) |
+| Auction Winner | [Test auction winner](https://mogul-hackathon-preview.vercel.app/app/profile/?wallet=0xADd56d4C9F82D567f2966e045e0b820E2D3Ba3e9) | [Sealed auction settlement](https://sepolia.etherscan.io/tx/0x000465e0a3ceb00b9e8dcae4df533bd93ca1e49b4eb8b718116950bb4d27b6ab) |
+| Match Winner | [Test match winner](https://mogul-hackathon-preview.vercel.app/app/profile/?wallet=0xE57d43683D9d2ED42ADBcC92FC3F1Da84d872080) | [Match result](https://sepolia.etherscan.io/tx/0xf331c0e237d325702594441714fafeb02a9c5b916106ba8fbd56bee3711fc558) |

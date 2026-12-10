@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, CircleUserRound, Copy, ExternalLink, ShieldCheck, Star } from "lucide-react";
+import { ArrowRight, Building2, CircleUserRound, Copy, ExternalLink, Gavel, ShieldCheck, Star, Trophy } from "lucide-react";
 import { useEffect, useState } from "react";
+import { ACHIEVEMENTS } from "../lib/achievements";
 import { shortAddress } from "../lib/chain";
 import { profileAddress, profilesAvailable, profileUrl, readProfile } from "../lib/profile-chain";
 import { COMPLETION_XP, WIN_XP, XP_PER_LEVEL } from "../lib/progression";
@@ -11,6 +12,7 @@ import { WalletSetup, type WalletContext } from "./WalletSetup";
 const number = new Intl.NumberFormat("en-US");
 const explorer = "https://sepolia.etherscan.io";
 const historyPageSize = 10;
+const achievementIcons = {purchase:Building2,auction:Gavel,match:Trophy};
 
 function WalletProfile({address,own}: {address:string;own:boolean}) {
   const [data,setData] = useState<Awaited<ReturnType<typeof readProfile>>|null>(null);
@@ -66,7 +68,7 @@ function WalletProfile({address,own}: {address:string;own:boolean}) {
         </div>
       </div>
       {failed&&<div className="actions">
-        <p role="status">{data?"Showing the last confirmed XP while Sepolia reconnects.":"Couldn’t read Sepolia results."}</p>
+        <p role="status">{data?"Showing the last confirmed profile while Sepolia reconnects.":"Couldn’t read Sepolia results."}</p>
         <button className="button secondary" onClick={()=>setCheck(previous=>previous+1)}>Retry</button>
       </div>}
       {!data&&!failed&&<p role="status">Checking verified Sepolia results…</p>}
@@ -85,6 +87,22 @@ function WalletProfile({address,own}: {address:string;own:boolean}) {
       </div>}
       <p className="player-profile-rule">Earn {COMPLETION_XP} XP for a completed Sepolia match and {WIN_XP} bonus XP for a win. Each level takes {XP_PER_LEVEL} XP.</p>
     </section>
+
+    {data&&<section className="card panel play-heading" aria-labelledby="achievements-title">
+      <div className="achievement-heading"><h2 id="achievements-title">Achievements</h2>
+        <span className="pill">{Object.keys(data.achievements).length} of {ACHIEVEMENTS.length} earned</span></div>
+      <ul className="achievement-grid">{ACHIEVEMENTS.map(({id,name,description})=>{
+        const proof = data.achievements[id];
+        const Icon = achievementIcons[id];
+        return <li key={id} className="achievement-badge" data-earned={Boolean(proof)}>
+          <div className="achievement-badge-top"><span className="achievement-badge-icon"><Icon aria-hidden size={20}/></span>
+            <span className="pill">{proof?"Earned":"Locked"}</span></div>
+          <h3>{name}</h3><p>{description}</p>
+          {proof&&<a href={`${explorer}/tx/${proof.transaction}`} target="_blank" rel="noreferrer"
+            aria-label={`View Sepolia receipt for ${name}`}>View receipt <ExternalLink aria-hidden size={13}/></a>}
+        </li>;
+      })}</ul>
+    </section>}
 
     {data&&<section className="card panel play-heading">
       <h2>Verified Match History</h2>

@@ -73,3 +73,5 @@ The Quick Play worker routes requests using the deployed contract address and re
 The profile reads wallet-indexed `PlayerJoined` events and corresponding `MatchCompleted` events from the configured Sepolia deployments. It uses one block-height cutoff with two confirmations. A result is paired with its indexed seat and deduplicated by contract address and room ID. Match history links to the completion receipt. There is no profile data in browser storage and no XP claim transaction.
 
 The XP calculation uses only public membership and outcomes. Zama balances, loan balances, sealed bids and offer prices stay under the match contract’s existing access rules.
+
+Achievements reuse the profile’s confirmed block cutoff and membership indexed by deployment and room. First Investment pairs a successful purchase approval with the corresponding property award in the same receipt. Auction Winner and Match Winner use the winner seat from the contract’s settlement or completion event. Each badge links to the earliest qualifying transaction across configured deployments.
