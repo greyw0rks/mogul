@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, BookOpen, Building2, ChevronDown, Dice5, Gamepad2, Gavel, Handshake, House, Landmark, LockKeyhole, LogOut, Search, Settings, ShieldCheck, TrendingUp, Trophy, UsersRound, X } from "lucide-react";
+import { LendingEntry } from "./LoanPanel";
 import { Tournament } from "./Tournament";
 import { Ranked, RankedEntry } from "./Ranked";
 import { Empire } from "./Empire";
@@ -13,7 +14,7 @@ import { Online, useWallet } from "./Online";
 import { QuickPlayLaunch } from "./QuickPlay";
 import { Practice } from "./Practice";
 import { cash, TILES } from "../lib/board";
-import { ACTIVE_ROOM_KEY, ACTIVE_ROOM_MODE_KEY, CONTRACT, queryRoomMode, readRoomMode, readRoom, roomQuery, type RoomMode } from "../lib/chain";
+import { ACTIVE_ROOM_KEY, ACTIVE_ROOM_MODE_KEY, CONTRACT, LENDING_CONTRACT, queryRoomMode, readRoomMode, readRoom, roomQuery, type RoomMode } from "../lib/chain";
 import { readPractice, type Match } from "../lib/practice";
 
 const destinations = [
@@ -74,7 +75,7 @@ function Play({match,room,quick,walletState}: {match:Match|null;room:bigint|null
     <div className="screen-grid play-heading">
       <RankedEntry/>
       <article className="card play-card"><img src="/art/city.webp" alt="Emerald City"/><div><span className="pill">Classic · Practice</span><h2>Play against AI</h2><p>Learn the board with three rivals. Your practice match is saved in this browser.</p><Link className="button primary" href="/app/match">{match?.phase==="complete"?"View Practice Result":match?"Resume Practice":"Start Practice"} <ArrowRight size={17}/></Link></div></article>
-      <article className="card play-card"><img src="/art/corporate.webp" alt="City skyscrapers"/><div><span className="pill">Classic · Sepolia</span><h2>Play with friends</h2><p>Invite three wallets to a contract-enforced match. The economy uses Zama encryption.</p><Link className="button primary" href={room?`/app/lobby?${roomQuery(room,quick)}`:"/app/lobby"}>{room?"Resume Online Room":"Open Online Lobby"} <ArrowRight size={17}/></Link></div></article>
+      <article className="card play-card"><img src="/art/corporate.webp" alt="City skyscrapers"/><div><span className="pill">Classic · Sepolia</span><h2>Play with friends</h2><p>Invite three wallets to a contract-enforced match. The economy uses Zama encryption.</p><Link className="button primary" href={room?`/app/lobby?${roomQuery(room,quick)}`:"/app/lobby"}>{room?"Resume Online Room":"Open Online Lobby"} <ArrowRight size={17}/></Link>{LENDING_CONTRACT&&<Link className="button secondary" href="/app/lobby?lending=1">Open Lending Lobby</Link>}</div></article>
     </div>
     <div className="section-header play-heading"><h2>Planned modes</h2></div>
     <div className="mode-grid planned">{modes.filter(mode=>!mode.supported).map(({name,detail,art,icon:Icon})=><article className="mode-card" key={name}><img src={`/art/${art}.webp`} alt=""/><div><Icon size={20}/><span><strong>{name}</strong><small>{detail}</small></span></div></article>)}</div>
@@ -126,7 +127,7 @@ function SideScreen({section,match}: {section:string;match:Match|null}) {
     <div className="screen-grid"><section className="card panel vault-mini"><div className="eyeline"><LockKeyhole size={17}/> Practice Vault</div><strong>{match&&visible?cash(match.players[0].cash):"••••••"}</strong>
       <p>{match?"Your local practice balance.":"Start a practice match to open this vault."}</p>
       {match ? <button className="button primary" onClick={()=>setVisible(v=>!v)}>{visible?"Hide Balance":"Show Balance"}</button>:<Link href="/app/match" className="button primary">Start Practice</Link>}
-    </section><section className="card panel"><h2>Sepolia Vault</h2><p>Join an online match to request wallet-authorized access to your encrypted balance.</p><Link href="/app/lobby" className="button secondary">Find a Room</Link></section></div>
+    </section><section className="card panel"><h2>Sepolia Vault</h2><p>Join an online match to request wallet-authorized access to your encrypted balance.</p><Link href="/app/lobby" className="button secondary">Find a Room</Link></section>{LENDING_CONTRACT&&<LendingEntry/>}</div>
   </main>;
   if (section==="auctions" || section==="empire/deals") {
     const auctions = section==="auctions";
@@ -156,6 +157,7 @@ export function Launcher({section}: {section:string}) {
   const [explicit,setExplicit] = useState<bigint|null>(null);
   const [quick,setQuick] = useState<RoomMode>("");
   const [bracket,setBracket]=useState<bigint|null>(null);
+  const [newLendingRoom,setNewLendingRoom]=useState(false);
   const [practicePortfolio,setPracticePortfolio]=useState(false);
   const [startTile,setStartTile] = useState<number | undefined>(undefined);
   const walletState = useWallet();
@@ -164,6 +166,7 @@ export function Launcher({section}: {section:string}) {
     const queryRoom = readRoom(params.get("room"));
     setMatch(readPractice());
     setExplicit(queryRoom);
+    setNewLendingRoom(params.get("lending")==="1");
     setBracket(readRoom(params.get("bracket")));
     setPracticePortfolio(params.get("view")==="practice");
     const explicitMode=queryRoomMode(params);
@@ -182,6 +185,7 @@ export function Launcher({section}: {section:string}) {
 
   const matchFeature = ["bank","auctions","empire/deals"].includes(section);
   const online = section==="lobby" || section==="match" && !!explicit || matchFeature && !!room;
+  const onlineMode=section==="lobby"&&!explicit?newLendingRoom?"lending":"":quick;
   let content;
   if (section==="home") content=<Dashboard match={match}/>;
   else if (section==="tournaments"&&ready) content=<Tournament key={String(bracket)} requested={bracket} walletState={walletState}/>;
@@ -192,7 +196,7 @@ export function Launcher({section}: {section:string}) {
   else if (section==="settings") content=<SettingsPage walletState={walletState}/>;
   else if (!ready) content=<main className="inner" id="main"><p role="status">Loading MOGUL…</p></main>;
   else if (section==="empire") content=<Empire match={match} room={room} explicit={explicit} quick={quick} view={practicePortfolio||!CONTRACT?"practice":"live"} walletState={walletState}/>;
-  else if (online) content=<Online key={`${section}/${explicit || room}/${quick}`} quick={section!=="lobby"||explicit?quick:""} section={section} walletState={walletState} roomId={section==="lobby"?explicit:explicit || room} startTile={startTile}/>;
+  else if (online) content=<Online key={`${section}/${explicit || room}/${onlineMode}`} quick={onlineMode} section={section} walletState={walletState} roomId={section==="lobby"?explicit:explicit || room} startTile={startTile}/>;
   else if (section==="match") content=<Practice key={startTile??"default"} initial={match} onSave={onSave} startTile={startTile}/>;
   else content=<SideScreen section={section} match={match}/>;
   return <div className={section==="home"?"shell home-shell":"shell"}><Suspense fallback={null}><MatchQuery sync={sync}/></Suspense><a href="#main" className="skip">Skip to content</a><Rail section={section}/><div className="shell-content"><Header address={walletState.address} section={section}/>{content}</div></div>;

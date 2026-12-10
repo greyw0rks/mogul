@@ -42,6 +42,12 @@ The browser encrypts the bid and generates an input proof. The contract checks r
 
 The seller offers one property for a confidential cash price. The contract shares access to the asking price with the buyer and seller. Acceptance verifies the recipient, ownership and expiry. The match prevents concurrent balance and asset mutations during proof resolution, then executes the cash transfer and ownership change atomically. If payment is unaffordable, the offer closes. Counterparties, property, timing and outcomes are public chain metadata.
 
+## Property-backed loans
+
+The lending deployment accepts Zama-encrypted principal and payment inputs. The contract keeps each debt in an encrypted uint32 authorized for the borrower. A verified request credits cash and pledges the property in the same transaction. A verified repayment reduces cash and debt together and releases the property on payoff. A repayment exceeding debt or available cash leaves both values unchanged.
+
+Collateral stays in the borrower's estate and is excluded from private sales until payoff. Bankruptcy releases the property with the rest of the estate and closes its loan. Scoring subtracts the remaining encrypted debt before ranking net worth. The collateral property, transaction activity, approval and payoff are public signals. Loan amounts and outstanding balances require borrower authorization.
+
 ## Limits and verification
 
 The Hardhat suite covers private balance and trade ACLs, replay protection, deterministic ties, timeout progression, sealed reserves and winning-seat publication. It asserts the documented devnet budgets of 20 million aggregate and 5 million sequential HCU per tested transaction. Live budgets and latency require Sepolia measurement. [Zama HCU guide](https://docs.zama.org/protocol/solidity-guides/development-guide/hcu)

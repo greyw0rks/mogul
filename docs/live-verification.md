@@ -69,3 +69,16 @@ Eight funded test wallets filled Cup #1. The eighth sign-up opened two four-play
 | First semifinal records its winner | [Semifinal A transaction](https://sepolia.etherscan.io/tx/0xb8bca2a183696a9e1c0572167e9fd53583f018ea4e17153829241741f6970561) |
 | Second semifinal opens the final | [Semifinal B transaction](https://sepolia.etherscan.io/tx/0x85d5b5a45f7fd14aee77b4e33900c06e467cf956502cdeec79119a6292866eb8) |
 | Final records the champion and opens Cup #2 | [Championship transaction](https://sepolia.etherscan.io/tx/0xc76975c8b3ec6ab5bacec6badc9df25e0156ab1fd82f107100822525bc456766) |
+
+## Encrypted lending on Sepolia
+
+Four funded test wallets filled a lending room. A buyer acquired a property, pledged it from the hosted Private Vault, and revealed the encrypted debt with the borrower's wallet authorization. A different wallet and a public decryption request could not open the debt. The same browser submitted a partial repayment and a full payoff. The property stayed pledged after the partial payment and became tradeable after payoff. Local FHEVM tests also check over-limit requests, held collateral against preexisting offers, and the encrypted scoring deduction. [Lending Lobby](https://mogul-hackathon-preview.vercel.app/app/lobby/?lending=1) · [Test room](https://mogul-hackathon-preview.vercel.app/app/bank/?room=1&lending=1)
+
+| Step | Evidence |
+| --- | --- |
+| Deploy the lending game | [LendingMogul on Sepolia](https://sepolia.etherscan.io/address/0x625c91Fc03f5FAdcEed726079C18bb897C86e499) |
+| Credit a loan and lock the collateral | [Loan settlement](https://sepolia.etherscan.io/tx/0x273388e27c617440c6424bcee9504f7d92a1b98af49db95ead57f09193717923) |
+| Reduce debt and keep the property pledged | [Partial repayment settlement](https://sepolia.etherscan.io/tx/0x588799b3b879ccf6bcededb6d58e7478b7dd44bac5adf0665b54822bfb51130e) |
+| Clear debt and release the property | [Full payoff settlement](https://sepolia.etherscan.io/tx/0xe178007411f171cc307bbe71793462aab51683228c87868370467d6ff009e257) |
+
+A separate hosted Quick Play test used the lending contract, seated three Otari-profiled bots through the worker, held the human turn, and opened the lending controls in the Vault. [Quick Play lending room](https://mogul-hackathon-preview.vercel.app/app/match/?room=2&quick=3) · [Room creation transaction](https://sepolia.etherscan.io/tx/0xd377e668684733f4ce20c37113a079123ed3a365add5af4649fab2ee44e7b634)

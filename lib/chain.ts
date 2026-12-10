@@ -2,6 +2,7 @@ import { BrowserProvider, Contract, JsonRpcProvider, Interface, hexlify, isAddre
 import abi from "./mogul.abi.json";
 import rankedAbi from "./ranked.abi.json";
 import tournamentAbi from "./tournament.abi.json";
+import lendingAbi from "./lending.abi.json";
 
 export const SEPOLIA = 11155111;
 export const RPC = process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || "https://ethereum-sepolia-rpc.publicnode.com";
@@ -15,15 +16,17 @@ const rankedBundled = process.env.NEXT_PUBLIC_MOGUL_RANKED_ADDRESS || "";
 export const RANKED_CONTRACT = isAddress(rankedBundled) && rankedBundled !== ZeroAddress ? rankedBundled : "";
 const tournamentBundled = process.env.NEXT_PUBLIC_MOGUL_TOURNAMENT_ADDRESS || "";
 export const TOURNAMENT_CONTRACT = isAddress(tournamentBundled) && tournamentBundled !== ZeroAddress ? tournamentBundled : "";
-export type QuickMode = "" | "1" | "2";
-export type RoomMode = QuickMode | "ranked" | "tournament";
-export const roomContract = (mode:RoomMode) => mode==="tournament" ? TOURNAMENT_CONTRACT : mode==="ranked" ? RANKED_CONTRACT : mode==="2" ? QUICK_TIMED_CONTRACT : mode==="1" ? QUICK_WAIT_CONTRACT : CONTRACT;
-export const roomQuery = (id:bigint,mode:RoomMode) => `room=${id}${mode==="tournament"?"&tournament=1":mode==="ranked"?"&ranked=1":mode?`&quick=${mode}`:""}`;
+const lendingBundled = process.env.NEXT_PUBLIC_MOGUL_LENDING_ADDRESS || "";
+export const LENDING_CONTRACT = isAddress(lendingBundled) && lendingBundled !== ZeroAddress ? lendingBundled : "";
+export type QuickMode = "" | "1" | "2" | "3";
+export type RoomMode = QuickMode | "ranked" | "tournament" | "lending";
+export const roomContract = (mode:RoomMode) => mode==="lending" || mode==="3" ? LENDING_CONTRACT : mode==="tournament" ? TOURNAMENT_CONTRACT : mode==="ranked" ? RANKED_CONTRACT : mode==="2" ? QUICK_TIMED_CONTRACT : mode==="1" ? QUICK_WAIT_CONTRACT : CONTRACT;
+export const roomQuery = (id:bigint,mode:RoomMode) => `room=${id}${mode==="lending"?"&lending=1":mode==="tournament"?"&tournament=1":mode==="ranked"?"&ranked=1":mode?`&quick=${mode}`:""}`;
 export function readRoomMode(value:string|null):RoomMode {
-  return value==="ranked" || value==="tournament" ? value : value==="2" ? "2" : value==="1" || value==="quick" ? "1" : "";
+  return value==="ranked" || value==="tournament" || value==="lending" || value==="3" ? value : value==="2" ? "2" : value==="1" || value==="quick" ? "1" : "";
 }
 export function queryRoomMode(params:{get(name:string):string|null}):RoomMode {
-  return readRoomMode(params.get("tournament")==="1"?"tournament":params.get("ranked")==="1"?"ranked":params.get("quick"));
+  return readRoomMode(params.get("lending")==="1"?"lending":params.get("tournament")==="1"?"tournament":params.get("ranked")==="1"?"ranked":params.get("quick"));
 }
 type PlayedRoom = { id:bigint; mode:RoomMode };
 export function rememberRoom(address: string, id: bigint, mode:RoomMode) {
@@ -50,7 +53,8 @@ export const ACTIVE_ROOM_KEY = "mogul-online-room";
 const reader = new JsonRpcProvider(RPC, SEPOLIA, { staticNetwork: true });
 const rankedMatchAbi = [...abi,...rankedAbi];
 const tournamentMatchAbi = [...abi,...tournamentAbi];
-const matchAbi = (target:string) => target===TOURNAMENT_CONTRACT ? tournamentMatchAbi : target===RANKED_CONTRACT ? rankedMatchAbi : abi;
+const lendingMatchAbi = [...abi,...lendingAbi];
+const matchAbi = (target:string) => target===LENDING_CONTRACT ? lendingMatchAbi : target===TOURNAMENT_CONTRACT ? tournamentMatchAbi : target===RANKED_CONTRACT ? rankedMatchAbi : abi;
 
 type Wallet = Eip1193Provider & { on?: (event: string, listener: () => void) => void; removeListener?: (event: string, listener: () => void) => void };
 export const wallet = () => (window as Window & {ethereum?:Wallet}).ethereum;
@@ -103,12 +107,13 @@ export async function writeAt(target: string, name: string, ...args: unknown[]):
   const contract = new Contract(target,matchAbi(target),await provider.getSigner());
   const action = contract.getFunction(name);
   const startsRooms = target===TOURNAMENT_CONTRACT && ["signUpTournament","concedeTournament","resolve","endTurn"].includes(name);
+  const lendingProof=target===LENDING_CONTRACT && ["borrow","repayLoan","resolve"].includes(name);
   let gasLimit:bigint|undefined;
-  if (startsRooms) {
+  if (startsRooms||lendingProof) {
     const estimated=await action.estimateGas(...args);
     // Another sign-up or semifinal can confirm before this transaction is mined.
     // Budget for the room initialization that may follow the ordinary action.
-    const reserve=name==="signUpTournament"?4_000_000n:1_500_000n;
+    const reserve=lendingProof?300_000n:name==="signUpTournament"?4_000_000n:1_500_000n;
     gasLimit=estimated+reserve;
   }
   const receipt = await (await action(...args,...(gasLimit?[{gasLimit}]:[]))).wait();
@@ -124,7 +129,7 @@ export async function connectedAddress() {
 
 export async function findRecentRoom(address: string): Promise<PlayedRoom|null> {
   const modes: RoomMode[]=["","1","2","ranked","tournament"];
-  const contracts=modes.map(mode=>({mode,target:roomContract(mode)})).filter(entry=>entry.target);
+  const contracts=[...modes,"lending" as const].map(mode=>({mode,target:roomContract(mode)})).filter(entry=>entry.target);
   if (!contracts.length) return null;
   const event=new Interface(abi).getEvent("PlayerJoined");
   if (!event) throw new Error("Room membership events are unavailable.");
@@ -137,7 +142,13 @@ export async function findRecentRoom(address: string): Promise<PlayedRoom|null> 
   })));
   const latest=results.flat().sort((a,b)=>b.blockNumber-a.blockNumber||b.index-a.index)[0];
   const entry=latest&&contracts.find(item=>item.target.toLowerCase()===latest.address.toLowerCase());
-  return entry ? {id:BigInt(latest.topics[1]),mode:entry.mode}:null;
+  if (!entry) return null;
+  const id=BigInt(latest.topics[1]);
+  if (entry.mode==="lending") {
+    const bots=await chainContract(entry.target).quickMatchBots(id);
+    return {id,mode:bots[0]===ZeroAddress?"lending":"3"};
+  }
+  return {id,mode:entry.mode};
 }
 
 async function setupRelayer() {
@@ -217,12 +228,13 @@ export async function fetchRoom(id: bigint, address: string, dealPage: number | 
   const phase = Number(view.phase);
   const players = Array.from(view.players) as string[];
   const seat = address ? players.findIndex(p=>p.toLowerCase()===address.toLowerCase()) : -1;
-  const [auction, triedPurchase, score, ids, ownHandle] = await Promise.all([
+  const [auction, triedPurchase, score, ids, ownHandle, loan] = await Promise.all([
     phase===4 ? contract.viewAuction(id,at) : null,
     phase===2 ? contract.purchaseAttempted(id,at) : false,
     phase===5 ? contract.scoringProgress(id,at) : 0,
     dealPage===null ? [] : contract.recentDeals(id,dealPage,at),
-    seat<0 ? undefined : contract.viewBalance(id,seat+1,at) as Promise<string>
+    seat<0 ? undefined : contract.viewBalance(id,seat+1,at) as Promise<string>,
+    seat>=0 && target===LENDING_CONTRACT ? contract.viewLoan(id,seat+1,{...at,from:address}):null
   ]);
   const balanceHandles = players.map((_,i)=>i===seat ? ownHandle : undefined);
   const deals = await Promise.all((Array.from(ids) as bigint[]).map(async dealId => {
@@ -237,7 +249,9 @@ export async function fetchRoom(id: bigint, address: string, dealPage: number | 
     deadline:Number(view.deadline), job:Number(job.kind), jobHandle:job.handle as string,
     auction:{tile:Number(auction?.tile ?? 0), mask:Number(auction?.submittedMask ?? 0), resolved:Boolean(auction?.resolved),
       winner:Number(auction?.winner ?? 0)-1, refunds:Number(auction?.refundCursor ?? 0)},
-    triedPurchase:Boolean(triedPurchase), score:Number(score), deals, balanceHandles, tournamentId:(tournament?.bracket??0n) as bigint
+    triedPurchase:Boolean(triedPurchase), score:Number(score), deals, balanceHandles,
+    loan:loan?{tile:Number(loan.collateral)-1,handle:loan.outstanding as string,status:Number(loan.status)}:null,
+    tournamentId:(tournament?.bracket??0n) as bigint
   };
 }
 export async function readTournament(requested:bigint|null) {

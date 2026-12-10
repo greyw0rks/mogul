@@ -63,6 +63,14 @@ Open **My Empire** from the match navigation, or visit [My Empire](https://mogul
 
 Open **Play** in a browser with a wallet extension or a mobile wallet's browser. The guided flow links to the [MetaMask installer](https://metamask.com/download) and the [Google Cloud Sepolia faucet](https://cloud.google.com/application/web3/faucet/ethereum/sepolia). A faucet can require sign-in or limit claims. Use the [Ethereum Sepolia faucet list](https://ethereum.org/developers/docs/networks/#sepolia) for alternatives.
 
+### Borrow against a property
+
+Start a new Quick Play match from [Play](https://mogul-hackathon-preview.vercel.app/app/play/) or create a four-wallet match in the [Lending Lobby](https://mogul-hackathon-preview.vercel.app/app/lobby/?lending=1). Buy a property, open **Private Vault**, and choose that property as collateral during your turn. You can borrow up to half its base purchase price in Mogul Cash at zero interest. There is one outstanding loan per player per match.
+
+The Vault keeps the debt masked until you authorize **Reveal Loan Balance**. Submit a whole amount for partial repayment or choose **Use Full Balance** after revealing it. Successful payments reduce cash and debt together. Full payoff unlocks the collateral. A pledged property still earns rent, and debt reduces net worth at scoring. In timed Quick Play, banking is available before you start your turn clock. In a four-wallet lending room, use **Verify Result** to settle each request.
+
+To deploy the lending contract, set `MOGUL_DEPLOY_CONTRACT=LendingMogul` and run `npm run deploy:sepolia`. Publish its address as `NEXT_PUBLIC_MOGUL_LENDING_ADDRESS` in the frontend build and `MOGUL_QUICK_LENDING_CONTRACT` for the Quick Play worker. Lending room links use `quick=3` or `lending=1`.
+
 ### Reproduce the contract deployment
 
 The [Sepolia integration guide](https://docs.zama.org/protocol/solidity-guides/getting-started/quick-start-tutorial/turn_it_into_fhevm) describes the FHEVM network configuration.

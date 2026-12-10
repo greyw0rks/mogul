@@ -457,3 +457,11 @@ form .button.full { justify-self:stretch; }
   .tournament-connector { display:none; }
   .tournament-final { width:100%; }
 }
+
+.loan-amount-row { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+.loan-amount-row strong,.loan-amount-row small { display:block; }
+.loan-amount-row strong { color:var(--primary-dark); font-size:25px; }
+.loan-amount-row p { margin:5px 0 0; }
+.loan-form { display:grid; gap:7px; }
+.loan-form small { color:var(--muted); }
+.loan-form .actions { margin-top:4px; }

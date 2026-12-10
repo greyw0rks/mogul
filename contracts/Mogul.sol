@@ -6,7 +6,7 @@ import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 
 contract Mogul is ZamaEthereumConfig {
     enum Phase { Lobby, Roll, Buy, Manage, Auction, Scoring, Complete }
-    enum Job { None, Dice, Purchase, Rent, Upgrade, Auction, Trade, Victory }
+    enum Job { None, Dice, Purchase, Rent, Upgrade, Auction, Trade, Victory, LoanOpen, LoanRepay }
 
     uint8 public constant ROUNDS = 8;
     uint32 public constant START_CASH = 3500;
@@ -303,6 +303,7 @@ contract Mogul is ZamaEthereumConfig {
         uint8 seller = _seat(game, msg.sender);
         if (seller == 0 || buyer == 0 || buyer > 4 || buyer == seller || tile >= 24 || game.owners[tile] != seller ||
             game.bankrupt[buyer - 1] || game.phase < Phase.Roll || game.phase >= Phase.Scoring) revert InvalidAction();
+        if (!_canTrade(id, tile, seller)) revert InvalidAction();
         euint32 price = _readInput(input, proof);
         FHE.allowThis(price);
         FHE.allow(price, msg.sender);
@@ -329,7 +330,8 @@ contract Mogul is ZamaEthereumConfig {
         Match storage game = _game(deal.gameId);
         if (game.players[deal.buyer - 1] != msg.sender) revert Forbidden();
         if (game.phase != Phase.Manage || game.pending.kind != Job.None || game.bankrupt[deal.buyer - 1] ||
-            game.owners[deal.tile] != deal.seller || block.timestamp > game.deadline) revert InvalidAction();
+            game.owners[deal.tile] != deal.seller || block.timestamp > game.deadline ||
+            !_canTrade(deal.gameId, deal.tile, deal.seller)) revert InvalidAction();
         deal.state = DealState.Settling;
         ebool affordable = FHE.and(FHE.gt(deal.price, 0), FHE.ge(game.balances[deal.buyer - 1], deal.price));
         FHE.makePubliclyDecryptable(affordable);
@@ -352,7 +354,7 @@ contract Mogul is ZamaEthereumConfig {
             uint32 price = tilePrice(i);
             assetValue += price + (price / 2) * game.levels[i];
         }
-        euint32 score = FHE.add(game.balances[cursor], assetValue);
+        euint32 score = _netWorth(id, game, seat, assetValue);
         euint32 ranked = FHE.add(FHE.shl(score, 3), uint32(5 - seat));
         game.bestScore = FHE.max(game.bestScore, ranked);
         FHE.allowThis(game.bestScore);
@@ -367,7 +369,9 @@ contract Mogul is ZamaEthereumConfig {
         FHE.checkSignatures(handles, clear, proof);
         delete game.pending;
 
-        if (work.kind == Job.Dice) {
+        if (work.kind == Job.LoanOpen || work.kind == Job.LoanRepay) {
+            _settleLoan(id, game, work, abi.decode(clear, (uint32)));
+        } else if (work.kind == Job.Dice) {
             uint32 random = abi.decode(clear, (uint32));
             uint16 one = uint16(random);
             uint16 two = uint16(random >> 16);
@@ -401,6 +405,7 @@ contract Mogul is ZamaEthereumConfig {
             _transfer(game, actor, work.recipient, payment);
             if (!approved) {
                 _retire(game, actor);
+                _onBankruptcy(id, actor);
                 emit Bankrupt(id, actor);
             }
         } else if (work.kind == Job.Trade) {
@@ -487,6 +492,20 @@ contract Mogul is ZamaEthereumConfig {
         emit MatchCompleted(id, winner);
     }
 
+    function _canTrade(uint256, uint8, uint8) internal view virtual returns (bool) {
+        return true;
+    }
+
+    function _onBankruptcy(uint256, uint8) internal virtual {}
+
+    function _settleLoan(uint256, Match storage, Pending memory, uint32) internal virtual {
+        revert InvalidAction();
+    }
+
+    function _netWorth(uint256, Match storage game, uint8 seat, uint32 assets) internal virtual returns (euint32) {
+        return FHE.add(game.balances[seat - 1], assets);
+    }
+
     function _check(uint256 id, Match storage game, Job kind, uint8 tile, uint8 recipient, uint32 amount, uint256 offerId) private {
         ebool enough = FHE.ge(game.balances[game.turn], amount);
         FHE.makePubliclyDecryptable(enough);
@@ -499,7 +518,7 @@ contract Mogul is ZamaEthereumConfig {
         _request(id, game, kind, FHE.toBytes32(seatCode), tile, 0, 0, 0);
     }
 
-    function _readInput(externalEuint32 input, bytes calldata proof) private returns (euint32) {
+    function _readInput(externalEuint32 input, bytes calldata proof) internal returns (euint32) {
         bytes32 handle = externalEuint32.unwrap(input);
         if (usedInputs[handle]) revert InvalidAction();
         euint32 value = FHE.fromExternal(input, proof);
@@ -508,13 +527,13 @@ contract Mogul is ZamaEthereumConfig {
     }
 
     function _request(uint256 id, Match storage game, Job kind, bytes32 handle, uint8 tile,
-        uint8 recipient, uint32 amount, uint256 offerId) private
+        uint8 recipient, uint32 amount, uint256 offerId) internal
     {
         game.pending = Pending(kind, handle, tile, recipient, amount, offerId);
         emit ProofRequested(id, kind, handle);
     }
 
-    function _balance(Match storage game, uint8 seat, euint32 value) private {
+    function _balance(Match storage game, uint8 seat, euint32 value) internal {
         game.balances[seat - 1] = value;
         FHE.allowThis(value);
         FHE.allow(value, game.players[seat - 1]);

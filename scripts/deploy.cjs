@@ -4,7 +4,7 @@ async function main() {
   const [signer] = await ethers.getSigners();
   if (!signer) throw new Error("Set DEPLOYER_PRIVATE_KEY to a funded Sepolia deployer.");
   const contract = process.env.MOGUL_DEPLOY_CONTRACT || "Mogul";
-  if (!["Mogul","RankedMogul","TournamentMogul"].includes(contract)) throw new Error("Choose Mogul, RankedMogul or TournamentMogul.");
+  if (!["Mogul","RankedMogul","TournamentMogul","LendingMogul"].includes(contract)) throw new Error("Choose Mogul, RankedMogul, TournamentMogul or LendingMogul.");
   const game = await ethers.deployContract(contract);
   await game.waitForDeployment();
   console.log(JSON.stringify({

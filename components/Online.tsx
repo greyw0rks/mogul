@@ -4,15 +4,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Building2, Copy, Dice5, Gavel, Handshake, Landmark, LockKeyhole, ShieldCheck, Trophy, Wallet } from "lucide-react";
+import { LendingEntry, LoanPanel } from "./LoanPanel";
 import { Board } from "./Board";
 import { CityMusic, HumanTurn, LiveCityNews, TimedHumanTurn } from "./CityMoments";
 import { QuickPlayStatus, useQuickRunner } from "./QuickPlay";
 import { MatchTitle, PropertyPanel } from "./Practice";
 import { cash, COLORS, DISTRICTS, TILES, upgradeCost } from "../lib/board";
-import { roomContract, roomQuery, type RoomMode, chainContract, connectWallet, readWallet, rememberRoom, describe, fetchRoom, readRoom, reveal, seal, shortAddress, verifyRoom, wallet, writeAt, type Room, type WalletStatus } from "../lib/chain";
+import { LENDING_CONTRACT, roomContract, roomQuery, type RoomMode, chainContract, connectWallet, readWallet, rememberRoom, describe, fetchRoom, readRoom, reveal, seal, shortAddress, verifyRoom, wallet, writeAt, type Room, type WalletStatus } from "../lib/chain";
 
 const phases = { LOBBY:0, ROLL:1, BUY:2, MANAGE:3, AUCTION:4, SCORING:5, COMPLETE:6 };
-const jobs = ["", "Dice roll", "Property purchase", "Rent or city dues", "Development", "Auction winner", "Trade settlement", "Match winner"];
+const jobs = ["", "Dice roll", "Property purchase", "Rent or city dues", "Development", "Auction winner", "Trade settlement", "Match winner", "Loan request", "Loan repayment"];
 const dealStates = ["Unknown","Open","Awaiting proof","Settled","Closed"];
 
 export function useWallet() {
@@ -79,12 +80,13 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const target = roomContract(quick);
   const ranked = quick==="ranked";
   const tournament = quick==="tournament";
-  const quickMode = quick==="1" || quick==="2" ? quick : "";
-  const timed = quick==="2";
+  const quickMode = quick==="1" || quick==="2" || quick==="3" ? quick : "";
+  const lending = quick==="3" || quick==="lending";
+  const timed = quick==="2" || quick==="3";
   const held = Boolean(timed && mine && room && room.deadline===Number((1n<<64n)-1n));
   const isLive = Boolean(roomId && target);
   const timedOut = Boolean(room && (timed&&mine?now>=room.deadline:now>room.deadline));
-  const runner = useQuickRunner(ranked||tournament?null:roomId,address,room?.phase,quickMode);
+  const runner = useQuickRunner(ranked||tournament||quick==="lending"?null:roomId,address,room?.phase,quickMode);
   const botAt = (index: number) => runner.team.find(bot=>bot.address.toLowerCase()===room?.players[index]?.toLowerCase());
   const ownerLabel = (index: number) => index === seat ? "You" : botAt(index)?.name??`Player ${index+1}`;
   const url = (route: string) => roomId?`/app/${route}?${roomQuery(roomId,quick)}`:`/app/${route}`;
@@ -153,7 +155,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   function go(value: string) {
     const id = readRoom(value.trim());
     if (!id) {setError("Enter a valid room number.");return;}
-    setError(""); setRoom(null); router.push(`/app/lobby?room=${id}`);
+    setError(""); setRoom(null); router.push(`/app/lobby?${roomQuery(id,quick==="lending"?"lending":"")}`);
   }
   async function create() {
     await perform("Creating room",async()=>{
@@ -179,7 +181,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
     <div className="card panel empty"><ShieldCheck/><h2>Sepolia deployment needed</h2><p>This build has no MOGUL contract address. Practice is ready to play in your browser.</p><Link href="/app/match" className="button primary">Start Practice <ArrowRight size={17}/></Link></div>
   </main>;
   if (!roomId) return <main id="main" className="inner">
-    <MatchTitle label="Sepolia multiplayer"/>
+    <MatchTitle label={lending?"Lending lobby · Sepolia":"Sepolia multiplayer"}/>
     {messages}
     <div className="screen-grid">
       <section className="card panel"><h2>Create a room</h2><p>Invite three other Sepolia wallets. The first turn starts when the fourth player joins.</p>
@@ -194,7 +196,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   if (!room) return <main id="main" className="inner"><MatchTitle label={`Room #${roomId}`}/>{messages}
     {!readError && <p role="status">Loading room…</p>}<Link className="button secondary" href="/app/lobby">Back to Lobby</Link></main>;
 
-  const roomLabel=`${tournament?"Tournament · Sepolia":ranked?"Ranked · Sepolia":"Sepolia"} · Room #${roomId}`;
+  const roomLabel=`${tournament?"Tournament · Sepolia":ranked?"Ranked · Sepolia":lending?"City Lending · Sepolia":"Sepolia"} · Room #${roomId}`;
   const bracketUrl=`/app/tournaments?bracket=${room.tournamentId}`;
   const capacity=tournament&&room.seats===2&&room.phase!==phases.LOBBY?2:4;
   const readyToPlay=room.seats===capacity;
@@ -231,6 +233,18 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
       else { setMaskCash(false); void openHandle(balanceHandle,"Opening vault"); }
     }}><LockKeyhole size={16}/> {clearBalance!==undefined?"Hide Balance":"Reveal Balance"}</button>}
   </section>;
+  const requestLoan = (amount:number,tile?:number) => perform(tile===undefined?"Submitting encrypted repayment":"Submitting encrypted loan",async()=>{
+    if (quickMode==="3"&&seat===0) await runner.enqueue("proof",room.turns);
+    const encrypted=await seal(address,amount,target);
+    if (tile===undefined) await writeAt(target,"repayLoan",roomId,...encrypted);
+    else await writeAt(target,"borrow",roomId,tile,...encrypted);
+  },"Request submitted for verification.");
+  const vaultLoans = lending ? <LoanPanel key={`${roomId}/${address}`} room={room} seat={seat}
+    canTransact={available&&!room.job&&mine&&!timedOut&&!room.bankrupt[seat]&&room.phase>=phases.ROLL&&room.phase<=phases.MANAGE}
+    canReveal={available} clearDebt={room.loan?opened[priceKey(room.loan.handle)]:undefined}
+    onReveal={()=>{if(room.loan) void openHandle(room.loan.handle,"Opening loan balance");}}
+    onBorrow={(tile,amount)=>void requestLoan(amount,tile)} onRepay={amount=>void requestLoan(amount)}/>
+    : LENDING_CONTRACT ? <LendingEntry/>:null;
   const complete = room.phase===phases.COMPLETE;
   const auction = room.phase===phases.AUCTION;
   const allBids = room.bankrupt.every((out,i)=>out || (room.auction.mask & (1<<i))!==0);
@@ -254,7 +268,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
       {room.auction.resolved && <><p>{room.auction.winner>=0 ? `${ownerLabel(room.auction.winner)} won. The bid amount stays sealed.` : "No eligible bid. The property stays with the city."}</p>
         {address && <button className="button primary" disabled={!available} onClick={()=>send("Releasing bid escrow","releaseBid",roomId)}>Release Escrow · {room.auction.refunds}/4</button>}</>}
     </section>;
-  const offeredAssets = TILES.filter(t=>seat>=0 && room.owners[t.id]===seat);
+  const offeredAssets = TILES.filter(t=>seat>=0 && room.owners[t.id]===seat && t.id!==room.loan?.tile);
   const trade = <div className="screen-grid">
     <section className="card panel"><div className="eyeline"><Handshake size={17}/> Private trade</div><h2>Make an offer</h2>
       {seat>=0 && !complete && room.phase<phases.SCORING && offeredAssets.length ? <form onSubmit={event=>{
@@ -269,7 +283,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
         <label htmlFor="sale-price">Asking price (M$)</label><input id="sale-price" type="number" min="1" max="4294967295" step="1" required value={price} onChange={e=>setPrice(e.target.value)}/>
         <button className="button primary" disabled={!available}>Submit Private Offer</button>
         <small>The property and participants appear onchain. Only those participants may decrypt the asking price.</small>
-      </form> : <p>{complete ? "This match is complete." : "Own a property in this match to offer it for sale."}</p>}
+      </form> : <p>{complete ? "This match is complete." : room.loan&&room.loan.tile>=0 ? "Pay off the loan to offer the pledged property for sale." : "Own a property in this match to offer it for sale."}</p>}
     </section>
     <section className="card panel"><h2>Sent and received</h2>
       {room.deals.filter(d=>d.seller===seat || d.buyer===seat).map(d=>{
@@ -307,9 +321,9 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
     </nav>
     {messages}{!complete&&<QuickPlayStatus runner={runner}/>}{proof}
     {timed&&mine&&!room.bankrupt[seat]&&room.phase>=phases.ROLL&&room.phase<=phases.AUCTION&&
-      <TimedHumanTurn held={held} seconds={Math.max(0,Math.min(60,room.deadline-now))} busy={!available} onStart={startClock}/>}
+      <TimedHumanTurn held={held} seconds={Math.max(0,Math.min(60,room.deadline-now))} busy={!available||room.job!==0} onStart={startClock}/>}
     {section==="match"&&quick==="1"&&<HumanTurn ready={mine&&!room.bankrupt[seat]&&room.phase>=phases.ROLL&&room.phase<=phases.MANAGE} turn={room.turns} busy={Boolean(busy)}/>}
-    {section==="bank" ? bank : section==="auctions" ? auctionPanel : section==="empire/deals" ? trade : complete
+    {section==="bank" ? <div className="screen-grid">{bank}{vaultLoans}</div> : section==="auctions" ? auctionPanel : section==="empire/deals" ? trade : complete
       ? <><section className="card panel results"><div className="result-art"><img src="/art/ranked.webp" alt=""/><Trophy size={52}/></div>
         <div><h2>{room.winner===seat && seat>=0 ? "You win Emerald City!" : room.winner>=0 ? `${ownerLabel(room.winner)} wins Emerald City` : "Match complete"}</h2><p>The match contract verified the result. Final balances remain private.</p><Link className="button primary" href={tournament?bracketUrl:ranked?"/app/competitive":"/app/play"}>{tournament?"View Bracket":ranked?"View Leaderboard":"Back to Play"}</Link></div></section>
         {startTile!==undefined&&<div className="play-heading"><PropertyPanel id={id} owner={room.owners[id]>=0?ownerLabel(room.owners[id]):undefined} level={room.levels[id]}/></div>}
