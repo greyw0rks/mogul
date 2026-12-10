@@ -6,7 +6,7 @@ import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 
 contract Mogul is ZamaEthereumConfig {
     enum Phase { Lobby, Roll, Buy, Manage, Auction, Scoring, Complete }
-    enum Job { None, Dice, Purchase, Rent, Upgrade, Auction, Trade, Victory, LoanOpen, LoanRepay }
+    enum Job { None, Dice, Purchase, Rent, Upgrade, Auction, Trade, Victory, LoanOpen, LoanRepay, PropertyService }
 
     uint8 public constant ROUNDS = 8;
     uint32 public constant START_CASH = 3500;
@@ -426,7 +426,9 @@ contract Mogul is ZamaEthereumConfig {
             return; // Deal resolution cannot extend someone else's turn.
         } else if (approved) {
             _balance(game, actor, FHE.sub(game.balances[game.turn], work.amount));
-            if (work.kind == Job.Purchase) {
+            if (work.kind == Job.PropertyService) {
+                _finishPropertyService(id, game, work);
+            } else if (work.kind == Job.Purchase) {
                 _award(id, game, work.tile, actor);
                 game.phase = Phase.Manage;
             } else {
@@ -527,11 +529,13 @@ contract Mogul is ZamaEthereumConfig {
         revert InvalidAction();
     }
 
+    function _finishPropertyService(uint256, Match storage, Pending memory) internal virtual {}
+
     function _netWorth(uint256, Match storage game, uint8 seat, uint32 assets) internal virtual returns (euint32) {
         return FHE.add(game.balances[seat - 1], assets);
     }
 
-    function _check(uint256 id, Match storage game, Job kind, uint8 tile, uint8 recipient, uint32 amount, uint256 offerId) private {
+    function _check(uint256 id, Match storage game, Job kind, uint8 tile, uint8 recipient, uint32 amount, uint256 offerId) internal {
         ebool enough = FHE.ge(game.balances[game.turn], amount);
         FHE.makePubliclyDecryptable(enough);
         _request(id, game, kind, FHE.toBytes32(enough), tile, recipient, amount, offerId);
@@ -569,7 +573,7 @@ contract Mogul is ZamaEthereumConfig {
         if (to != 0) _balance(game, to, FHE.add(game.balances[to - 1], amount));
     }
 
-    function _award(uint256 id, Match storage game, uint8 tile, uint8 seat) private {
+    function _award(uint256 id, Match storage game, uint8 tile, uint8 seat) internal virtual {
         game.owners[tile] = seat;
         emit Acquired(id, tile, seat);
     }

@@ -206,3 +206,20 @@ The production Quick Play test used one test wallet and three server-managed opp
 | 5 | Restored | 0% | 0% | M$ 340 | M$ 136 | [Stage transition](https://sepolia.etherscan.io/tx/0x672b6e1dc6c4f98233ff273fdaffbd1359f9bbce72c110b86f20f9533301e406) |
 
 Juniper Brownstones gained one development level during the second recovery round. The restored M$ 136 rent is the property’s level-one baseline. The production board also displayed a City News notification as the second recovery round began.
+
+## Living World insurance and repairs
+
+[ProtectedMogul](https://sepolia.etherscan.io/address/0xD8F638436ccF860364410309223303742f523827) deployed on Sepolia in block 12311260. It created a [property protection ledger](https://sepolia.etherscan.io/address/0x75Ab148FD0b84774E185f65A8Eed0E5Dc046397E) for premiums, claims, and repair progress. [Deployment receipt](https://sepolia.etherscan.io/tx/0xa442e2a4137afa003f8d279618686a054dc72c4376263af617d733744f6e88f0)
+
+A four-wallet New Manhattan match insured **Ledger House** for **M$ 38** in the opening round. After the district hazard took effect, the production mobile browser filed a **M$ 76** claim and verified that exact credit in the owner’s encrypted balance. It then submitted the **M$ 115** repair expense. City News showed the work scheduled for the next round, then confirmed completion. The property value returned from **M$ 768** to **M$ 960**, and rent returned from **M$ 144** to **M$ 192**. An unrepaired property in the same district still used the recovery rate. City Economy matched the on-chain quotes. [Live City News](https://mogul-hackathon-preview.vercel.app/app/economy/?room=1&protected=1)
+
+The corrected deployment also seated all three managed bots in a new Quick Play match and showed the Insurance & Repairs tab before the opening turn. [Quick Play room](https://mogul-hackathon-preview.vercel.app/app/match/?room=2&quick=7)
+
+| Check | Sepolia receipt |
+| --- | --- |
+| Coverage requested | [Premium request](https://sepolia.etherscan.io/tx/0x30aa0068d44d33d3bb40ae2b33b7c593eb892b89519e1e83d951017af1d47881) |
+| Zama confirms premium affordability | [Coverage starts](https://sepolia.etherscan.io/tx/0xaae7c77734469dd82a48d1275bd0e4fb78056992ff63de021cbb009f04f0b980) |
+| Insurance claim credited | [Claim payout](https://sepolia.etherscan.io/tx/0x37caa6fe0414e84073e96b3c7e57eb5a8f366a05bc4fedd7294fd2d4aeaa17c4) |
+| Repair requested | [Repair payment request](https://sepolia.etherscan.io/tx/0x8e1ec5802e7f116c39249bb182765e3c56340f74a455d0b6f66c89699b8b3d5a) |
+| Zama confirms repair affordability | [Work scheduled](https://sepolia.etherscan.io/tx/0xb33025fd9e0239edf64ea219f856e097b93222f9c23372f1b4872a11c833cdf6) |
+| Next round begins and repair completes | [Round boundary](https://sepolia.etherscan.io/tx/0xa45d8ae74bed4215d39f88d7fc7308c7335fd518c933c5b2102e12a7d69ee968) |

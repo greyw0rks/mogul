@@ -1,0 +1,110 @@
+[
+  {
+    "inputs": [],
+    "name": "protectionLedger",
+    "outputs": [
+      {
+        "internalType": "contract ProtectionLedger",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "gameId",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint8",
+        "name": "tile",
+        "type": "uint8"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint8",
+        "name": "action",
+        "type": "uint8"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint8",
+        "name": "round",
+        "type": "uint8"
+      }
+    ],
+    "name": "PropertyProtection",
+    "type": "event"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint8",
+        "name": "tile",
+        "type": "uint8"
+      },
+      {
+        "internalType": "uint8",
+        "name": "action",
+        "type": "uint8"
+      }
+    ],
+    "name": "protectProperty",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      }
+    ],
+    "name": "viewProtection",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "uint8",
+            "name": "coveredRound",
+            "type": "uint8"
+          },
+          {
+            "internalType": "uint8",
+            "name": "claimedForecast",
+            "type": "uint8"
+          },
+          {
+            "internalType": "uint8",
+            "name": "repairedForecast",
+            "type": "uint8"
+          },
+          {
+            "internalType": "uint8",
+            "name": "readyRound",
+            "type": "uint8"
+          }
+        ],
+        "internalType": "struct ProtectionLedger.Protection[24]",
+        "name": "",
+        "type": "tuple[24]"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  }
+]

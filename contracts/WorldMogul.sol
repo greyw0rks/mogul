@@ -5,7 +5,7 @@ import {CityMogul} from "./CityMogul.sol";
 
 contract WorldMogul is CityMogul {
     // Each record keeps the warning round and the full-impact rates.
-    mapping(uint256 => Market[]) private forecasts;
+    mapping(uint256 => Market[]) internal forecasts;
     event DistrictForecast(uint256 indexed gameId, uint8 indexed warningRound, uint8 indexed district, uint8 eventType, uint16 valueBps, uint16 rentBps);
 
     function viewWorld(uint256 id) external view returns (Market[] memory) {
@@ -13,7 +13,7 @@ contract WorldMogul is CityMogul {
         return forecasts[id];
     }
 
-    function _onVerifiedRoll(uint256 id, Match storage game, uint32 sample) internal override {
+    function _onVerifiedRoll(uint256 id, Match storage game, uint32 sample) internal virtual override {
         uint8 round = game.turns / 4 + 1;
         // Leave time for the impact and both recovery rounds before scoring.
         if (round > ROUNDS - 3) return;

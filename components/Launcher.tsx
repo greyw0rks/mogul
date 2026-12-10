@@ -16,7 +16,7 @@ import { Community } from "./Social";
 import { Profile } from "./Profile";
 import { Practice } from "./Practice";
 import { cash, TILES } from "../lib/board";
-import { ACTIVE_ROOM_KEY, ACTIVE_ROOM_MODE_KEY, CITY_CONTRACT, WORLD_CONTRACT, CONTRACT, LENDING_CONTRACT, MARKET_CONTRACT, marketMode, queryRoomMode, readRoomMode, readRoom, roomQuery, type RoomMode } from "../lib/chain";
+import { ACTIVE_ROOM_KEY, ACTIVE_ROOM_MODE_KEY, CITY_CONTRACT, WORLD_CONTRACT, PROTECTED_CONTRACT, CONTRACT, LENDING_CONTRACT, MARKET_CONTRACT, marketMode, queryRoomMode, readRoomMode, readRoom, roomQuery, type RoomMode } from "../lib/chain";
 import { readPractice, type Match } from "../lib/practice";
 
 const destinations = [
@@ -77,7 +77,7 @@ function Play({match,room,quick,walletState}: {match:Match|null;room:bigint|null
     <div className="screen-grid play-heading">
       <RankedEntry/>
       <article className="card play-card"><img src="/art/city.webp" alt="Emerald City"/><div><span className="pill">Classic · Practice</span><h2>Play against AI</h2><p>Learn the board with three rivals. Your practice match is saved in this browser.</p><Link className="button primary" href="/app/match">{match?.phase==="complete"?"View Practice Result":match?"Resume Practice":"Start Practice"} <ArrowRight size={17}/></Link></div></article>
-      <article className="card play-card"><img src="/art/corporate.webp" alt="City skyscrapers"/><div><span className="pill">Classic · Sepolia</span><h2>Play with friends</h2><p>Invite three wallets to a contract-enforced match. The economy uses Zama encryption.</p><Link className="button primary" href={room?`/app/lobby?${roomQuery(room,quick)}`:CITY_CONTRACT?"/app/lobby?cities=1":"/app/lobby"}>{room?"Resume Online Room":CITY_CONTRACT?"Open City Lobby":"Open Online Lobby"} <ArrowRight size={17}/></Link>{room&&CITY_CONTRACT&&<Link className="button secondary" href="/app/lobby?cities=1">Open City Lobby</Link>}{!CITY_CONTRACT&&(MARKET_CONTRACT?<Link className="button secondary" href="/app/lobby?market=1">Open Market Lobby</Link>:LENDING_CONTRACT&&<Link className="button secondary" href="/app/lobby?lending=1">Open Lending Lobby</Link>)}{WORLD_CONTRACT&&<Link className="button secondary" href="/app/lobby?world=1">Living World Lobby</Link>}</div></article>
+      <article className="card play-card"><img src="/art/corporate.webp" alt="City skyscrapers"/><div><span className="pill">Classic · Sepolia</span><h2>Play with friends</h2><p>Invite three wallets to a contract-enforced match. The economy uses Zama encryption.</p><Link className="button primary" href={room?`/app/lobby?${roomQuery(room,quick)}`:CITY_CONTRACT?"/app/lobby?cities=1":"/app/lobby"}>{room?"Resume Online Room":CITY_CONTRACT?"Open City Lobby":"Open Online Lobby"} <ArrowRight size={17}/></Link>{room&&CITY_CONTRACT&&<Link className="button secondary" href="/app/lobby?cities=1">Open City Lobby</Link>}{!CITY_CONTRACT&&(MARKET_CONTRACT?<Link className="button secondary" href="/app/lobby?market=1">Open Market Lobby</Link>:LENDING_CONTRACT&&<Link className="button secondary" href="/app/lobby?lending=1">Open Lending Lobby</Link>)}{(WORLD_CONTRACT||PROTECTED_CONTRACT)&&<Link className="button secondary" href={PROTECTED_CONTRACT?"/app/lobby?protected=1":"/app/lobby?world=1"}>Living World Lobby</Link>}</div></article>
     </div>
     <div className="section-header play-heading"><h2>Planned modes</h2></div>
     <div className="mode-grid planned">{modes.filter(mode=>!mode.supported).map(({name,detail,art,icon:Icon})=><article className="mode-card" key={name}><img src={`/art/${art}.webp`} alt=""/><div><Icon size={20}/><span><strong>{name}</strong><small>{detail}</small></span></div></article>)}</div>
@@ -122,6 +122,7 @@ function Privacy() {
 
 function SideScreen({section,match}: {section:string;match:Match|null}) {
   const [visible,setVisible] = useState(false);
+  if (section==="protection") return <main id="main" className="inner"><Heading title="Insurance & Repairs" description="Open a Living World match to manage your properties."/><Link className="button primary" href="/app/play/">Open Play</Link></main>;
   if (section==="economy") return <main id="main" className="inner"><Heading title="City Economy" description="Base prices and rents across the four districts."/>
     <section className="card panel"><div className="table-scroll"><table><thead><tr><th>Property</th><th>List price</th><th>Base rent</th></tr></thead><tbody>{TILES.filter(t=>t.property).map(t=><tr key={t.id}><th scope="row"><Link href={`/app/match?tile=${t.id}`}>{t.name}</Link></th><td>{cash(t.price)}</td><td>{cash(t.rent)}</td></tr>)}</tbody></table></div></section>
   </main>;
@@ -166,7 +167,7 @@ export function Launcher({section}: {section:string}) {
     const queryRoom = readRoom(params.get("room"));
     setMatch(readPractice());
     setExplicit(queryRoom);
-    setNewRoomMode(params.get("world")==="1"?"world":params.get("cities")==="1"?"cities":params.get("market")==="1"?"market":params.get("lending")==="1"?"lending":CITY_CONTRACT?"cities":"");
+    setNewRoomMode(params.get("protected")==="1"?"protected":params.get("world")==="1"?"world":params.get("cities")==="1"?"cities":params.get("market")==="1"?"market":params.get("lending")==="1"?"lending":CITY_CONTRACT?"cities":"");
     setBracket(readRoom(params.get("bracket")));
     setRequestedProfile(params.get("wallet"));
     setRequestedFriend(params.get("friend"));
@@ -185,7 +186,7 @@ export function Launcher({section}: {section:string}) {
     setReady(true);
   },[]);
 
-  const matchFeature = ["bank","auctions","empire/deals"].includes(section);
+  const matchFeature = ["bank","auctions","empire/deals","protection"].includes(section);
   const online = section==="lobby" || section==="match" && !!explicit || matchFeature && !!room || section==="economy"&&marketMode(quick)&&!!room;
   const onlineMode=section==="lobby"&&!explicit?newRoomMode:quick;
   let content;

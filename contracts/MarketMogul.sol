@@ -57,6 +57,10 @@ contract MarketMogul is LendingMogul {
         return markets[id];
     }
 
+    function _marketForTile(uint256 id, uint8) internal view virtual returns (Market memory) {
+        return _market(id);
+    }
+
     function _purchasePrice(uint256 id, uint8 tile) internal view override returns (uint32) {
         return _adjustValue(id, tile, _basePrice(id, tile));
     }
@@ -66,13 +70,13 @@ contract MarketMogul is LendingMogul {
     }
 
     function _rent(uint256 id, uint8 tile, uint8 level) internal view override returns (uint32) {
-        Market memory market = _market(id);
+        Market memory market = _marketForTile(id, tile);
         uint32 baseRent = super._rent(id, tile, level);
         return market.round != 0 && tile / 6 == market.district ? baseRent * market.rentBps / BASE : baseRent;
     }
 
     function _adjustValue(uint256 id, uint8 tile, uint32 baseValue) private view returns (uint32) {
-        Market memory market = _market(id);
+        Market memory market = _marketForTile(id, tile);
         return market.round != 0 && tile / 6 == market.district ? baseValue * market.valueBps / BASE : baseValue;
     }
 }

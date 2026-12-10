@@ -6,6 +6,7 @@ export type MarketEvent = {
   eventType:number;
   valueBps:number;
   rentBps:number;
+  restoredTiles?:number[];
 };
 
 const names = ["Investment Surge","Market Slowdown","Transit Expansion","Business Closures"];
@@ -19,7 +20,7 @@ export const worldEvent = (event:MarketEvent) => world[event.eventType];
 
 export function propertyQuote(id:number,level:number,market:MarketEvent|null = null,city=0) {
   const tile=getCity(city).tiles[id];
-  const affected=market?.district===tile.district&&tile.property;
+  const affected=market?.district===tile.district&&tile.property&&!market.restoredTiles?.includes(id);
   const valueBps=affected?market.valueBps:10_000;
   const rentBps=affected?market.rentBps:10_000;
   return {

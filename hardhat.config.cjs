@@ -5,8 +5,10 @@ require("@fhevm/hardhat-plugin");
 
 module.exports = {
   solidity: {
-    version: "0.8.27",
-    settings: { optimizer: { enabled: true, runs: 150 }, viaIR: true, evmVersion: "cancun" }
+    compilers: [{version:"0.8.27",settings:{optimizer:{enabled:true,runs:150},viaIR:true,evmVersion:"cancun"}}],
+    overrides: {
+      "contracts/ProtectedMogul.sol": {version:"0.8.27",settings:{optimizer:{enabled:true,runs:1},metadata:{bytecodeHash:"none",appendCBOR:false},viaIR:true,evmVersion:"cancun"}}
+    }
   },
   networks: {
     hardhat: { chainId: 31337 },

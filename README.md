@@ -41,11 +41,21 @@ For a pending public result, choose **Verify Result**. The room shows when it is
 
 ### Living World districts
 
-New Quick Play matches and the **Living World Lobby** use the Sepolia [WorldMogul contract](https://sepolia.etherscan.io/address/0xC8F8f66859Bd8351a472710399564335c0b03874). Choose any of the three cities. The first eligible verified dice roll forecasts a district event. Prices and rents stay at baseline for that warning round. The next round applies the full modifier, followed by one round at half strength and one at quarter strength. Rates return to baseline the following round or at final scoring. A new forecast needs enough match time for both recovery rounds.
+The original Living World rooms use the Sepolia [WorldMogul contract](https://sepolia.etherscan.io/address/0xC8F8f66859Bd8351a472710399564335c0b03874). Choose any of the three cities. The first eligible verified dice roll forecasts a district event. Prices and rents stay at baseline for that warning round. The next round applies the full modifier, followed by one round at half strength and one at quarter strength. Rates return to baseline the following round or at final scoring. A new forecast needs enough match time for both recovery rounds.
 
 **City News** shows the district, current stage, upcoming stages, and exact percentage changes. **City Economy** shows the resulting purchase price, property value, and rent. The contract applies those same values to purchases, auctions, rents, and scoring.
 
 To deploy this variant, set `MOGUL_DEPLOY_CONTRACT=WorldMogul` and run `npm run deploy:sepolia`. Set `NEXT_PUBLIC_MOGUL_WORLD_ADDRESS` for the static export and `MOGUL_QUICK_WORLD_CONTRACT` for the worker. Living World lobbies use `world=1` and managed rooms use `quick=6`. Existing City Lobby links and wallet friend invites continue to use the earlier CityMogul deployment.
+
+### Property insurance and repairs
+
+New Quick Play matches and the [Living World Lobby](https://mogul-hackathon-preview.vercel.app/app/lobby/?protected=1) use [ProtectedMogul on Sepolia](https://sepolia.etherscan.io/address/0xD8F638436ccF860364410309223303742f523827). The opening round gives players time to buy and insure properties. Starting in round two, the first eligible verified roll forecasts a sewer failure or flood in a district with property owners. City News keeps the warning, impact, and recovery timeline.
+
+Open **Insurance & Repairs** from the match navigation. During your turn, insure an owned property for **4% of its base price** before its district is warned. The policy stays active while you own the property. File one claim during impact or recovery for **8% of base price**. The payout goes to your encrypted Mogul Cash balance.
+
+Owners can pay **12% of base price** to repair an affected property during impact or the first recovery round. City News shows the expected completion round. At the start of that round, the repaired property’s rates return to baseline while the other properties in its district follow the regular timeline. The insurance premium and repair fee use the Zama affordability proof. In an ordinary room, choose **Verify Result** to confirm the payment.
+
+Deploy with `MOGUL_DEPLOY_CONTRACT=ProtectedMogul`. Its constructor deploys the protection ledger. Set `NEXT_PUBLIC_MOGUL_PROTECTED_ADDRESS` in the static export and `MOGUL_QUICK_PROTECTED_CONTRACT` in the worker. New private rooms use `protected=1` and managed rooms use `quick=7`.
 
 ### Quick Play against three bots
 
