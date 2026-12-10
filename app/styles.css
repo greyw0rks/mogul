@@ -544,3 +544,14 @@ form .button.full { justify-self:stretch; }
 .social-list small { display:block; }
 .social-list .actions { margin-top:0; }
 .social-wallet-link { color:var(--primary-dark); font-weight:750; }
+
+.world-tile { pointer-events:none; opacity:.58; }
+.world-tile[data-effect="flood"] { fill:#238fd0; }
+.world-tile[data-effect="motorcade"] { fill:#f9c853; }
+.world-tile[data-effect="transit"] { fill:#58c2a2; }
+.world-tile[data-effect="sewer"] { fill:#d69460; }
+.world-activity { animation:world-activity 2.6s ease-in-out infinite alternate; }
+.world-activity[data-effect="flood"] { animation-duration:1.4s; }
+.world-event-detail { margin-top:5px; font-size:12px; }
+@keyframes world-activity { from { opacity:.66; } to { opacity:1; } }
+@media (prefers-reduced-motion:reduce) { .world-activity { animation:none; } }

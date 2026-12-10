@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { TrendingUp } from "lucide-react";
 import { cash, getCity } from "../lib/board";
-import { marketChanges, marketHeadline, propertyQuote, type MarketEvent } from "../lib/market";
+import { marketChanges, marketHeadline, propertyQuote, worldEvent, type MarketEvent } from "../lib/market";
 
-export function MarketBrief({event,city=0}: {event:MarketEvent;city?:number}) {
+export function MarketBrief({event,city=0,living=false}: {event:MarketEvent;city?:number;living?:boolean}) {
   return <div className="market-brief" data-market-event={event.eventType}>
     <TrendingUp size={17} aria-hidden="true"/>
-    <div><strong>{marketHeadline(event,city)}</strong><small>{marketChanges(event)} · Round {event.round}</small></div>
+    <div><strong>{marketHeadline(event,city,living)}</strong><small>{marketChanges(event)} · Round {event.round}</small>{living&&<p className="world-event-detail">{worldEvent(event).detail}</p>}</div>
   </div>;
 }
 

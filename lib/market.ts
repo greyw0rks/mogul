@@ -9,6 +9,13 @@ export type MarketEvent = {
 };
 
 const names = ["Investment Surge","Market Slowdown","Transit Expansion","Business Closures"];
+const world = [
+  {name:"Presidential Visit",effect:"motorcade",detail:"A fictional presidential visit draws investment to the district."},
+  {name:"Residential Flooding",effect:"flood",detail:"Flooded streets reduce property values and rental income."},
+  {name:"Transit Expansion",effect:"transit",detail:"A new rail stop brings more demand to the neighborhood."},
+  {name:"Sewer Failure",effect:"sewer",detail:"A damaged sewer line disrupts local homes and businesses."}
+] as const;
+export const worldEvent = (event:MarketEvent) => world[event.eventType];
 
 export function propertyQuote(id:number,level:number,market:MarketEvent|null = null,city=0) {
   const tile=getCity(city).tiles[id];
@@ -23,8 +30,8 @@ export function propertyQuote(id:number,level:number,market:MarketEvent|null = n
   };
 }
 
-export function marketHeadline(event:MarketEvent,city=0) {
-  return `${getCity(city).districts[event.district].name} · ${names[event.eventType]}`;
+export function marketHeadline(event:MarketEvent,city=0,living=false) {
+  return `${getCity(city).districts[event.district].name} · ${living?worldEvent(event).name:names[event.eventType]}`;
 }
 
 function change(bps:number) {

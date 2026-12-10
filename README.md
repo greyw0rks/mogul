@@ -87,6 +87,10 @@ New Manhattan features Hudsonfront, Exchange District, Grand Avenue, and East Do
 
 To deploy the multi-city contract, set `MOGUL_DEPLOY_CONTRACT=CityMogul` and run `npm run deploy:sepolia`. Set `NEXT_PUBLIC_MOGUL_CITY_ADDRESS` in the frontend build and `MOGUL_QUICK_CITY_CONTRACT` in the worker. City Lobby rooms use `cities=1`; managed rooms use `quick=5`. Browser practice, ranked matchmaking, and tournaments continue on Emerald City.
 
+### Living World
+
+In City Lobby and current Quick Play rooms, MOGUL Live presents the verified market event as a presidential visit, residential flooding, transit expansion, or sewer failure. The affected district shows the event on the board. The existing Sepolia contract sets the public value and rent changes. A sewer failure, for example, uses the early market contract’s business-closure rates of −20% property values and −25% rent.
+
 ### Player profiles and XP
 
 Open [Player Profile](https://mogul-hackathon-preview.vercel.app/app/profile/) from the header and connect your Sepolia wallet. Profiles show XP, level, match record, and links to match results and Sepolia receipts. **Copy Profile Link** shares a public, wallet-specific view.

@@ -84,7 +84,7 @@ export function HumanTurn({ready,turn,busy}: {ready:boolean;turn:number;busy:boo
   </div>;
 }
 
-export function LiveCityNews({room,label}: {room:Room;label:(index:number)=>string}) {
+export function LiveCityNews({room,label,living=false}: {room:Room;label:(index:number)=>string;living?:boolean}) {
   const previous=useRef(room);
   const [items,setItems]=useState<string[]>([]);
   const [expanded,setExpanded]=useState(false);
@@ -95,7 +95,7 @@ export function LiveCityNews({room,label}: {room:Room;label:(index:number)=>stri
     if (old===room) return;
     const {tiles}=getCity(room.city);
     const marketNotice=room.market&&old.market?.round!==room.market.round
-      ? `${marketHeadline(room.market,room.city)}. ${marketChanges(room.market)}.`:"";
+      ? `${marketHeadline(room.market,room.city,living)}. ${marketChanges(room.market)}.`:"";
     let announcement="";
     const acquisition=room.owners.findIndex((owner,id)=>owner>=0&&owner!==old.owners[id]);
     const development=room.levels.findIndex((level,id)=>level>old.levels[id]);
@@ -109,7 +109,7 @@ export function LiveCityNews({room,label}: {room:Room;label:(index:number)=>stri
       setItems(current=>[...updates,...current].slice(0,6));
       setAlert(updates[0]);
     }
-  },[room,label]);
+  },[room,label,living]);
   useEffect(()=>{
     if (!alert) return;
     const timer=setTimeout(()=>setAlert(""),6500);
@@ -118,14 +118,14 @@ export function LiveCityNews({room,label}: {room:Room;label:(index:number)=>stri
   return <>
     <section className="card panel city-news-live">
       <button type="button" className="news-expand" aria-expanded={expanded} onClick={()=>setExpanded(open=>!open)}>
-        <span className="city-pop-icon"><Bell size={18}/></span><span><strong>City News</strong><small>{room.market?"Market and property updates":items[0]||"Property and auction updates appear here."}</small></span>
+        <span className="city-pop-icon"><Bell size={18}/></span><span><strong>{living?"MOGUL Live · City News":"City News"}</strong><small>{room.market?"Market and property updates":items[0]||"Property and auction updates appear here."}</small></span>
         {items.length>0&&<span className="pill">{items.length}</span>}
       </button>
-      {room.market&&<MarketBrief city={room.city} event={room.market}/>}
+      {room.market&&<MarketBrief city={room.city} event={room.market} living={living}/>}
       {expanded&&items.length>0&&<ol className="city-news-list">{items.map((item,index)=><li key={index}>{item}</li>)}</ol>}
     </section>
     {alert&&<aside className="city-pop city-news-pop" role="status">
-      <span className="city-pop-icon"><Bell size={17}/></span><div><strong>City News</strong><small>{alert}</small></div>
+      <span className="city-pop-icon"><Bell size={17}/></span><div><strong>{living?"MOGUL Live · City News":"City News"}</strong><small>{alert}</small></div>
       <button className="icon-button" aria-label="Dismiss city update" onClick={()=>setAlert("")}><X size={16}/></button>
     </aside>}
   </>;

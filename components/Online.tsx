@@ -337,7 +337,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
     {timed&&mine&&!room.bankrupt[seat]&&room.phase>=phases.ROLL&&room.phase<=phases.AUCTION&&
       <TimedHumanTurn held={held} seconds={Math.max(0,Math.min(60,room.deadline-now))} busy={!available||room.job!==0} onStart={startClock}/>}
     {section==="match"&&quick==="1"&&<HumanTurn ready={mine&&!room.bankrupt[seat]&&room.phase>=phases.ROLL&&room.phase<=phases.MANAGE} turn={room.turns} busy={Boolean(busy)}/>}
-    {section==="economy" ? <><LiveCityNews room={room} label={ownerLabel}/><MarketOverview city={city} market={room.market} levels={room.levels}
+    {section==="economy" ? <><LiveCityNews room={room} label={ownerLabel} living={cityMode(quick)}/><MarketOverview city={city} market={room.market} levels={room.levels}
       propertyLink={tile=>`${url("match")}&tile=${tile}`}/></> : section==="bank" ? <div className="screen-grid">{bank}{vaultLoans}</div> : section==="auctions" ? auctionPanel : section==="empire/deals" ? trade : complete
       ? <><section className="card panel results"><div className="result-art"><img src="/art/ranked.webp" alt=""/><Trophy size={52}/></div>
         <div><h2>{room.winner===seat && seat>=0 ? `You win ${cityName}!` : room.winner>=0 ? `${ownerLabel(room.winner)} wins ${cityName}` : "Match complete"}</h2><p>The match contract verified the result. Final balances remain private.</p>{seat>=0&&<p>+{xpForResult(room.winner===seat)} XP after two block confirmations.</p>}
@@ -350,7 +350,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
           <span className="avatar" style={{background:COLORS[i]}}>{i+1}</span><div><strong>{ownerLabel(i)}</strong><small>{room.bankrupt[i]?(tournament?"Eliminated":"Bankrupt"):room.turn===i?"Taking a turn":botAt(i)?.style??shortAddress(p)}</small></div>
         </div>)}</div>
         <div className="match-grid">
-          <div><div className="card board-card"><Board city={city} owners={room.owners} levels={room.levels} positions={room.positions.map((p,i)=>room.bankrupt[i]?-1:p)} active={room.turn} tile={id} onSelect={setSelected}/>
+          <div><div className="card board-card"><Board city={city} world={cityMode(quick)?room.market:null} owners={room.owners} levels={room.levels} positions={room.positions.map((p,i)=>room.bankrupt[i]?-1:p)} active={room.turn} tile={id} onSelect={setSelected}/>
             <div className="legend">{districts.map(d=><span key={d.name}><i style={{background:d.color}}/>{d.name}</span>)}</div></div>
           <section className="card panel game-dock"><div><strong>{room.phase===phases.SCORING ? "Verifying the winner" : mine?"Your turn":`${ownerLabel(room.turn)}’s turn`}</strong>
             <small>{room.dice>0 && `Rolled ${room.dice} · ${landed.name}`}{!room.job && !auction && room.phase<=phases.MANAGE && !(quickMode&&room.turn===0) && ` · ${Math.max(0,room.deadline-now)}s left`}</small></div>
@@ -364,7 +364,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
                 if(window.confirm(tournament?"Concede this match and leave the tournament bracket?":"Concede this ranked match? This records a loss when the match finishes.")) send("Conceding match",tournament?"concedeTournament":"concedeRanked",roomId);
               }}>Concede Match</button>}
             </div></section></div>
-          <aside className="match-side"><LiveCityNews room={room} label={ownerLabel}/>{bank}{auction ? auctionPanel : <PropertyPanel city={city} id={id} owner={room.owners[id]>=0?ownerLabel(room.owners[id]):undefined} level={room.levels[id]} market={room.market}>
+          <aside className="match-side"><LiveCityNews room={room} label={ownerLabel} living={cityMode(quick)}/>{bank}{auction ? auctionPanel : <PropertyPanel city={city} id={id} owner={room.owners[id]>=0?ownerLabel(room.owners[id]):undefined} level={room.levels[id]} market={room.market}>
             {canPlay && room.phase===phases.MANAGE && room.owners[id]===seat && room.levels[id]<4 && <button className="button primary full" onClick={()=>send("Checking development","upgrade",roomId,id)}><Building2 size={16}/> Develop · {cash(upgradeCost(id,room.levels[id],city))}</button>}
           </PropertyPanel>}</aside>
         </div>

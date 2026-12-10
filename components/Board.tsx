@@ -3,10 +3,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Minus, Plus, RotateCcw } from "lucide-react";
 import { COLORS, getCity } from "../lib/board";
+import { worldEvent, type MarketEvent } from "../lib/market";
 
 type BoardProps = {
   owners?: number[]; levels?: number[]; positions?: number[]; active?: number;
-  city?:number; tile?: number; onSelect?: (id: number) => void; compact?: boolean;
+  city?:number; world?:MarketEvent|null; tile?: number; onSelect?: (id: number) => void; compact?: boolean;
 };
 
 const point = (x: number, y: number) => [430 + (x - y) * 50, 113 + (x + y) * 25];
@@ -114,9 +115,10 @@ function CityLandmarks({city}: {city:number}) {
   return null;
 }
 
-export function Board({owners = [], levels = [], positions = [], active, tile, onSelect, compact = false, city=0}: BoardProps) {
+export function Board({owners = [], levels = [], positions = [], active, tile, onSelect, compact = false, city=0, world=null}: BoardProps) {
   const board=getCity(city);
   const colors=terrain[board.id];
+  const effect=world?worldEvent(world).effect:null;
   const uid = useId();
   const [zoom, setZoom] = useState(1);
   const positionsKey = positions.join(",");
@@ -209,11 +211,18 @@ export function Board({owners = [], levels = [], positions = [], active, tile, o
           <polygon points={polygon(x,y+7,48)} fill={data.property ? district.color : "#86a6cf"}/>
           <polygon className="tile-top" points={polygon(x,y,48)} fill={data.property ? district.land : "#f4f2ff"}
             stroke={selected ? "#633be7" : owner >= 0 ? COLORS[owner] : "#faffff"} strokeWidth={selected || owner >= 0 ? 3 : 1.7}/>
+          {effect&&world?.district===data.district&&<polygon className="world-tile" data-effect={effect} points={polygon(x,y,44)} aria-hidden="true"/>}
           {data.property ? <Building x={x} y={y-4} height={16 + id % 4 * 5 + (city===1?6:city===2&&id%3===0?8:0) + (levels[id] ?? 0) * 10} width={15 + id % 3 * 3} tone={data.district} city={board.id} districtRoof/>
             : <g pointerEvents="none">
                 <circle cx={x} cy={y-4} r="12" fill="#fff" stroke="#aaa1df"/>
                 <text x={x} y={y} textAnchor="middle" fontSize="11" fontWeight="800" fill="#5a4aa8">{id === 0 ? "HQ" : data.bonus > 0 ? "+" : data.bonus < 0 ? "−" : "◇"}</text>
               </g>}
+          {effect&&world?.district===data.district&&<g className="world-activity" data-effect={effect} aria-hidden="true" pointerEvents="none">
+            {effect==="flood"&&<path d={`M${x-25} ${y+6}q6-3 12 0t12 0m4 4q6-3 12 0t12 0 M${x+17} ${y-24}l-5 12m18-15-5 12`} fill="none" stroke="#e0ffff" strokeWidth="2"/>}
+            {effect==="motorcade"&&<><rect x={x+14} y={y+1} width="17" height="5" rx="2" fill="#173044"/><circle cx={x+30} cy={y+2} r="2" fill="#ffe8a1"/><circle cx={x+15} cy={y+4} r="1.8" fill="#e2edff"/></>}
+            {effect==="transit"&&<><path d={`M${x+7} ${y+13}l23-12`} stroke="#105e57" strokeWidth="4"/><path d={`M${x+10} ${y+11}l17-9`} stroke="#f8fff1" strokeDasharray="3 2" strokeWidth="2"/></>}
+            {effect==="sewer"&&<><rect x={x+13} y={y+3} width="17" height="7" rx="1" fill="#fff0af"/><path d={`M${x+14} ${y+8}l4-4m3 4 4-4m2 4 3-3`} stroke="#ba5a29" strokeWidth="2"/></>}
+          </g>}
         </g>;
       })}
       {board.id!==0?<CityLandmarks city={board.id}/>:<g pointerEvents="none">

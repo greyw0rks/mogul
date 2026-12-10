@@ -137,3 +137,7 @@ Two dedicated wallets sent and accepted a friend request through the production 
 | Recipient joins | [Invited wallet joins](https://sepolia.etherscan.io/tx/0xae638b63372a455b50e1cc852daf9700acd6526238eb907ca037262f554e9e66) |
 | Fourth seat joins and opens match | [Fourth wallet joins](https://sepolia.etherscan.io/tx/0x9eb9bf4da45f71f1315939b1c25d95ca03fedcd271fb77a340bea2381be1e08b) |
 | Mark invitation dismissed | [Dismiss invite](https://sepolia.etherscan.io/tx/0x200d41e9dbdb39acd321ca2a07e7f4fdd0d0d5ffeab283e6e02f4e3c605d5db4) |
+
+## MOGUL Live and Living World
+
+The production browser check opened [New Manhattan Quick Play room 1](https://mogul-hackathon-preview.vercel.app/app/match/?room=1&quick=5). MOGUL Live showed a sewer failure in the Exchange District, with six affected board tiles. City Economy agreed with the live Sepolia quote for Copper Exchange at M$ 516 to buy and M$ 96 rent after the event. [Verified market event](https://sepolia.etherscan.io/tx/0x09aa8233d56bb8b50d6eb140684477ed9d5be8c67f42323ec6bdd180a6f22f50)
