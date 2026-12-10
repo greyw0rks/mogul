@@ -10,6 +10,7 @@ import { MarketOverview } from "./MarketOverview";
 import { xpForResult } from "../lib/progression";
 import { propertyQuote } from "../lib/market";
 import { LendingEntry, LoanPanel } from "./LoanPanel";
+import { BundleDealRoom } from "./BundleDealRoom";
 import { DistrictProjects } from "./Infrastructure";
 import { PropertyProtection } from "./Protection";
 import { type ProtectionAction } from "../lib/protection";
@@ -19,7 +20,7 @@ import { CityMusic, HumanTurn, LiveCityNews, TimedHumanTurn } from "./CityMoment
 import { QuickPlayStatus, useQuickRunner } from "./QuickPlay";
 import { MatchTitle, PropertyPanel } from "./Practice";
 import { cash, COLORS, getCity, upgradeCost } from "../lib/board";
-import { LENDING_CONTRACT, MARKET_CONTRACT, SOCIAL_CONTRACT, cityMode, worldMode, marketMode, managedMode, timedQuickMode, roomContract, roomQuery, type RoomMode, chainContract, connectWallet, readWallet, advanceOrdinaryTurn, recoverRoomProof, rememberRoom, describe, fetchRoom, readRoom, reveal, seal, shortAddress, verifyRoom, wallet, writeAt, writeProtectionAt, fundDistrictAt, type Room, type WalletStatus } from "../lib/chain";
+import { LENDING_CONTRACT, MARKET_CONTRACT, SOCIAL_CONTRACT, cityMode, worldMode, marketMode, managedMode, timedQuickMode, roomContract, roomQuery, type RoomMode, chainContract, connectWallet, readWallet, advanceOrdinaryTurn, recoverRoomProof, rememberRoom, describe, fetchRoom, readRoom, reveal, seal, shortAddress, verifyRoom, wallet, writeAt, writeProtectionAt, fundDistrictAt, closeBundleAt, type Room, type WalletStatus } from "../lib/chain";
 
 const phases = { LOBBY:0, ROLL:1, BUY:2, MANAGE:3, AUCTION:4, SCORING:5, COMPLETE:6 };
 const jobs = ["", "Dice roll", "Property purchase", "Rent or city dues", "Development", "Auction winner", "Trade settlement", "Match winner", "Loan request", "Loan repayment", "Property payment"];
@@ -98,7 +99,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const held = Boolean(timed && mine && room && room.deadline===Number((1n<<64n)-1n));
   const isLive = Boolean(roomId && target);
   const timedOut = Boolean(room && (timed&&mine?now>=room.deadline:now>room.deadline));
-  const runner = useQuickRunner(ranked||tournament||quick==="lending"||quick==="market"||quick==="cities"||quick==="world"||quick==="protected"||quick==="infrastructure"?null:roomId,address,room?.phase,quickMode);
+  const runner = useQuickRunner(ranked||tournament||quick==="lending"||quick==="market"||quick==="cities"||quick==="world"||quick==="protected"||quick==="infrastructure"||quick==="bundles"?null:roomId,address,room?.phase,quickMode);
   const botAt = (index: number) => runner.team.find(bot=>bot.address.toLowerCase()===room?.players[index]?.toLowerCase());
   const ownerLabel = (index: number) => index === seat ? "You" : botAt(index)?.name??`Player ${index+1}`;
   const url = (route: string) => roomId?`/app/${route}?${roomQuery(roomId,quick)}`:`/app/${route}`;
@@ -164,7 +165,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const send = (label: string, action: string, ...args: unknown[]) => perform(label,async()=>{
     if (quickMode && room && seat===0) {
       const trigger = action==="endTurn" ? "end" : action==="openAuction" ? "auction" : action==="bid" ? "bid" :
-        ["roll","buy","upgrade","accept"].includes(action) ? "proof" : null;
+        ["roll","buy","upgrade","accept","acceptBundle"].includes(action) ? "proof" : null;
       if (trigger) await runner.enqueue(trigger,room.turns);
     }
     await writeAt(target,action,...args);
@@ -176,7 +177,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   function go(value: string) {
     const id = readRoom(value.trim());
     if (!id) {setError("Enter a valid room number.");return;}
-    setError(""); setRoom(null); router.push(`/app/lobby?${roomQuery(id,quick==="market"||quick==="lending"||quick==="cities"||quick==="world"||quick==="protected"||quick==="infrastructure"?quick:"")}`);
+    setError(""); setRoom(null); router.push(`/app/lobby?${roomQuery(id,quick==="market"||quick==="lending"||quick==="cities"||quick==="world"||quick==="protected"||quick==="infrastructure"||quick==="bundles"?quick:"")}`);
   }
   async function create() {
     await perform("Creating room",async()=>{
@@ -313,7 +314,16 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
         {address && <button className="button primary" disabled={!available} onClick={()=>send("Releasing bid escrow","releaseBid",roomId)}>Release Escrow · {room.auction.refunds}/4</button>}</>}
     </section>;
   const offeredAssets = tiles.filter(t=>seat>=0 && room.owners[t.id]===seat && t.id!==room.loan?.tile);
-  const trade = <div className="screen-grid">
+  const trade = room.bundles ? <BundleDealRoom room={room} seat={seat} now={now} available={available}
+    canManage={canPlay&&room.phase===phases.MANAGE} offset={offset} page={setOffset} label={ownerLabel}
+    priceOf={handle=>opened[priceKey(handle)]} reveal={handle=>void openHandle(handle,"Revealing the total price")}
+    submit={(bundle,recipient,previous,total,done)=>void perform(previous?"Encrypting counteroffer":"Encrypting private bundle",async()=>{
+      await writeAt(target,"submitBundle",roomId,bundle,recipient,previous,...await seal(address,total,target));
+      done();
+    },previous?"Private counteroffer sent.":"Private offer sent.")}
+    accept={id=>void send("Accepting private bundle","acceptBundle",id)}
+    close={id=>void perform("Closing offer",()=>closeBundleAt(target,id),"Offer closed.")}
+  /> : <div className="screen-grid">
     <section className="card panel"><div className="eyeline"><Handshake size={17}/> Private trade</div><h2>Make an offer</h2>
       {seat>=0 && !complete && room.phase<phases.SCORING && offeredAssets.length ? <form onSubmit={event=>{
         event.preventDefault(); void perform("Encrypting offer",async()=>{

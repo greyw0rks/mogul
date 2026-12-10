@@ -37,5 +37,11 @@ fs.writeFileSync("lib/protection.abi.json", JSON.stringify([...protection.filter
 
 fs.writeFileSync("lib/infrastructure.abi.json", JSON.stringify(infrastructure.filter(item=>infrastructureNames.has(item.name)), null, 2) + "\n");
 
+const {abi: trades}=require("../artifacts/contracts/TradeMogul.sol/TradeMogul.json");
+const {abi: bundles}=require("../artifacts/contracts/BundleLedger.sol/BundleLedger.json");
+const tradeNames=new Set(["bundleLedger","submitBundle","acceptBundle"]);
+const bundleNames=new Set(["viewOffer","recentOffers","closeOffer","BundleOffered","BundleClosed"]);
+fs.writeFileSync("lib/bundle.abi.json", JSON.stringify([...trades.filter(item=>tradeNames.has(item.name)),...bundles.filter(item=>bundleNames.has(item.name))],null,2)+"\n");
+
 const { abi: social } = require("../artifacts/contracts/MogulSocial.sol/MogulSocial.json");
 fs.writeFileSync("lib/social.abi.json", JSON.stringify(social, null, 2) + "\n");

@@ -43,9 +43,17 @@ The original Living World rooms use the Sepolia [WorldMogul contract](https://se
 
 To deploy this variant, set `MOGUL_DEPLOY_CONTRACT=WorldMogul` and run `npm run deploy:sepolia`. Set `NEXT_PUBLIC_MOGUL_WORLD_ADDRESS` for the static export and `MOGUL_QUICK_WORLD_CONTRACT` for the worker. Living World lobbies use `world=1` and managed rooms use `quick=6`. Existing City Lobby links and wallet friend invites continue to use the earlier CityMogul deployment.
 
+### Private trade bundles and counteroffers
+
+In a new Quick Play match or [Living World room](https://playmogul.vercel.app/app/lobby/?bundles=1), open **Deal Room**. A seller can select up to four owned properties and name one buyer and one encrypted total price. The recipient can reveal the price, accept, reject, or send a counteroffer for the same bundle. Each counteroffer replaces the earlier offer and starts a new six-minute response window.
+
+Accept the latest terms during **Manage** on your own turn. A buyer’s counteroffer authorizes that buyer’s payment if the seller accepts. The contract checks ownership, loan collateral, and encrypted affordability. Once the public proof verifies, payment and every property transfer settle together. The bundle, participants, and result are public. Both wallets can authorize viewing their own negotiated prices through Zama.
+
+Set `MOGUL_DEPLOY_CONTRACT=TradeMogul` to deploy the match contract and register its negotiation ledger. Set `NEXT_PUBLIC_MOGUL_TRADE_ADDRESS` for the frontend and `MOGUL_QUICK_TRADE_CONTRACT` for the worker. Use `bundles=1` for private lobbies or `quick=9` for managed rooms. Earlier room links continue to open their original deployments.
+
 ### District infrastructure
 
-New Quick Play rooms and the [Living World Lobby](https://playmogul.vercel.app/app/lobby/?infrastructure=1) use [InfrastructureMogul on Sepolia](https://sepolia.etherscan.io/address/0x33E9891BBfe18F87e2dbf735c80e2e450a3aE8C6). Owners can open **City Economy** during their turn and spend **M$ 300** to fund one upgrade in a district where they own property. The payment requires a Zama affordability proof. Ordinary four-wallet rooms have a **Verify Result** button for that proof.
+The original infrastructure rooms use [InfrastructureMogul on Sepolia](https://sepolia.etherscan.io/address/0x33E9891BBfe18F87e2dbf735c80e2e450a3aE8C6). Owners can open **City Economy** during their turn and spend **M$ 300** to fund one upgrade in a district where they own property. The payment requires a Zama affordability proof. Ordinary four-wallet rooms have a **Verify Result** button for that proof.
 
 The upgrade opens at the next round boundary and stays in effect for the rest of the match. It raises purchase prices and property values by **10%** and rents by **15%** across the district. The contract combines the upgrade with any district hazard or repair adjustment. City News shows the sponsor and opening round while work is funded, then shows the active rates.
 

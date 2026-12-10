@@ -239,6 +239,11 @@ tbody a { color:var(--primary-dark); }
 .infrastructure-rate { display:block; }
 .protection-progress { display:flex!important; align-items:center; gap:4px; margin-top:4px; }
 
+.bundle-picker { border:1px solid var(--line); border-radius:10px; margin:0; padding:10px 12px; }
+.bundle-picker label { display:flex; gap:9px; align-items:center; padding:4px 0; }
+.bundle-picker input[type="checkbox"] { width:auto; margin:0; }
+.deal .bundle-properties { margin:5px 0; }
+.deal h3 { margin:0 0 5px; }
 .game-dock,.proof { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-top:12px; }
 .game-dock small,.proof small { display:block; margin-top:4px; }
 .proof { margin:0 0 12px; background:#fbf9ff; border-color:#e5dcff; }

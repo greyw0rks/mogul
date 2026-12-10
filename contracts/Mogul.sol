@@ -179,11 +179,11 @@ contract Mogul is ZamaEthereumConfig {
         return (auction.tile, auction.submittedMask, auction.resolved, auction.winner, auction.refundCursor);
     }
 
-    function viewDeal(uint256 offerId) external view returns (Deal memory) {
+    function viewDeal(uint256 offerId) external view virtual returns (Deal memory) {
         return offers[offerId];
     }
 
-    function recentDeals(uint256 id, uint256 offset) external view returns (uint256[] memory ids) {
+    function recentDeals(uint256 id, uint256 offset) external view virtual returns (uint256[] memory ids) {
         uint256 size = gameDeals[id].length;
         uint256 count = offset >= size ? 0 : size - offset;
         if (count > 12) count = 12;
@@ -304,7 +304,7 @@ contract Mogul is ZamaEthereumConfig {
     }
 
     function propose(uint256 id, uint8 tile, uint8 buyer, externalEuint32 input, bytes calldata proof)
-        external returns (uint256 offerId)
+        external virtual returns (uint256 offerId)
     {
         Match storage game = _game(id);
         uint8 seller = _seat(game, msg.sender);
@@ -321,7 +321,7 @@ contract Mogul is ZamaEthereumConfig {
         emit DealOpened(id, offerId, seller, buyer, tile);
     }
 
-    function closeDeal(uint256 offerId) external {
+    function closeDeal(uint256 offerId) external virtual {
         Deal storage deal = offers[offerId];
         if (deal.state != DealState.Open) revert InvalidAction();
         Match storage game = _game(deal.gameId);
@@ -331,7 +331,7 @@ contract Mogul is ZamaEthereumConfig {
         emit DealClosed(deal.gameId, offerId, false);
     }
 
-    function accept(uint256 offerId) external {
+    function accept(uint256 offerId) external virtual {
         Deal storage deal = offers[offerId];
         if (deal.state != DealState.Open || block.timestamp > deal.expires) revert InvalidAction();
         Match storage game = _game(deal.gameId);
@@ -416,13 +416,7 @@ contract Mogul is ZamaEthereumConfig {
                 emit Bankrupt(id, actor);
             }
         } else if (work.kind == Job.Trade) {
-            Deal storage deal = offers[work.offerId];
-            deal.state = approved ? DealState.Settled : DealState.Closed;
-            if (approved) {
-                _transfer(game, deal.buyer, deal.seller, deal.price);
-                _award(id, game, deal.tile, deal.buyer);
-            }
-            emit DealClosed(id, work.offerId, approved);
+            _settleTrade(id, game, work, approved);
             return; // Deal resolution cannot extend someone else's turn.
         } else if (approved) {
             _balance(game, actor, FHE.sub(game.balances[game.turn], work.amount));
@@ -436,6 +430,16 @@ contract Mogul is ZamaEthereumConfig {
             }
         }
         if (work.kind == Job.Rent) _renew(game);
+    }
+
+    function _settleTrade(uint256 id, Match storage game, Pending memory work, bool approved) internal virtual {
+        Deal storage deal = offers[work.offerId];
+        deal.state = approved ? DealState.Settled : DealState.Closed;
+        if (approved) {
+            _transfer(game, deal.buyer, deal.seller, deal.price);
+            _award(id, game, deal.tile, deal.buyer);
+        }
+        emit DealClosed(id, work.offerId, approved);
     }
 
     function _move(uint256 id, Match storage game, uint8 total) private {
@@ -568,7 +572,7 @@ contract Mogul is ZamaEthereumConfig {
         FHE.allow(value, game.players[seat - 1]);
     }
 
-    function _transfer(Match storage game, uint8 from, uint8 to, euint32 amount) private {
+    function _transfer(Match storage game, uint8 from, uint8 to, euint32 amount) internal {
         _balance(game, from, FHE.sub(game.balances[from - 1], amount));
         if (to != 0) _balance(game, to, FHE.add(game.balances[to - 1], amount));
     }

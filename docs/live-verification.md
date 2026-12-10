@@ -237,3 +237,18 @@ The new Quick Play contract seated the three managed bots and opened the board o
 | District funding submitted | [Fund upgrade](https://sepolia.etherscan.io/tx/0xb99b319e513b3a2f38074205e8f4a968c2de21119cd74c549f66d7e3ccb76e82) |
 | Affordability proof settles payment | [Funding confirmed](https://sepolia.etherscan.io/tx/0xadf00fc19eecb40191b1e84c2bc2065eb819d5845a9adb36a8c59f5431d03dde) |
 | Next round starts and the upgrade opens | [Round boundary](https://sepolia.etherscan.io/tx/0xd74ae488aa8f719265ef479d0cd9b7ee466464244537783cf8cc4f6b8ac7cecc) |
+
+## Encrypted trade bundles and counteroffers
+
+[TradeMogul](https://sepolia.etherscan.io/address/0x4988BBdF9341c58dF70135fe17c0Cb96e5508d9e) deployed on Sepolia in block 12311826. It registers a [bundle ledger](https://sepolia.etherscan.io/address/0xf4eaCAA3117543702eD17dB1fb1004D653C8E04d) and verifies encrypted affordability before settling each bundle. [Deployment receipt](https://sepolia.etherscan.io/tx/0x4e6ec4e71986b9484e0ce7b65e4adc4cfdc240de28c83140502ac3cd482dcf6f) · [Ledger registration](https://sepolia.etherscan.io/tx/0xcf6da884b93be9be2c23689587173b8aa6a65ffe48a320ddd1032e8ffd8c83e0)
+
+The production Quick Play flow created a Neo Tokyo match, seated all three managed bots, and opened **Deal Room** from the board. [Quick Play room](https://playmogul.vercel.app/app/match/?room=2&quick=9) · [Room creation receipt](https://sepolia.etherscan.io/tx/0x7627ea440822fbfb80598178db26081d4adf80094a7d6058f3b1419b0e5920)
+
+In a four-wallet New Manhattan room, the seller bundled **Ferry Row** and **Liberty Gate** using the production mobile Deal Room. The buyer sent a counteroffer, and the first offer became superseded. Each participant revealed the revised total with their own wallet. The Zama relayer denied the same request from a third seated wallet. Verification moved both properties in one transaction and the participants' authorized balance reads confirmed one **M$ 400** payment. [Live Deal Room](https://playmogul.vercel.app/app/empire/deals/?room=1&bundles=1)
+
+| Check | Sepolia receipt |
+| --- | --- |
+| Original encrypted offer | [View transaction](https://sepolia.etherscan.io/tx/0x95b8bfebb2bf45a1ce3e5eec34a966bff3ad1426edb9f9f6f26181942ea84494) |
+| Buyer counteroffer | [View transaction](https://sepolia.etherscan.io/tx/0x6c669ea6fb49c2a5636eea746354627c491bbe3d6f3724dd05b11476cfe9da55) |
+| Seller accepts latest terms | [View transaction](https://sepolia.etherscan.io/tx/0xb8a03ca7a26bc145a11d06e994605925d5b06c406a39405e7165d2eb73c9656a) |
+| Affordability proof and both transfers | [View transaction](https://sepolia.etherscan.io/tx/0xfbcb78d0916a0fb4b83fb354b5680c0b5b17b2e449deed38f31d7a37518cc204) |

@@ -9,15 +9,23 @@ async function main() {
     process.env.NEXT_PUBLIC_MOGUL_LENDING_ADDRESS,
     process.env.NEXT_PUBLIC_MOGUL_MARKET_ADDRESS
   ].filter(Boolean);
-  if (!["Mogul","RankedMogul","TournamentMogul","LendingMogul","MarketMogul","CityMogul","WorldMogul","ProtectedMogul","InfrastructureMogul","MogulSocial"].includes(contract)) throw new Error("Choose Mogul, RankedMogul, TournamentMogul, LendingMogul, MarketMogul, CityMogul, WorldMogul, ProtectedMogul, InfrastructureMogul or MogulSocial.");
+  if (!["Mogul","RankedMogul","TournamentMogul","LendingMogul","MarketMogul","CityMogul","WorldMogul","ProtectedMogul","InfrastructureMogul","TradeMogul","MogulSocial"].includes(contract)) throw new Error("Choose Mogul, RankedMogul, TournamentMogul, LendingMogul, MarketMogul, CityMogul, WorldMogul, ProtectedMogul, InfrastructureMogul, TradeMogul or MogulSocial.");
   const args = contract==="MogulSocial" ? [process.env.NEXT_PUBLIC_MOGUL_ADDRESS || ethers.ZeroAddress,games] : [];
   const game = await ethers.deployContract(contract,args);
   await game.waitForDeployment();
+  let bundleLedger;
+  if (contract==="TradeMogul") {
+    const ledger = await ethers.deployContract("BundleLedger",[await game.getAddress()]);
+    await ledger.waitForDeployment();
+    bundleLedger = await ledger.getAddress();
+    await (await game.configureBundleLedger(bundleLedger)).wait();
+  }
   console.log(JSON.stringify({
     network: network.name,
     contract,
     address: await game.getAddress(),
-    transaction: game.deploymentTransaction().hash
+    transaction: game.deploymentTransaction().hash,
+    bundleLedger
   }, null, 2));
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });

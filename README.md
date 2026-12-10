@@ -1,6 +1,6 @@
 # MOGUL
 
-MOGUL is a four-player property strategy game built with Zama on Ethereum Sepolia. Buy and develop property, collect rent, compete in sealed auctions, and negotiate private deals. The winner is the last solvent player or the player with the highest net worth after eight rounds.
+MOGUL is a four-player property strategy game built with Zama on Ethereum Sepolia. Buy and develop property, collect rent, compete in sealed auctions, and negotiate private deals for single properties or bundles. The winner is the last solvent player or the player with the highest net worth after eight rounds.
 
 [Play MOGUL](https://playmogul.vercel.app/app/play/) · [Watch a live Sepolia board](https://playmogul.vercel.app/app/match/?room=1&protected=1)
 
