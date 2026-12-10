@@ -212,6 +212,56 @@ export async function verifyRoom(room: bigint, handle: string, target = CONTRACT
   return writeAt(target,"resolve",room,result.abiEncodedClearValues,result.decryptionProof);
 }
 
+export async function recoverRoomProof(room: bigint, handle: string, address: string, target: string, onProofReady: () => void) {
+  const contract = chainContract(target);
+  const isPending = async () => {
+    const job = await contract.pendingJob(room);
+    return job.kind !== 0n && job.handle === handle;
+  };
+  if (!await isPending()) return false;
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      abort.abort();
+      reject(new Error("Zama is still preparing this proof. Retry verification in a moment."));
+    }, 25_000);
+  });
+  const proof = await Promise.race([
+    getRelayer().then(sdk => sdk.publicDecrypt([handle], {signal:abort.signal})),
+    deadline
+  ]).catch(() => {
+    throw new Error("Zama’s proof is unavailable right now. Retry verification in a moment.");
+  }).finally(() => clearTimeout(timer));
+
+  if (!await isPending()) return false;
+  if ((await readWallet()).address.toLowerCase() !== address.toLowerCase()) {
+    throw new Error("Your wallet changed. Connect to Sepolia and retry verification.");
+  }
+  onProofReady();
+  try {
+    await writeAt(target,"resolve",room,proof.abiEncodedClearValues,proof.decryptionProof);
+    return true;
+  } catch (failure) {
+    if (await isPending().catch(() => true)) throw failure;
+    return false;
+  }
+}
+
+export async function advanceOrdinaryTurn(id: bigint, turn: number, deadline: number, target: string) {
+  const block = await reader.getBlock("latest");
+  if (!block) throw new Error("Couldn’t check the Sepolia deadline. Try again.");
+  const contract = chainContract(target);
+  const [view, pending] = await Promise.all([
+    contract.viewMatch(id,{blockTag:block.number}), contract.pendingJob(id,{blockTag:block.number})
+  ]);
+  if (Number(view.turns)!==turn || Number(view.deadline)!==deadline || view.phase<1n || view.phase>3n || pending.kind!==0n) {
+    throw new Error("The room changed. Check the updated board before advancing.");
+  }
+  if (block.timestamp<=deadline) throw new Error("Waiting for Sepolia to confirm the turn expired. Try again in a moment.");
+  return writeAt(target,"endTurn",id);
+}
+
 export function readRoom(value: string | null) {
   return value && /^[1-9]\d{0,19}$/.test(value) ? BigInt(value) : null;
 }

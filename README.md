@@ -33,6 +33,12 @@ The generator makes one authenticated request to Otari for six bounded profiles.
 
 The hosted build uses [MOGUL on Ethereum Sepolia](https://sepolia.etherscan.io/address/0xFb4eE5Af42D03A8c419c34C1bBc72f5e6AA53A13), chain ID 11155111. Connect a funded Sepolia wallet and use the online lobby to create or join a room.
 
+### Resume a multiplayer room
+
+Open the same room link and connect the wallet you joined with. The board refreshes when you return to the tab. If Sepolia reads fail, the board keeps the last confirmed state and **Retry Room Update** refreshes it.
+
+For a pending public result, choose **Verify Result**. The room shows when it is waiting for Zama and when it is ready for a wallet transaction. Use **Retry Verification** if the proof is unavailable or you decline the request. Any funded Sepolia wallet can verify the public proof. If a player leaves mid-turn, any funded wallet can choose **Advance Expired Turn** after Sepolia confirms the deadline. Settle a pending proof or auction before advancing.
+
 ### Quick Play against three bots
 
 Open [Play MOGUL](https://mogul-hackathon-preview.vercel.app/app/play/) and follow the three steps. Connect an Ethereum wallet and add or switch to Sepolia. Copy your public wallet address to request test ETH from a faucet. Return to Play to refresh the balance, or choose **Recheck balance**. Test ETH pays network fees. The match gives each player their starting Mogul Cash.

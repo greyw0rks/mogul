@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Building2, Copy, Dice5, Gavel, Handshake, Landmark, LockKeyhole, ShieldCheck, Trophy, Wallet } from "lucide-react";
 import { LobbyFriends } from "./Social";
 import { socialLobby } from "../lib/social";
@@ -16,7 +16,7 @@ import { CityMusic, HumanTurn, LiveCityNews, TimedHumanTurn } from "./CityMoment
 import { QuickPlayStatus, useQuickRunner } from "./QuickPlay";
 import { MatchTitle, PropertyPanel } from "./Practice";
 import { cash, COLORS, getCity, upgradeCost } from "../lib/board";
-import { LENDING_CONTRACT, MARKET_CONTRACT, SOCIAL_CONTRACT, cityMode, marketMode, roomContract, roomQuery, type RoomMode, chainContract, connectWallet, readWallet, rememberRoom, describe, fetchRoom, readRoom, reveal, seal, shortAddress, verifyRoom, wallet, writeAt, type Room, type WalletStatus } from "../lib/chain";
+import { LENDING_CONTRACT, MARKET_CONTRACT, SOCIAL_CONTRACT, cityMode, marketMode, roomContract, roomQuery, type RoomMode, chainContract, connectWallet, readWallet, advanceOrdinaryTurn, recoverRoomProof, rememberRoom, describe, fetchRoom, readRoom, reveal, seal, shortAddress, verifyRoom, wallet, writeAt, type Room, type WalletStatus } from "../lib/chain";
 
 const phases = { LOBBY:0, ROLL:1, BUY:2, MANAGE:3, AUCTION:4, SCORING:5, COMPLETE:6 };
 const jobs = ["", "Dice roll", "Property purchase", "Rent or city dues", "Development", "Auction winner", "Trade settlement", "Match winner", "Loan request", "Loan repayment"];
@@ -66,6 +66,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const [error,setError] = useState("");
   const [readError,setReadError] = useState("");
   const [busy,setBusy] = useState("");
+  const inFlight = useRef(false);
   const [toast,setToast] = useState("");
   const [tick,setTick] = useState(0);
   const [offset,setOffset] = useState(0);
@@ -118,7 +119,14 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
     };
     void load();
     const timer = setInterval(load,5000);
-    return () => {alive=false;clearInterval(timer);};
+    const visible = () => { if (!document.hidden) void load(); };
+    window.addEventListener("focus",visible);
+    document.addEventListener("visibilitychange",visible);
+    return () => {
+      alive=false;clearInterval(timer);
+      window.removeEventListener("focus",visible);
+      document.removeEventListener("visibilitychange",visible);
+    };
   },[address,roomId,section,offset,tick,target]);
   useEffect(() => {
     if (!isLive) return;
@@ -138,15 +146,17 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   useEffect(()=>{setSelected(null);},[room?.turn,room?.turns,room?.dice]);
 
   async function perform(label: string, fire: () => Promise<unknown>, success?: string) {
-    if (busy) return;
+    if (inFlight.current) return;
+    inFlight.current=true;
     setBusy(label); setError(""); setToast("");
     try {
       await fire();
-      setTick(value=>value+1);
       if (success) setToast(success);
     } catch (failure) {
       setError(describe(failure));
-    } finally { setBusy(""); }
+    } finally {
+      inFlight.current=false;setBusy("");setTick(value=>value+1);
+    }
   }
   const send = (label: string, action: string, ...args: unknown[]) => perform(label,async()=>{
     if (quickMode && room && seat===0) {
@@ -178,12 +188,16 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
     });
   }
 
+  const refreshRoom = () => setTick(value=>value+1);
+  const waitingForProof = busy === "Waiting for Zama’s public proof";
+  const checkingDeadline = busy === "Checking the Sepolia deadline";
   const messages = <>
-    {busy && <p className="alert" role="status"><span className="spinner"/> {busy}… Check your wallet for a request.</p>}
-    {(error || readError) && <p className="alert error" role="alert">{error || readError}</p>}
+    {busy && <p className="alert" role="status"><span className="spinner"/> {busy}…{!waitingForProof&&!checkingDeadline&&" Check your wallet for a request."}</p>}
+    {error && <p className="alert error" role="alert">{error}</p>}
+    {readError && <div className="alert error room-read-error"><span role="alert">Couldn’t refresh the room from Sepolia. {room&&"The board shows the last confirmed state."}</span><button className="button secondary" onClick={refreshRoom}>Retry Room Update</button></div>}
     {toast && <p className="alert success" role="status">{toast}</p>}
   </>;
-  const connectButton = <button className="button primary" disabled={Boolean(busy)} onClick={()=>perform("Connecting wallet",connect)}><Wallet size={17}/> Connect Sepolia Wallet</button>;
+  const connectButton = <button className="button primary" disabled={Boolean(busy)||walletState.status==="loading"} onClick={()=>perform("Connecting wallet",connect)}><Wallet size={17}/> {walletState.status==="wrong-network"?"Switch to Sepolia":"Connect Sepolia Wallet"}</button>;
 
   if (!target) return <main id="main" className="inner"><MatchTitle label="Sepolia multiplayer"/>
     <div className="card panel empty"><ShieldCheck/><h2>Sepolia deployment needed</h2><p>This build has no MOGUL contract address. Practice is ready to play in your browser.</p><Link href="/app/match" className="button primary">Start Practice <ArrowRight size={17}/></Link></div>
@@ -321,9 +335,40 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
       <div className="actions">{offset>0&&<button className="button quiet" onClick={()=>setOffset(v=>Math.max(0,v-12))}>Newer</button>}{room.deals.length===12&&<button className="button quiet" onClick={()=>setOffset(v=>v+12)}>Older</button>}</div>
     </section>
   </div>;
-  const proof = room.job!==0 && <section className="card panel proof"><div><strong>{jobs[room.job]} verification</strong><small>The Zama relayer returns a public proof for the permitted game result.</small></div>
-    {address ? <button className="button primary" disabled={!available} onClick={()=>perform("Finding and submitting proof",()=>verifyRoom(roomId,room.jobHandle,target),"Game result verified.")}><ShieldCheck size={17}/> Verify Result</button> : connectButton}
+  const manualRecovery = !quickMode;
+  const ordinaryTurn = manualRecovery && room.phase>=phases.ROLL && room.phase<=phases.MANAGE;
+  const expiredTurn = ordinaryTurn && timedOut && !room.job;
+  const advanceExpired = () => perform("Checking the Sepolia deadline",()=>advanceOrdinaryTurn(roomId,room.turns,room.deadline,target),"Expired turn advanced.");
+  const proof = room.job!==0 && <section className="card panel proof" aria-label="Pending game proof">
+    <div><strong>{jobs[room.job]} verification</strong><small>{manualRecovery
+      ? (ordinaryTurn&&timedOut?"The turn expired. Settle this public proof before advancing. Any funded Sepolia wallet can help.":"The room is waiting for a public Zama proof. Any funded Sepolia wallet can verify it.")
+      : "The Zama relayer returns a public proof for the permitted game result."}</small></div>
+    {address ? <button className="button primary" disabled={!available} onClick={()=>{
+      if(!manualRecovery) return perform("Finding and submitting proof",()=>verifyRoom(roomId,room.jobHandle,target),"Game result verified.");
+      return perform("Waiting for Zama’s public proof",async()=>{
+        const submitted=await recoverRoomProof(roomId,room.jobHandle,address,target,()=>setBusy("Confirming proof on Sepolia"));
+        setToast(submitted?"Game result verified.":"This proof was already settled. Updating the board.");
+      });
+    }}><ShieldCheck size={17}/> {manualRecovery&&error?"Retry Verification":"Verify Result"}</button> : connectButton}
   </section>;
+  const recovery = manualRecovery && !complete && <>
+    {!address && !room.job && <section className="card panel room-recovery">
+      <div><strong>{walletState.status==="wrong-network"?"Switch to Sepolia to resume":"Connect your wallet to resume"}</strong>
+        <small>The board stays visible. Reconnect with the wallet you joined with to play your seat.</small>
+      </div>{connectButton}
+    </section>}
+    {ordinaryTurn && !room.job && <section className="card panel room-recovery" aria-label="Turn status">
+      <div><strong>{expiredTurn?"Turn expired":mine?"Your turn":`Waiting for ${ownerLabel(room.turn)}`}</strong>
+        <small>{expiredTurn?"Any funded Sepolia wallet can pass this turn and keep the match moving."
+          :`${Math.max(0,room.deadline-now)}s left. If the active player leaves, the turn can be passed after the deadline.`}</small>
+      </div>{expiredTurn&&address&&<button className="button primary" disabled={!available} onClick={advanceExpired}>Advance Expired Turn</button>}
+    </section>}
+    {auction && !room.job && (timedOut || room.auction.resolved) && section!=="auctions" && <section className="card panel room-recovery">
+      <div><strong>{room.auction.resolved?"Auction escrow needs releasing":"Bidding closed"}</strong>
+        <small>Any funded Sepolia wallet can finish this auction and resume play.</small></div>
+      <Link className="button secondary" href={url("auctions")}>Open Auction</Link>
+    </section>}
+  </>;
   const firstTurn=Boolean(section==="match"&&timed&&seat===0&&mine&&room.turns===0&&
     !room.bankrupt[seat]&&room.phase>=phases.ROLL&&room.phase<=phases.AUCTION);
   const seconds=Math.max(0,Math.min(60,room.deadline-now));
@@ -349,7 +394,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
               {canPlay && room.phase===phases.ROLL && <button className="button primary" onClick={()=>send("Requesting dice","roll",roomId)}><Dice5 size={18}/> Roll Dice</button>}
               {canPlay && room.phase===phases.BUY && <>{!room.triedPurchase && <button className="button primary" onClick={()=>send("Checking purchase","buy",roomId)}>Buy for {cash(propertyQuote(landed.id,0,room.market,city).price)}</button>}
                 <button className="button secondary" onClick={()=>send("Opening auction","openAuction",roomId)}><Gavel size={17}/> Auction</button></>}
-              {address && !room.job && room.phase<=phases.MANAGE && ((timedOut && !(timed&&mine)) || mine && !timedOut && room.phase>=phases.BUY) && <button className="button secondary" disabled={!available} onClick={()=>send("Advancing turn","endTurn",roomId)}>{timedOut?"Advance Expired Turn":room.phase===phases.BUY?"Pass":"End Turn"}</button>}
+              {address && !room.job && room.phase<=phases.MANAGE && ((timedOut && !manualRecovery && !(timed&&mine)) || mine && !timedOut && room.phase>=phases.BUY) && <button className="button secondary" disabled={!available} onClick={()=>send("Advancing turn","endTurn",roomId)}>{timedOut?"Advance Expired Turn":room.phase===phases.BUY?"Pass":"End Turn"}</button>}
               {(ranked||tournament)&&canPlay&&room.phase>=phases.ROLL&&room.phase<=phases.MANAGE&&<button className="button quiet" onClick={()=>{
                 if(window.confirm(tournament?"Concede this match and leave the tournament bracket?":"Concede this ranked match? This records a loss when the match finishes.")) send("Conceding match",tournament?"concedeTournament":"concedeRanked",roomId);
               }}>Concede Match</button>}
@@ -372,7 +417,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
       {!held&&!auction&&!room.job&&gameDock}
       {auction&&auctionPanel}
     </section>}
-    {!complete&&<QuickPlayStatus runner={runner}/>}{proof}
+    {!complete&&<QuickPlayStatus runner={runner}/>}{proof}{recovery}
     {!firstTurn&&timed&&mine&&!room.bankrupt[seat]&&room.phase>=phases.ROLL&&room.phase<=phases.AUCTION&&turnClock}
     {section==="match"&&quick==="1"&&<HumanTurn ready={mine&&!room.bankrupt[seat]&&room.phase>=phases.ROLL&&room.phase<=phases.MANAGE} turn={room.turns} busy={Boolean(busy)}/>}
     {section==="economy" ? <><LiveCityNews room={room} label={ownerLabel} living={cityMode(quick)}/><MarketOverview city={city} market={room.market} levels={room.levels}

@@ -169,9 +169,24 @@ A mobile Chromium test on production checked the no-wallet options, the MetaMask
 
 That funded wallet created a Neo Tokyo room in production. The browser rejected the first bot authorization, retried it, and confirmed that only one room creation transaction was sent. Three server-managed bots joined. The browser confirmed that the first human turn waited for **Play Turn**, displayed the guide above the board, then started the 60-second clock, rolled the dice, and ended the turn. [Play MOGUL](https://mogul-hackathon-preview.vercel.app/app/play/) · [Neo Tokyo test room](https://mogul-hackathon-preview.vercel.app/app/match/?room=6&quick=5)
 
+A follow-up test used Pixel 7 browser emulation and a new test wallet with zero balance. The Sepolia PoW faucet paid **0.21 Sepolia ETH**. MOGUL recognized the funds, opened a Neo Tokyo room with three bots, and confirmed the opening roll and end turn. The new wallet signed real transactions through the test browser’s wallet adapter. [Faucet payout](https://sepolia.etherscan.io/tx/0xe0ee97f9a42b43db0f1a73f0b5bc3ab89f51b052ba62cf66f7853c9645e0190f) · [Neo Tokyo room 7](https://mogul-hackathon-preview.vercel.app/app/match/?room=7&quick=5) · [First turn completion](https://sepolia.etherscan.io/tx/0xa3e86cc41b9e950cca54e194aa972fdd9edceb13d9fef166c8cf17bbd3bc32a7)
+
 | Step | Sepolia receipt |
 | --- | --- |
 | Create Neo Tokyo Quick Play room | [Room creation](https://sepolia.etherscan.io/tx/0x5bfe633cfaef19f8693573398a0ee1b15871ee69f0d84281806bdedb0eabaa4e) |
 | Start the first-turn countdown | [Play Turn](https://sepolia.etherscan.io/tx/0x2dfde7ed36f76a392b4eba32da9008208bdffea677232da81f930951c4d5474e) |
 | Roll the dice | [Roll Dice](https://sepolia.etherscan.io/tx/0x6c71505cfe7857342948ce717ec79d285a9da7e36a2dc5c38d6aedc073b63145) |
 | Complete the first turn | [End Turn](https://sepolia.etherscan.io/tx/0x2a65776da2f02155f874d20e82f7969e6d9379ff12a83f479db6bb56d5e31943) |
+
+## Ordinary multiplayer recovery
+
+Four test wallets joined a New Manhattan room on Ethereum Sepolia. The production mobile browser test kept the last confirmed board visible during a simulated Sepolia read failure and recovered with **Retry Room Update**. It then disconnected and reconnected the second player’s test wallet without leaving the room.
+
+The host rolled first. The second player blocked one Zama proof request in the test browser, waited for the retry control, and declined the first verification transaction. A second retry submitted the live proof successfully. After the host’s turn expired, the second player advanced the turn and the contract handed them the next seat. [Open test room](https://mogul-hackathon-preview.vercel.app/app/match/?room=8&cities=1)
+
+| Step | Sepolia receipt |
+| --- | --- |
+| Create an ordinary four-wallet room | [Room creation](https://sepolia.etherscan.io/tx/0x1b98e13e3e47158deb8e930d4b0f7cd25bcfe53e0815e4b2c4e0cebc3a18eb80) |
+| Request the dice proof | [Host rolls](https://sepolia.etherscan.io/tx/0xd623408d894bc887b26b330d3130249a1333383fa5025854f5d8cca86be2e7e6) |
+| Verify the host’s result from a different seat | [Proof settlement](https://sepolia.etherscan.io/tx/0xa5c4a95b0f5a23333f44591421950efe89c31da0c001c1beaf099a041b953b98) |
+| Advance the host’s expired turn | [Turn advancement](https://sepolia.etherscan.io/tx/0x90f288d3ed0ee19cef83dc9e25191111982c17eb4b72adb0e678fcc8a79b2239) |

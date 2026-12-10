@@ -216,6 +216,10 @@ tbody a { color:var(--primary-dark); }
 .legend { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:9px 15px; padding:9px 12px; color:var(--muted); font-size:11px; }
 .legend span,.eyeline { display:flex; align-items:center; gap:6px; }
 .legend i,.eyeline i { border-radius:50%; width:10px; height:10px; display:inline-block; flex:none; }
+.room-recovery,.room-read-error { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
+.room-recovery { margin:0 0 12px; }
+.room-recovery small { display:block; margin-top:4px; }
+
 .game-dock,.proof { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-top:12px; }
 .game-dock small,.proof small { display:block; margin-top:4px; }
 .proof { margin:0 0 12px; background:#fbf9ff; border-color:#e5dcff; }
