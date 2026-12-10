@@ -56,7 +56,7 @@ function viewBots(team) {
   return team.map(({id,name,style,wallet})=>({id,name,style,address:wallet.address}));
 }
 
-function service(address,queued,timed=false,lending=false,market=false,cities=false,world=false,protection=false) {
+function service(address,queued,timed=false,lending=false,market=false,cities=false,world=false,protection=false,infrastructure=false) {
   const game=new Contract(address,cities?[...abi,...marketAbi,...cityAbi]:market?[...abi,...marketAbi]:abi,provider);
   const locks=new Set();
   function requireIntent(input,origin,now) {
@@ -77,7 +77,7 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
   async function availableBots() {
     const team=bots();
     const balances=await Promise.all(team.map(bot=>provider.getBalance(bot.wallet.address)));
-    return { bots:viewBots(team), waitingTurns:queued, timedTurns:timed, lending, market, cities, world, protection, available:balances.every(balance=>balance>=minimumGas), chainId:chain.chainId, contract:address };
+    return { bots:viewBots(team), waitingTurns:queued, timedTurns:timed, lending, market, cities, world, protection, infrastructure, available:balances.every(balance=>balance>=minimumGas), chainId:chain.chainId, contract:address };
   }
 
   async function broadcast(bot,method,args) {
@@ -316,13 +316,14 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
 }
 
 const legacy=service(legacyAddress,false);
-function configuredService(name,timed,loans=false,market=false,cities=false,world=false,protection=false) {
+function configuredService(name,timed,loans=false,market=false,cities=false,world=false,protection=false,infrastructure=false) {
   const address=process.env[name];
-  return address&&isAddress(address)?{address:getAddress(address),game:service(getAddress(address),true,timed,loans,market,cities,world,protection)}:null;
+  return address&&isAddress(address)?{address:getAddress(address),game:service(getAddress(address),true,timed,loans,market,cities,world,protection,infrastructure)}:null;
 }
 const durable=configuredService("MOGUL_QUICK_WAIT_CONTRACT",false);
 const timed=configuredService("MOGUL_QUICK_TIMED_CONTRACT",true);
 const lending=configuredService("MOGUL_QUICK_LENDING_CONTRACT",true,true);
+const infrastructure=configuredService("MOGUL_QUICK_INFRASTRUCTURE_CONTRACT",true,true,true,true,true,true,true);
 const protectedWorld=configuredService("MOGUL_QUICK_PROTECTED_CONTRACT",true,true,true,true,true,true);
 const world=configuredService("MOGUL_QUICK_WORLD_CONTRACT",true,true,true,true,true);
 const cities=configuredService("MOGUL_QUICK_CITY_CONTRACT",true,true,true,true);
@@ -330,10 +331,10 @@ const market=configuredService("MOGUL_QUICK_MARKET_CONTRACT",true,true,true);
 
 function quickService(address) {
   if (!address) return durable?.game;
-  return [protectedWorld,world,cities,market,lending,timed,durable].find(entry=>entry?.address.toLowerCase()===String(address).toLowerCase())?.game;
+  return [infrastructure,protectedWorld,world,cities,market,lending,timed,durable].find(entry=>entry?.address.toLowerCase()===String(address).toLowerCase())?.game;
 }
 
-export const availableBots=()=>(protectedWorld?.game??world?.game??cities?.game??market?.game??lending?.game??timed?.game??durable?.game??legacy).availableBots();
+export const availableBots=()=>(infrastructure?.game??protectedWorld?.game??world?.game??cities?.game??market?.game??lending?.game??timed?.game??durable?.game??legacy).availableBots();
 export const quickStep=(input,origin)=>legacy.quickStep(input,origin);
 export function prepareJob(input,origin) {
   const game=quickService(input?.contract);

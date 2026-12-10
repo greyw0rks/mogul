@@ -223,3 +223,17 @@ The corrected deployment also seated all three managed bots in a new Quick Play 
 | Repair requested | [Repair payment request](https://sepolia.etherscan.io/tx/0x8e1ec5802e7f116c39249bb182765e3c56340f74a455d0b6f66c89699b8b3d5a) |
 | Zama confirms repair affordability | [Work scheduled](https://sepolia.etherscan.io/tx/0xb33025fd9e0239edf64ea219f856e097b93222f9c23372f1b4872a11c833cdf6) |
 | Next round begins and repair completes | [Round boundary](https://sepolia.etherscan.io/tx/0xa45d8ae74bed4215d39f88d7fc7308c7335fd518c933c5b2102e12a7d69ee968) |
+
+## District infrastructure
+
+[InfrastructureMogul](https://sepolia.etherscan.io/address/0x33E9891BBfe18F87e2dbf735c80e2e450a3aE8C6) deployed on Sepolia in block 12311672. The game creates an [infrastructure ledger](https://sepolia.etherscan.io/address/0xE7C222d3b96bb9747721db0E27327E9dE93Dc6c6) for district projects. [Deployment receipt](https://sepolia.etherscan.io/tx/0x6dbee0bfa1f832e54a6f522adba6c24ec74929199d59d8e8259345174948d87a)
+
+A four-wallet New Manhattan test used the production mobile browser to fund **Exchange District** for **M$ 300**. The wallet’s authorized view confirmed the deduction from its encrypted balance. City News announced the funded project and its opening round while the property rates stayed unchanged. At the next round boundary, Guild Square rose from **M$ 870 to M$ 957** in property value and from **M$ 174 to M$ 200** in rent. City Economy matched the Sepolia quote. A property in a different district kept its original rates. [Live City News and City Economy](https://playmogul.vercel.app/app/economy/?room=1&infrastructure=1)
+
+The new Quick Play contract seated the three managed bots and opened the board on the short production domain. [Quick Play room](https://playmogul.vercel.app/app/match/?room=2&quick=8)
+
+| Check | Sepolia receipt |
+| --- | --- |
+| District funding submitted | [Fund upgrade](https://sepolia.etherscan.io/tx/0xb99b319e513b3a2f38074205e8f4a968c2de21119cd74c549f66d7e3ccb76e82) |
+| Affordability proof settles payment | [Funding confirmed](https://sepolia.etherscan.io/tx/0xadf00fc19eecb40191b1e84c2bc2065eb819d5845a9adb36a8c59f5431d03dde) |
+| Next round starts and the upgrade opens | [Round boundary](https://sepolia.etherscan.io/tx/0xd74ae488aa8f719265ef479d0cd9b7ee466464244537783cf8cc4f6b8ac7cecc) |

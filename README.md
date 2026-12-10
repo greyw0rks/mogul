@@ -8,7 +8,7 @@ MOGUL is a four-player property strategy game built with Zama on Ethereum Sepoli
 
 - **Practice** opens in your browser without a wallet.
 - **Quick Play** lets you pick a city and face three server-run opponents. Connect a Sepolia wallet and follow the faucet guide to get test ETH for gas.
-- **Multiplayer** lets you share a room with friends. Roll the dice, buy or auction unowned property, and develop your holdings to raise rent. In Living World matches, district events change property values and rents. City News shows forecasts and recovery, and you can insure and repair your properties.
+- **Multiplayer** lets you share a room with friends. Roll the dice, buy or auction unowned property, and develop your holdings to raise rent. In Living World matches, district events change property values and rents. City News shows forecasts and recovery, and you can insure and repair your properties or fund district infrastructure.
 
 ## How Zama fits
 

@@ -8,6 +8,8 @@ const { abi: cities } = require("../artifacts/contracts/CityMogul.sol/CityMogul.
 const { abi: world } = require("../artifacts/contracts/WorldMogul.sol/WorldMogul.json");
 const { abi: protection } = require("../artifacts/contracts/ProtectedMogul.sol/ProtectedMogul.json");
 const { abi: protectionLedger } = require("../artifacts/contracts/ProtectionLedger.sol/ProtectionLedger.json");
+const { abi: infrastructure } = require("../artifacts/contracts/InfrastructureLedger.sol/InfrastructureLedger.json");
+const infrastructureNames = new Set(["fundDistrict","districtState","DistrictFunded","DistrictForecast"]);
 const protectionNames = new Set(["protectionLedger"]);
 const worldNames = new Set(["viewWorld","DistrictForecast"]);
 const cityNames = new Set(["createCityMatch","createCityQuickMatch","cityOf","basePriceForRoom","cityTilePrice","CitySelected"]);
@@ -32,6 +34,8 @@ fs.writeFileSync("lib/city.abi.json", JSON.stringify(cities.filter(item=>cityNam
 fs.writeFileSync("lib/world.abi.json", JSON.stringify(world.filter(item=>worldNames.has(item.name)), null, 2) + "\n");
 
 fs.writeFileSync("lib/protection.abi.json", JSON.stringify([...protection.filter(item=>protectionNames.has(item.name)),...protectionLedger.filter(item=>["protectProperty","viewProtection","PropertyProtection"].includes(item.name))], null, 2) + "\n");
+
+fs.writeFileSync("lib/infrastructure.abi.json", JSON.stringify(infrastructure.filter(item=>infrastructureNames.has(item.name)), null, 2) + "\n");
 
 const { abi: social } = require("../artifacts/contracts/MogulSocial.sol/MogulSocial.json");
 fs.writeFileSync("lib/social.abi.json", JSON.stringify(social, null, 2) + "\n");

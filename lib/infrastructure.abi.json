@@ -1,0 +1,157 @@
+[
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "gameId",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint8",
+        "name": "warningRound",
+        "type": "uint8"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint8",
+        "name": "district",
+        "type": "uint8"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint8",
+        "name": "eventType",
+        "type": "uint8"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint16",
+        "name": "valueBps",
+        "type": "uint16"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint16",
+        "name": "rentBps",
+        "type": "uint16"
+      }
+    ],
+    "name": "DistrictForecast",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "gameId",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint8",
+        "name": "district",
+        "type": "uint8"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint8",
+        "name": "sponsor",
+        "type": "uint8"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint8",
+        "name": "opensRound",
+        "type": "uint8"
+      }
+    ],
+    "name": "DistrictFunded",
+    "type": "event"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      }
+    ],
+    "name": "districtState",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "uint8",
+            "name": "round",
+            "type": "uint8"
+          },
+          {
+            "internalType": "uint8",
+            "name": "district",
+            "type": "uint8"
+          },
+          {
+            "internalType": "uint8",
+            "name": "eventType",
+            "type": "uint8"
+          },
+          {
+            "internalType": "uint16",
+            "name": "valueBps",
+            "type": "uint16"
+          },
+          {
+            "internalType": "uint16",
+            "name": "rentBps",
+            "type": "uint16"
+          }
+        ],
+        "internalType": "struct MarketMogul.Market",
+        "name": "warning",
+        "type": "tuple"
+      },
+      {
+        "components": [
+          {
+            "internalType": "uint8",
+            "name": "sponsor",
+            "type": "uint8"
+          },
+          {
+            "internalType": "uint8",
+            "name": "opensRound",
+            "type": "uint8"
+          }
+        ],
+        "internalType": "struct InfrastructureLedger.Project[4]",
+        "name": "upgrades",
+        "type": "tuple[4]"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint8",
+        "name": "district",
+        "type": "uint8"
+      }
+    ],
+    "name": "fundDistrict",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  }
+]

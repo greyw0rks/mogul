@@ -9,7 +9,7 @@ async function main() {
     process.env.NEXT_PUBLIC_MOGUL_LENDING_ADDRESS,
     process.env.NEXT_PUBLIC_MOGUL_MARKET_ADDRESS
   ].filter(Boolean);
-  if (!["Mogul","RankedMogul","TournamentMogul","LendingMogul","MarketMogul","CityMogul","WorldMogul","ProtectedMogul","MogulSocial"].includes(contract)) throw new Error("Choose Mogul, RankedMogul, TournamentMogul, LendingMogul, MarketMogul, CityMogul, WorldMogul, ProtectedMogul or MogulSocial.");
+  if (!["Mogul","RankedMogul","TournamentMogul","LendingMogul","MarketMogul","CityMogul","WorldMogul","ProtectedMogul","InfrastructureMogul","MogulSocial"].includes(contract)) throw new Error("Choose Mogul, RankedMogul, TournamentMogul, LendingMogul, MarketMogul, CityMogul, WorldMogul, ProtectedMogul, InfrastructureMogul or MogulSocial.");
   const args = contract==="MogulSocial" ? [process.env.NEXT_PUBLIC_MOGUL_ADDRESS || ethers.ZeroAddress,games] : [];
   const game = await ethers.deployContract(contract,args);
   await game.waitForDeployment();

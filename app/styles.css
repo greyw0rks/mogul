@@ -235,6 +235,8 @@ tbody a { color:var(--primary-dark); }
 .protection-properties li { padding:12px; border:1px solid var(--line); border-radius:12px; }
 .protection-properties li h3 { margin:0 0 4px; }
 .protection-properties li button { margin:8px 8px 0 0; }
+.infrastructure-projects { grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); }
+.infrastructure-rate { display:block; }
 .protection-progress { display:flex!important; align-items:center; gap:4px; margin-top:4px; }
 
 .game-dock,.proof { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-top:12px; }

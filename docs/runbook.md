@@ -43,9 +43,17 @@ The original Living World rooms use the Sepolia [WorldMogul contract](https://se
 
 To deploy this variant, set `MOGUL_DEPLOY_CONTRACT=WorldMogul` and run `npm run deploy:sepolia`. Set `NEXT_PUBLIC_MOGUL_WORLD_ADDRESS` for the static export and `MOGUL_QUICK_WORLD_CONTRACT` for the worker. Living World lobbies use `world=1` and managed rooms use `quick=6`. Existing City Lobby links and wallet friend invites continue to use the earlier CityMogul deployment.
 
+### District infrastructure
+
+New Quick Play rooms and the [Living World Lobby](https://playmogul.vercel.app/app/lobby/?infrastructure=1) use [InfrastructureMogul on Sepolia](https://sepolia.etherscan.io/address/0x33E9891BBfe18F87e2dbf735c80e2e450a3aE8C6). Owners can open **City Economy** during their turn and spend **M$ 300** to fund one upgrade in a district where they own property. The payment requires a Zama affordability proof. Ordinary four-wallet rooms have a **Verify Result** button for that proof.
+
+The upgrade opens at the next round boundary and stays in effect for the rest of the match. It raises purchase prices and property values by **10%** and rents by **15%** across the district. The contract combines the upgrade with any district hazard or repair adjustment. City News shows the sponsor and opening round while work is funded, then shows the active rates.
+
+Set `MOGUL_DEPLOY_CONTRACT=InfrastructureMogul` to deploy the game and its infrastructure ledger. Use `NEXT_PUBLIC_MOGUL_INFRASTRUCTURE_ADDRESS` for the static export and `MOGUL_QUICK_INFRASTRUCTURE_CONTRACT` for the worker. The new rooms use `infrastructure=1` or `quick=8`. Earlier room links keep their original contracts.
+
 ### Property insurance and repairs
 
-New Quick Play matches and the [Living World Lobby](https://playmogul.vercel.app/app/lobby/?protected=1) use [ProtectedMogul on Sepolia](https://sepolia.etherscan.io/address/0xD8F638436ccF860364410309223303742f523827). The opening round gives players time to buy and insure properties. Starting in round two, the first eligible verified roll forecasts a sewer failure or flood in a district with property owners. City News keeps the warning, impact, and recovery timeline.
+The earlier insurance and repairs rooms use [ProtectedMogul on Sepolia](https://sepolia.etherscan.io/address/0xD8F638436ccF860364410309223303742f523827). The opening round gives players time to buy and insure properties. Starting in round two, the first eligible verified roll forecasts a sewer failure or flood in a district with property owners. City News keeps the warning, impact, and recovery timeline.
 
 Open **Insurance & Repairs** from the match navigation. During your turn, insure an owned property for **4% of its base price** before its district is warned. The policy stays active while you own the property. File one claim during impact or recovery for **8% of base price**. The payout goes to your encrypted Mogul Cash balance.
 

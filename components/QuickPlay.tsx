@@ -6,13 +6,13 @@ import { ArrowRight, Bot, Check, Coins, Wallet, Zap } from "lucide-react";
 import { BrowserProvider } from "ethers";
 import { useCallback, useEffect, useState } from "react";
 import { CityPicker } from "./CityPicker";
-import { CITY_CONTRACT, WORLD_CONTRACT, PROTECTED_CONTRACT, CONTRACT, cityMode, timedQuickMode, roomContract, roomQuery, type QuickMode, chainContract, connectedAddress, rememberRoom, describe, wallet, writeAt } from "../lib/chain";
+import { CITY_CONTRACT, WORLD_CONTRACT, PROTECTED_CONTRACT, INFRASTRUCTURE_CONTRACT, CONTRACT, cityMode, timedQuickMode, roomContract, roomQuery, type QuickMode, chainContract, connectedAddress, rememberRoom, describe, wallet, writeAt } from "../lib/chain";
 import { useSepoliaFunds, WalletFunding, WalletSetup, type WalletContext } from "./WalletSetup";
 import { quickIntent } from "../lib/quick-intent.mjs";
 
 export const QUICK_PLAY = process.env.NEXT_PUBLIC_MOGUL_QUICK_PLAY==="1";
 const api="/api/quick-play";
-const modeKey=(mode:QuickMode)=>mode==="7"?"protected-":mode==="6"?"world-":mode==="5"?"cities-":mode==="4"?"market-":mode==="3"?"lending-":mode==="2"?"timed-":mode==="1"?"wait-":"";
+const modeKey=(mode:QuickMode)=>mode==="8"?"infrastructure-":mode==="7"?"protected-":mode==="6"?"world-":mode==="5"?"cities-":mode==="4"?"market-":mode==="3"?"lending-":mode==="2"?"timed-":mode==="1"?"wait-":"";
 const resumeKey=(address:string,mode:QuickMode="",city=0)=>`mogul-quick-${modeKey(mode)}room-${address.toLowerCase()}${cityMode(mode)?`-${city}`:""}`;
 const sessionKey=(room:bigint,address:string,mode:QuickMode="")=>`mogul-quick-${modeKey(mode)}session-${room}-${address.toLowerCase()}`;
 const launchSteps=[[Wallet,"Connect wallet"],[Coins,"Get test ETH"],[Bot,"Start match"]] as const;
@@ -34,7 +34,7 @@ async function authorize(room:bigint,address:string,mode:QuickMode="") {
   return data;
 }
 
-async function availability():Promise<{available:boolean;bots:BotSeat[];contract:string;waitingTurns?:boolean;timedTurns?:boolean;lending?:boolean;market?:boolean;cities?:boolean;world?:boolean;protection?:boolean}> {
+async function availability():Promise<{available:boolean;bots:BotSeat[];contract:string;waitingTurns?:boolean;timedTurns?:boolean;lending?:boolean;market?:boolean;cities?:boolean;world?:boolean;protection?:boolean;infrastructure?:boolean}> {
   const response=await fetch(api,{cache:"no-store",signal:AbortSignal.timeout(12000)});
   if (!response.ok) throw new Error("Quick Play is temporarily unavailable.");
   return response.json();
@@ -80,7 +80,7 @@ export function QuickPlayLaunch({walletState}: {walletState:WalletContext}) {
       const address=await connectedAddress();
       if (!address) throw new Error("Switch your wallet to Sepolia.");
       if (ready.bots.some(bot=>bot.address.toLowerCase()===address.toLowerCase())) throw new Error("Use a human-controlled wallet to start Quick Play.");
-      const mode:QuickMode=ready.protection?"7":ready.world?"6":ready.cities?"5":ready.market?"4":ready.lending?"3":ready.timedTurns?"2":ready.waitingTurns?"1":"";
+      const mode:QuickMode=ready.infrastructure?"8":ready.protection?"7":ready.world?"6":ready.cities?"5":ready.market?"4":ready.lending?"3":ready.timedTurns?"2":ready.waitingTurns?"1":"";
       const target=roomContract(mode);
       if (!target || ready.contract.toLowerCase()!==target.toLowerCase()) throw new Error("Quick Play is being updated.");
       const key=resumeKey(address,mode,city);
@@ -144,7 +144,7 @@ export function QuickPlayLaunch({walletState}: {walletState:WalletContext}) {
         <WalletFunding key={walletState.address} address={walletState.address} state={funds} needed={gasNeeded} guided/>
       </>}
       {readyToStart&&(step===2||gasNeeded)&&<>
-        {(CITY_CONTRACT||WORLD_CONTRACT||PROTECTED_CONTRACT)&&<CityPicker city={city} onChange={setCity} disabled={busy}/>}
+        {(CITY_CONTRACT||WORLD_CONTRACT||PROTECTED_CONTRACT||INFRASTRUCTURE_CONTRACT)&&<CityPicker city={city} onChange={setCity} disabled={busy}/>}
         <p className="quick-setup-note">{continuing
           ?"Your room is ready. Continue to finish setting up the bots."
           :"In your wallet, confirm the room transaction, then sign the message that lets the bots play in that room. Signing the message is free."}</p>

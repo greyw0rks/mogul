@@ -4,7 +4,7 @@ import { Bell, Clock3, Volume2, VolumeX, X, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Room } from "../lib/chain";
 import { getCity } from "../lib/board";
-import { districtTimeline, districtUpdate, marketChanges, marketHeadline, worldEvent, type MarketEvent } from "../lib/market";
+import { INFRASTRUCTURE_EFFECT, districtTimeline, districtUpdate, marketChanges, marketHeadline, worldEvent, type MarketEvent } from "../lib/market";
 import { repairStatus } from "../lib/protection";
 import { MarketBrief } from "./MarketOverview";
 
@@ -110,7 +110,7 @@ export function LiveCityNews({room,label,living=false}: {room:Room;label:(index:
   const round=Math.floor(room.turns/4)+1;
   const forecast=room.world?.at(-1);
   const forecastMessage=round>5||room.phase>=5
-    ? "The forecast window has closed. Prices and rents are at baseline."
+    ? "The forecast window has closed."
     : room.protections
       ? round===1?"Preparation round. Buy and insure properties before district warnings begin in round 2."
         :"An eligible verified roll publishes a warning for a district with owned properties."
@@ -119,7 +119,7 @@ export function LiveCityNews({room,label,living=false}: {room:Room;label:(index:
     const old=previous.current;
     previous.current=room;
     if (old===room) return;
-    const {tiles}=getCity(room.city);
+    const {tiles,districts}=getCity(room.city);
     const marketNotice=forecast
       ? old.world?.at(-1)?.round!==forecast.round||Math.floor(old.turns/4)+1!==round
         ? districtUpdate(forecast,round,room.city) : ""
@@ -139,7 +139,17 @@ export function LiveCityNews({room,label,living=false}: {room:Room;label:(index:
       return latest&&(!previousAsset||latest!==repairStatus(previousAsset,Math.floor(old.turns/4)+1))
         ? [`${tiles[id].name}. ${latest}.`] : [];
     });
-    const updates=[...repairs,marketNotice,announcement].filter(Boolean);
+    const projects=(room.projects??[]).flatMap((project,id)=>{
+      const opens=project.opensRound;
+      if(!opens) return [];
+      const prior=old.projects?.[id];
+      if ((prior?.opensRound??0)!==opens && opens>round)
+        return [`${districts[id].name} infrastructure funded. Opens in round ${opens}.`];
+      const oldRound=Math.floor(old.turns/4)+1;
+      return opens<=round&&(!prior?.opensRound||opens>oldRound)
+        ? [`${districts[id].name} infrastructure opened. ${INFRASTRUCTURE_EFFECT}.`] : [];
+    });
+    const updates=[...projects,...repairs,marketNotice,announcement].filter(Boolean);
     if (updates.length) {
       setItems(current=>[...updates,...current].slice(0,6));
       setAlert(updates[0]);
@@ -159,6 +169,13 @@ export function LiveCityNews({room,label,living=false}: {room:Room;label:(index:
       {forecast&&<DistrictTimeline forecast={forecast} round={round} city={room.city} closed={room.phase>=5}/>}
       {room.world&&expanded&&room.world.slice(0,-1).reverse().map(earlier=><DistrictTimeline key={earlier.round} forecast={earlier} round={round} city={room.city} closed={room.phase>=5}/>)}
       {room.world&&!forecast&&<p className="district-forecast-empty">{forecastMessage}</p>}
+      {room.projects?.some(project=>project.opensRound>0)&&<div className="district-repairs" aria-label="District infrastructure updates">
+        <strong>District infrastructure</strong><ul>{room.projects.flatMap((project,id)=>project.opensRound>0
+          ? [<li key={id}><strong>{getCity(room.city).districts[id].name}</strong>
+              <small>{round>=project.opensRound?`Open since round ${project.opensRound} · ${INFRASTRUCTURE_EFFECT}`
+                :`Funded by ${label(project.sponsor)} · opens in round ${project.opensRound}`}</small></li>] : [])}</ul>
+        {room.market&&room.upgrades.includes(room.market.district)&&<small>District events and infrastructure both affect the rates shown in City Economy.</small>}
+      </div>}
       {room.protections?.some(asset=>asset.readyRound>0)&&<div className="district-repairs">
         <strong>Property repairs</strong><ul>{room.protections.flatMap((asset,id)=>asset.readyRound>0
           ? [<li key={id}><strong>{getCity(room.city).tiles[id].name}</strong><small>{repairStatus(asset,round)}</small></li>] : [])}</ul>

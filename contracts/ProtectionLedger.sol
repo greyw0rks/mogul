@@ -31,7 +31,7 @@ contract ProtectionLedger {
         uint8 readyRound;
     }
 
-    address private immutable game = msg.sender;
+    address internal immutable game = msg.sender;
     mapping(uint256 => Protection[24]) private protection;
     mapping(uint256 => uint16) private hazards;
     error InvalidAction();
@@ -82,7 +82,7 @@ contract ProtectionLedger {
         return 12;
     }
 
-    function recordPayment(uint256 id, uint8 tile, uint8 action, uint8 round) external onlyGame {
+    function recordPayment(uint256 id, uint8 tile, uint8 action, uint8 round) public virtual onlyGame {
         Protection storage asset = protection[id][tile];
         if (action == 0) {
             asset.coveredRound = round;
@@ -97,12 +97,12 @@ contract ProtectionLedger {
         protection[id][tile].coveredRound = 0;
     }
 
-    function repaired(uint256 id, uint8 tile, uint8 round) external view returns (bool) {
+    function repaired(uint256 id, uint8 tile, uint8 round) public view returns (bool) {
         Protection storage asset = protection[id][tile];
         return asset.readyRound != 0 && asset.readyRound <= round;
     }
 
-    function hazardSample(uint256 id, uint8 round, uint32 sample) external onlyGame returns (uint32) {
+    function hazardSample(uint256 id, uint8 round, uint32 sample) public onlyGame returns (uint32) {
         uint8[24] memory owners = IProtectionGame(game).viewMatch(id).owners;
         uint8 occupied;
         for (uint8 tile; tile < 24; ++tile) {
