@@ -162,3 +162,16 @@ The contract counted **32 turn steps** and recorded market events in all eight r
 | Final result and XP source | [Confirmed match result](https://sepolia.etherscan.io/tx/0xc15679170db1ab3c7fd47da3c51fe3a28e5b5cf721cedf63bf4233389b48c19b) |
 
 [Open the test wallet profile](https://mogul-hackathon-preview.vercel.app/app/profile/?wallet=0x4908c697eab8a8a2FE95121d7dF8E3b5c16dc0a7)
+
+## Guided live onboarding
+
+A mobile Chromium test on production checked the no-wallet options, the MetaMask Mobile link, network switching with Sepolia added when missing, both faucet links, and copying the public wallet address. The test simulated a zero balance and then rechecked against a funded Sepolia test wallet. It did not request a faucet payout or open the mobile wallet app.
+
+That funded wallet created a Neo Tokyo room in production. The browser rejected the first bot authorization, retried it, and confirmed that only one room creation transaction was sent. Three server-managed bots joined. The browser confirmed that the first human turn waited for **Play Turn**, displayed the guide above the board, then started the 60-second clock, rolled the dice, and ended the turn. [Play MOGUL](https://mogul-hackathon-preview.vercel.app/app/play/) · [Neo Tokyo test room](https://mogul-hackathon-preview.vercel.app/app/match/?room=6&quick=5)
+
+| Step | Sepolia receipt |
+| --- | --- |
+| Create Neo Tokyo Quick Play room | [Room creation](https://sepolia.etherscan.io/tx/0x5bfe633cfaef19f8693573398a0ee1b15871ee69f0d84281806bdedb0eabaa4e) |
+| Start the first-turn countdown | [Play Turn](https://sepolia.etherscan.io/tx/0x2dfde7ed36f76a392b4eba32da9008208bdffea677232da81f930951c4d5474e) |
+| Roll the dice | [Roll Dice](https://sepolia.etherscan.io/tx/0x6c71505cfe7857342948ce717ec79d285a9da7e36a2dc5c38d6aedc073b63145) |
+| Complete the first turn | [End Turn](https://sepolia.etherscan.io/tx/0x2a65776da2f02155f874d20e82f7969e6d9379ff12a83f479db6bb56d5e31943) |

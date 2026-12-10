@@ -35,7 +35,13 @@ The hosted build uses [MOGUL on Ethereum Sepolia](https://sepolia.etherscan.io/a
 
 ### Quick Play against three bots
 
-Open [Play MOGUL](https://mogul-hackathon-preview.vercel.app/app/play/), choose a city, and select **Start Quick Play**. Connect an Ethereum wallet on the Play page. The setup helps switch to Sepolia, shows available test ETH, and links to a faucet and a balance recheck. Confirm room creation in your wallet and sign the room authorization. **Play without a wallet** opens the practice match immediately. Victor Sterling, Victoria Chase and Adrian Blackwood take the other three seats through live Sepolia transactions. After you end your turn, the server completes the three bot turns even with the game tab closed. When the bots finish, the match holds your seat until you choose **Play Turn** and confirm it in your wallet. This starts a 60-second onchain countdown that runs with the tab closed. The server submits a pass at expiry and completes the bot turns. The server retries pending proofs while your turn is active. Any remaining proof or auction settlement finishes before the pass. On the board, **Lobby Music** plays the jazz loop and **City News** tracks purchases, developments, and auctions.
+Open [Play MOGUL](https://mogul-hackathon-preview.vercel.app/app/play/) and follow the three steps. Connect an Ethereum wallet and add or switch to Sepolia. Copy your public wallet address to request test ETH from a faucet. Return to Play to refresh the balance, or choose **Recheck balance**. Test ETH pays network fees. The match gives each player their starting Mogul Cash.
+
+Choose a city and select **Start Quick Play**. Confirm room creation in your wallet, then sign the separate, free authorization for the three bots to play in that room. If you decline the signature, choose **Continue Quick Play Setup** to resume the room you already created. **Play without a wallet** opens the practice match immediately.
+
+The **Your first turn** guide sits above the board. Confirm **Play Turn** to start the 60-second clock, roll the dice, and follow the actions for the tile you land on. When available, you can buy the property, open an auction, or pass. Use **End Turn** when you’re done.
+
+After you end your turn, the server completes the three bot turns even with the game tab closed. When the bots finish, the match holds your seat until you choose **Play Turn** and confirm it in your wallet. This starts a 60-second onchain countdown that runs with the tab closed. The server submits a pass at expiry and completes the bot turns. The server retries pending proofs while your turn is active. Any remaining proof or auction settlement finishes before the pass. On the board, **Lobby Music** plays the jazz loop and **City News** tracks purchases, developments, and auctions.
 
 The Quick Play API and Vercel Queues worker limit requests to a signed room intent, validate the caller against the onchain room host and uses the public board plus each bot's authorized Zama values. Bot keys are held in the sensitive Vercel variable `MOGUL_QUICK_PLAY_KEYS` as a JSON array of three dedicated Sepolia signer keys. The Otari-generated numeric profiles are bundled with the bot runner. Each bot needs an available testnet gas balance.
 
@@ -61,7 +67,7 @@ To deploy another instance, set `MOGUL_DEPLOY_CONTRACT=TournamentMogul` in the d
 
 Open **My Empire** from the match navigation, or visit [My Empire](https://mogul-hackathon-preview.vercel.app/app/empire/) with your match wallet connected. The page uses onchain ownership and development data for the selected room. Choose **Practice** to see your browser-saved holdings. The **Private Vault** needs a separate wallet authorization to reveal your cash.
 
-Open **Play** in a browser with a wallet extension or a mobile wallet's browser. The guided flow links to the [MetaMask installer](https://metamask.com/download) and the [Google Cloud Sepolia faucet](https://cloud.google.com/application/web3/faucet/ethereum/sepolia). A faucet can require sign-in or limit claims. Use the [Ethereum Sepolia faucet list](https://ethereum.org/developers/docs/networks/#sepolia) for alternatives.
+Open **Play** in a browser with a wallet extension or a mobile wallet's browser. The guided flow links to MetaMask Mobile, the [MetaMask installer](https://metamask.io/download/), the [Google Cloud Sepolia faucet](https://cloud.google.com/application/web3/faucet/ethereum/sepolia), and the [Sepolia PoW faucet](https://sepolia-faucet.pk910.de/). A faucet can require sign-in or limit claims. Use the [Ethereum Sepolia faucet list](https://ethereum.org/developers/docs/networks/#sepolia) for alternatives.
 
 ### Borrow against a property
 

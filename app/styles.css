@@ -555,3 +555,24 @@ form .button.full { justify-self:stretch; }
 .world-event-detail { margin-top:5px; font-size:12px; }
 @keyframes world-activity { from { opacity:.66; } to { opacity:1; } }
 @media (prefers-reduced-motion:reduce) { .world-activity { animation:none; } }
+
+.quick-setup-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; list-style:none; padding:0; margin:14px 0; }
+.quick-setup-steps li { display:flex; align-items:center; min-width:0; gap:8px; border:1px solid var(--border); border-radius:11px; padding:8px 10px; color:var(--muted); font-size:13px; font-weight:750; line-height:1.2; }
+.quick-setup-steps li span { display:grid; flex:none; place-items:center; width:30px; height:30px; border-radius:8px; background:var(--surface-soft); }
+.quick-setup-steps [aria-current="step"] { border-color:var(--primary); background:var(--primary-soft); color:var(--primary-dark); }
+.quick-setup-steps [data-done="true"] span { color:var(--success); }
+.quick-setup-body { padding:2px 14px 14px; border:1px solid var(--border); border-radius:12px; background:var(--surface-soft); }
+.quick-setup-body:has(>p:only-child) { padding:12px 14px; }
+.quick-setup-body .quick-setup-note { font-size:13px; }
+.funding-address { display:inline-block; max-width:100%; overflow-wrap:anywhere; padding:5px 9px; color:var(--ink); background:var(--surface); border:1px solid var(--border); border-radius:8px; }
+.first-turn-guide { margin-top:12px; border-color:var(--primary-soft); background:var(--surface-soft); }
+.first-turn-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+.first-turn-heading p { max-width:63ch; }
+.first-turn-guide .first-turn-dock { padding-top:11px; border-top:1px solid var(--border); }
+.first-turn-guide > .panel { margin-top:12px; }
+@media(max-width:560px) {
+  .quick-setup-steps { gap:5px; }
+  .quick-setup-steps li { flex-direction:column; justify-content:center; gap:5px; padding:7px 3px; text-align:center; font-size:11px; }
+  .quick-setup-steps li span { width:26px; height:26px; }
+  .quick-setup-body { padding-inline:10px; }
+}

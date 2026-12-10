@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Bot, Zap } from "lucide-react";
+import { ArrowRight, Bot, Check, Coins, Wallet, Zap } from "lucide-react";
 import { BrowserProvider } from "ethers";
 import { useCallback, useEffect, useState } from "react";
 import { CityPicker } from "./CityPicker";
-import { CITY_CONTRACT, CONTRACT, LENDING_CONTRACT, MARKET_CONTRACT, roomContract, roomQuery, type QuickMode, chainContract, connectedAddress, rememberRoom, describe, wallet, writeAt } from "../lib/chain";
+import { CITY_CONTRACT, CONTRACT, roomContract, roomQuery, type QuickMode, chainContract, connectedAddress, rememberRoom, describe, wallet, writeAt } from "../lib/chain";
 import { useSepoliaFunds, WalletFunding, WalletSetup, type WalletContext } from "./WalletSetup";
 import { quickIntent } from "../lib/quick-intent.mjs";
 
@@ -15,6 +15,7 @@ const api="/api/quick-play";
 const modeKey=(mode:QuickMode)=>mode==="5"?"cities-":mode==="4"?"market-":mode==="3"?"lending-":mode==="2"?"timed-":mode==="1"?"wait-":"";
 const resumeKey=(address:string,mode:QuickMode="",city=0)=>`mogul-quick-${modeKey(mode)}room-${address.toLowerCase()}${mode==="5"?`-${city}`:""}`;
 const sessionKey=(room:bigint,address:string,mode:QuickMode="")=>`mogul-quick-${modeKey(mode)}session-${room}-${address.toLowerCase()}`;
+const launchSteps=[[Wallet,"Connect wallet"],[Coins,"Get test ETH"],[Bot,"Start match"]] as const;
 type BotSeat={id:string;name:string;style:string;address:string};
 type Intent={address:string;room:string;expires:number;signature:string};
 type Trigger="start"|"end"|"proof"|"auction"|"bid"|"timeout";
@@ -55,10 +56,20 @@ export function QuickPlayLaunch({walletState}: {walletState:WalletContext}) {
   const [status,setStatus]=useState("");
   const [error,setError]=useState("");
   const [gasNeeded,setGasNeeded]=useState(false);
+  const [confirmedSetup,setConfirmedSetup]=useState<{address:string;city:number}|null>(null);
+  const continuing=confirmedSetup?.address===walletState.address&&confirmedSetup.city===city;
   const funds=useSepoliaFunds(walletState.address);
 
+  const readyToStart=Boolean(walletState.address&&(funds.balance!==null?funds.balance>0n:funds.failed));
+  const step=!walletState.address?0:readyToStart&&!gasNeeded?2:1;
+
+  useEffect(()=>{
+    setGasNeeded(false);
+    setError("");
+  },[walletState.address,city]);
+
   async function start() {
-    if (busy || !walletState.address || funds.balance===0n || funds.balance===null&&!funds.failed) return;
+    if (busy || !readyToStart) return;
     setBusy(true);
     setError("");
     setGasNeeded(false);
@@ -77,7 +88,8 @@ export function QuickPlayLaunch({walletState}: {walletState:WalletContext}) {
       let id=saved&&/^[1-9]\d{0,18}$/.test(saved)?BigInt(saved):null;
       const contract=chainContract(target);
       if (id) {
-        const [room,roomCity]=await Promise.all([contract.viewMatch(id).catch(()=>null),mode==="5"?contract.cityOf(id).catch(()=>null):0]);
+        const [room,roomCity]=await Promise.all([contract.viewMatch(id),mode==="5"?contract.cityOf(id):0])
+          .catch(()=>{throw new Error("Couldn’t check your existing room. Try again to continue it.");});
         const supported=room&&Number(roomCity)===city&&room.players[0].toLowerCase()===address.toLowerCase()&&
           room.players.slice(1,Number(room.seats)).every((player:string)=>ready.bots.some(bot=>bot.address.toLowerCase()===player.toLowerCase()));
         if (!supported || room.phase===6n) id=null;
@@ -94,7 +106,8 @@ export function QuickPlayLaunch({walletState}: {walletState:WalletContext}) {
         localStorage.setItem(key,String(id));
       }
       rememberRoom(address,id,mode);
-      setStatus("Sign to authorize the bot runner.");
+      setConfirmedSetup({address,city});
+      setStatus("Room confirmed. Sign to let the bots play in this room.");
       const savedIntent=mode?localStorage.getItem(sessionKey(id,address,mode)):null;
       const intent=savedIntent?JSON.parse(savedIntent) as Intent:await authorize(id,address,mode);
       if (mode) {
@@ -116,16 +129,31 @@ export function QuickPlayLaunch({walletState}: {walletState:WalletContext}) {
   return <section className="card panel">
     <div className="eyeline"><Zap size={17}/> Classic · Sepolia</div>
     <h2>Quick Play</h2>
-    <p>Play a live Zama match against three bots. Room creation and moves use Sepolia test ETH.{MARKET_CONTRACT?" City market events change property prices and rents.":LENDING_CONTRACT&&" Property-backed loans are available in the Private Vault."}</p>
-    {CITY_CONTRACT&&<CityPicker city={city} onChange={setCity} disabled={busy}/>}
-    <WalletSetup walletState={walletState}/>
-    {walletState.address&&<WalletFunding key={walletState.address} address={walletState.address} state={funds} needed={gasNeeded}/>}
-    <div className="actions">
-      {walletState.address&&funds.balance!==0n&&<button className="button primary" disabled={busy||funds.balance===null&&!funds.failed} onClick={()=>void start()}><Bot size={17}/> {busy?"Starting…":"Start Quick Play"}</button>}
-      <Link className="button secondary" href="/app/match">Play without a wallet <ArrowRight size={16}/></Link>
+    <p>Play a live match against three bots. You’ll use Sepolia test ETH for network fees.</p>
+    <ol className="quick-setup-steps" aria-label="Quick Play setup">
+      {launchSteps.map(([Icon,label],index)=>{
+        return <li key={label} aria-current={index===step?"step":undefined} data-done={index<step}>
+          <span>{index<step?<Check size={17} aria-hidden/>:<Icon size={17} aria-hidden/>}</span>{label}
+        </li>;
+      })}
+    </ol>
+    <div className="quick-setup-body">
+      {step===0&&<WalletSetup walletState={walletState} guided/>}
+      {walletState.address&&<>
+        <WalletSetup walletState={walletState}/>
+        <WalletFunding key={walletState.address} address={walletState.address} state={funds} needed={gasNeeded} guided/>
+      </>}
+      {readyToStart&&(step===2||gasNeeded)&&<>
+        {CITY_CONTRACT&&<CityPicker city={city} onChange={setCity} disabled={busy}/>}
+        <p className="quick-setup-note">{continuing
+          ?"Your room is ready. Continue to finish setting up the bots."
+          :"In your wallet, confirm the room transaction, then sign the message that lets the bots play in that room. Signing the message is free."}</p>
+        <button className="button primary" disabled={busy} onClick={()=>void start()}><Bot size={17}/> {busy?"Starting…":continuing?"Continue Quick Play Setup":"Start Quick Play"}</button>
+      </>}
+      {status&&<p className="alert" role="status">{status}</p>}
+      {error&&<p className="alert error" role="alert">{error}</p>}
     </div>
-    {status&&<p className="alert" role="status">{status}</p>}
-    {error&&<p className="alert error" role="alert">{error}</p>}
+    <div className="actions"><Link className="button secondary" href="/app/match">Play without a wallet <ArrowRight size={16}/></Link></div>
   </section>;
 }
 

@@ -89,7 +89,8 @@ export async function readWallet() {
 export async function connectWallet() {
   const injected = wallet();
   if (!injected) throw new Error("Open MOGUL in a browser with an Ethereum wallet.");
-  const accounts=await injected.request({method:"eth_requestAccounts"}) as string[];
+  const existing=await injected.request({method:"eth_accounts"}) as string[];
+  const accounts=existing.length?existing:await injected.request({method:"eth_requestAccounts"}) as string[];
   if (!accounts.length) throw new Error("Choose an account in your wallet.");
   if (Number(await injected.request({method:"eth_chainId"}))===SEPOLIA) return;
   const switchNetwork = () => injected.request({method:"wallet_switchEthereumChain",params:[{chainId:sepoliaHex}]});

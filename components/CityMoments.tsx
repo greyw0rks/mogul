@@ -34,7 +34,10 @@ export function CityMusic() {
   </div>;
 }
 
-export function TimedHumanTurn({held,seconds,busy,onStart}: {held:boolean;seconds:number;busy:boolean;onStart:()=>void}) {
+export function TimedHumanTurn({held,seconds,busy,onStart,inline=false}: {held:boolean;seconds:number;busy:boolean;onStart:()=>void;inline?:boolean}) {
+  if (held&&inline) return <button type="button" className="button primary" disabled={busy} onClick={onStart}>
+    <Zap size={17}/> {busy?"Starting…":"Play Turn"}
+  </button>;
   if (held) return <aside className="city-pop your-turn-pop" role="status">
     <span className="city-pop-icon"><Zap size={19}/></span>
     <div><strong>Your turn</strong><small>Play Turn starts your 60-second timer.</small></div>
