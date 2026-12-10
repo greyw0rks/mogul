@@ -1,0 +1,174 @@
+# MOGUL setup and deployment
+
+## Run the game
+
+Requires Node.js 22.12 or newer and npm.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [localhost:3000/app](http://localhost:3000/app) and choose **Play Now**, then **Start Practice**. Practice runs in the browser with three AI rivals and resumes from the same browser profile. Practice data uses local browser storage. Each new match starts with M$ 3,500 in virtual currency.
+
+For a production-style preview, run `npm run build`, then `npm run serve`. The static export is in `out/`. It serves the Zama client bundles and WebAssembly assets from the same origin.
+
+## Practice bot profiles
+
+Practice seats three opponents from a six-character roster. Profiles influence cash reserves, purchases, sealed bids, development and trade acceptance. Classic game rules still determine legal actions and settlement.
+
+To regenerate the strategy weights through Otari, set `OTARI_API_KEY` in the gitignored `.env.local` file, set `OTARI_REGION=eu` for an EU-scoped key, optionally set `OTARI_MODEL`, then run:
+
+```sh
+npm run bots:generate
+```
+
+The generator makes one authenticated request to Otari for six bounded profiles. Inspect `lib/bot-strategies.json` before using the weights. The browser reads the saved profiles and makes turn decisions locally.
+
+## Start a Sepolia match
+
+The hosted build uses [MOGUL on Ethereum Sepolia](https://sepolia.etherscan.io/address/0xFb4eE5Af42D03A8c419c34C1bBc72f5e6AA53A13), chain ID 11155111. Connect a funded Sepolia wallet and use the online lobby to create or join a room.
+
+### Resume a multiplayer room
+
+Open the same room link and connect the wallet you joined with. The board refreshes when you return to the tab. If Sepolia reads fail, the board keeps the last confirmed state and **Retry Room Update** refreshes it.
+
+For a pending public result, choose **Verify Result**. The room shows when it is waiting for Zama and when it is ready for a wallet transaction. Use **Retry Verification** if the proof is unavailable or you decline the request. Any funded Sepolia wallet can verify the public proof. If a player leaves mid-turn, any funded wallet can choose **Advance Expired Turn** after Sepolia confirms the deadline. Settle a pending proof or auction before advancing.
+
+### Living World districts
+
+The original Living World rooms use the Sepolia [WorldMogul contract](https://sepolia.etherscan.io/address/0xC8F8f66859Bd8351a472710399564335c0b03874). Choose any of the three cities. The first eligible verified dice roll forecasts a district event. Prices and rents stay at baseline for that warning round. The next round applies the full modifier, followed by one round at half strength and one at quarter strength. Rates return to baseline the following round or at final scoring. A new forecast needs enough match time for both recovery rounds.
+
+**City News** shows the district, current stage, upcoming stages, and exact percentage changes. **City Economy** shows the resulting purchase price, property value, and rent. The contract applies those same values to purchases, auctions, rents, and scoring.
+
+To deploy this variant, set `MOGUL_DEPLOY_CONTRACT=WorldMogul` and run `npm run deploy:sepolia`. Set `NEXT_PUBLIC_MOGUL_WORLD_ADDRESS` for the static export and `MOGUL_QUICK_WORLD_CONTRACT` for the worker. Living World lobbies use `world=1` and managed rooms use `quick=6`. Existing City Lobby links and wallet friend invites continue to use the earlier CityMogul deployment.
+
+### Property insurance and repairs
+
+New Quick Play matches and the [Living World Lobby](https://playmogul.vercel.app/app/lobby/?protected=1) use [ProtectedMogul on Sepolia](https://sepolia.etherscan.io/address/0xD8F638436ccF860364410309223303742f523827). The opening round gives players time to buy and insure properties. Starting in round two, the first eligible verified roll forecasts a sewer failure or flood in a district with property owners. City News keeps the warning, impact, and recovery timeline.
+
+Open **Insurance & Repairs** from the match navigation. During your turn, insure an owned property for **4% of its base price** before its district is warned. The policy stays active while you own the property. File one claim during impact or recovery for **8% of base price**. The payout goes to your encrypted Mogul Cash balance.
+
+Owners can pay **12% of base price** to repair an affected property during impact or the first recovery round. City News shows the expected completion round. At the start of that round, the repaired property’s rates return to baseline while the other properties in its district follow the regular timeline. The insurance premium and repair fee use the Zama affordability proof. In an ordinary room, choose **Verify Result** to confirm the payment.
+
+Deploy with `MOGUL_DEPLOY_CONTRACT=ProtectedMogul`. Its constructor deploys the protection ledger. Set `NEXT_PUBLIC_MOGUL_PROTECTED_ADDRESS` in the static export and `MOGUL_QUICK_PROTECTED_CONTRACT` in the worker. New private rooms use `protected=1` and managed rooms use `quick=7`.
+
+### Quick Play against three bots
+
+Open [Play MOGUL](https://playmogul.vercel.app/app/play/) and follow the three steps. Connect an Ethereum wallet and add or switch to Sepolia. Copy your public wallet address to request test ETH from a faucet. Return to Play to refresh the balance, or choose **Recheck balance**. Test ETH pays network fees. The match gives each player their starting Mogul Cash.
+
+Choose a city and select **Start Quick Play**. Confirm room creation in your wallet, then sign the separate, free authorization for the three bots to play in that room. If you decline the signature, choose **Continue Quick Play Setup** to resume the room you already created. **Play without a wallet** opens the practice match immediately.
+
+The **Your first turn** guide sits above the board. Confirm **Play Turn** to start the 60-second clock, roll the dice, and follow the actions for the tile you land on. When available, you can buy the property, open an auction, or pass. Use **End Turn** when you’re done.
+
+After you end your turn, the server completes the three bot turns even with the game tab closed. When the bots finish, the match holds your seat until you choose **Play Turn** and confirm it in your wallet. This starts a 60-second onchain countdown that runs with the tab closed. The server submits a pass at expiry and completes the bot turns. The server retries pending proofs while your turn is active. Any remaining proof or auction settlement finishes before the pass. On the board, **Lobby Music** plays the jazz loop and **City News** tracks purchases, developments, and auctions.
+
+The Quick Play API and Vercel Queues worker limit requests to a signed room intent, validate the caller against the onchain room host and uses the public board plus each bot's authorized Zama values. Bot keys are held in the sensitive Vercel variable `MOGUL_QUICK_PLAY_KEYS` as a JSON array of three dedicated Sepolia signer keys. The Otari-generated numeric profiles are bundled with the bot runner. Each bot needs an available testnet gas balance.
+
+To reproduce the Quick Play build, keep `NEXT_PUBLIC_MOGUL_ADDRESS` set to the original Sepolia contract for existing room links. Keep `NEXT_PUBLIC_MOGUL_QUICK_WAIT_ADDRESS` set to the previous waiting-turn contract. Set `NEXT_PUBLIC_MOGUL_QUICK_TIMED_ADDRESS` to the timed Quick Play contract and `NEXT_PUBLIC_MOGUL_QUICK_PLAY=1`. Run `npm run build` and `node scripts/stage-quick-play.mjs <empty-directory>`. Deploy the staged directory to Vercel with `MOGUL_QUICK_PLAY_KEYS`, `MOGUL_QUICK_WAIT_CONTRACT` and `MOGUL_QUICK_TIMED_CONTRACT` configured. Use matching contract addresses in the frontend build and the server. The staging script configures the queue topic and its turn worker.
+
+### Ranked matchmaking
+
+Open the [Competitive Arena](https://playmogul.vercel.app/app/competitive/) with a funded Sepolia wallet and choose **Join Ranked Queue**. The first four eligible wallets form a match in order of entry. A queue slot expires after 15 minutes, and **Leave Ranked Queue** removes it earlier. Reconnect the same wallet to recover the queue or open the assigned match. Ranked matches use the Classic board and standings start when a ranked match completes.
+
+The leaderboard reads the ranked contract's public counters and refreshes automatically. Wins are worth three points. Ties are ordered by win rate, then wallet address. A player can concede during their own turn between proof or auction settlements. Conceding counts as a loss once the match finishes. Private rooms, practice and Quick Play are outside these standings.
+
+Run `npm run compile` to export both contract ABIs. To deploy another ranked contract, set `MOGUL_DEPLOY_CONTRACT=RankedMogul` in the deployer's local environment and run `npm run deploy:sepolia`. Set `NEXT_PUBLIC_MOGUL_RANKED_ADDRESS` to the resulting address when building the site. Ranked room links carry `ranked=1`.
+
+### Emerald City Cup
+
+Open [Tournaments](https://playmogul.vercel.app/app/tournaments/) and sign up with a funded Sepolia wallet. You can withdraw until eight wallets have signed up. The eight entrants are seated in sign-up order across two four-player semifinals. The bracket shows confirmed semifinal results. Once both semifinal winners are verified, the game contract opens a two-wallet final with those winners. The final result records the champion and opens registration for the next cup.
+
+Spectators can open the bracket and watch any tournament room. Entrants use the same wallet to reopen their matches. From a match or results page, choose **Tournament Bracket** to return to the cup. The bracket can also be shared with `?bracket=<id>`.
+
+To deploy another instance, set `MOGUL_DEPLOY_CONTRACT=TournamentMogul` in the deployer's local environment and run `npm run deploy:sepolia`. Build the hosted site with `NEXT_PUBLIC_MOGUL_TOURNAMENT_ADDRESS` set to that deployment. Tournament room links include `tournament=1`.
+
+### View your Sepolia portfolio
+
+Open **My Empire** from the match navigation, or visit [My Empire](https://playmogul.vercel.app/app/empire/) with your match wallet connected. The page uses onchain ownership and development data for the selected room. Choose **Practice** to see your browser-saved holdings. The **Private Vault** needs a separate wallet authorization to reveal your cash.
+
+Open **Play** in a browser with a wallet extension or a mobile wallet's browser. The guided flow links to MetaMask Mobile, the [MetaMask installer](https://metamask.io/download/), the [Google Cloud Sepolia faucet](https://cloud.google.com/application/web3/faucet/ethereum/sepolia), and the [Sepolia PoW faucet](https://sepolia-faucet.pk910.de/). A faucet can require sign-in or limit claims. Use the [Ethereum Sepolia faucet list](https://ethereum.org/developers/docs/networks/#sepolia) for alternatives.
+
+### Borrow against a property
+
+Start a new Quick Play match from [Play](https://playmogul.vercel.app/app/play/) or create a four-wallet match in the [Lending Lobby](https://playmogul.vercel.app/app/lobby/?lending=1). Buy a property, open **Private Vault**, and choose that property as collateral during your turn. You can borrow up to half its base purchase price in Mogul Cash at zero interest. There is one outstanding loan per player per match.
+
+The Vault keeps the debt masked until you authorize **Reveal Loan Balance**. Submit a whole amount for partial repayment or choose **Use Full Balance** after revealing it. Successful payments reduce cash and debt together. Full payoff unlocks the collateral. A pledged property still earns rent, and debt reduces net worth at scoring. In timed Quick Play, banking is available before you start your turn clock. In a four-wallet lending room, use **Verify Result** to settle each request.
+
+To deploy the lending contract, set `MOGUL_DEPLOY_CONTRACT=LendingMogul` and run `npm run deploy:sepolia`. Publish its address as `NEXT_PUBLIC_MOGUL_LENDING_ADDRESS` in the frontend build and `MOGUL_QUICK_LENDING_CONTRACT` for the Quick Play worker. Lending room links use `quick=3` or `lending=1`.
+
+### Dynamic city economy
+
+Start [Quick Play](https://playmogul.vercel.app/app/play/) or create a four-wallet room in the [Market Lobby](https://playmogul.vercel.app/app/lobby/?market=1). The first verified dice roll of each round selects a district and announces an investment surge, market slowdown, transit expansion, or business closures. The chosen event changes property values and rent for that district until the next event. City News announces both percentages and keeps the active event visible.
+
+**City Economy** shows the current prices, asset values, and rent for the selected room. The contract uses those prices for purchases and auction reserves, those rents for payments, and those property values in the final score. Development costs and property-backed lending limits use base prices.
+
+Deploy `MarketMogul` by setting `MOGUL_DEPLOY_CONTRACT=MarketMogul` and running `npm run deploy:sepolia`. Use its address as `NEXT_PUBLIC_MOGUL_MARKET_ADDRESS` in the frontend build and `MOGUL_QUICK_MARKET_CONTRACT` in the worker. Market room URLs use `market=1` or `quick=4`.
+
+### Choose a city
+
+Pick **Emerald City**, **New Manhattan**, or **Neo Tokyo** before starting [Quick Play](https://playmogul.vercel.app/app/play/) or opening a room in the [City Lobby](https://playmogul.vercel.app/app/lobby/?cities=1). The picker previews the board and its four districts. Quick Play seats three managed bots. The City Lobby gives you an invite link for three other Sepolia wallets.
+
+New Manhattan features Hudsonfront, Exchange District, Grand Avenue, and East Docks. Neo Tokyo features Sakura Ward, Neon Crossing, Quantum Heights, and Bay Arc. Each board has 24 tiles, including 18 properties with its own base prices and rents. City News, the City Economy, auctions, private deals, and My Empire use the room’s city.
+
+To deploy the multi-city contract, set `MOGUL_DEPLOY_CONTRACT=CityMogul` and run `npm run deploy:sepolia`. Set `NEXT_PUBLIC_MOGUL_CITY_ADDRESS` in the frontend build and `MOGUL_QUICK_CITY_CONTRACT` in the worker. City Lobby rooms use `cities=1`; managed rooms use `quick=5`. Browser practice, ranked matchmaking, and tournaments continue on Emerald City.
+
+### Living World
+
+In City Lobby and current Quick Play rooms, MOGUL Live presents the verified market event as a presidential visit, residential flooding, transit expansion, or sewer failure. The affected district shows the event on the board. The existing Sepolia contract sets the public value and rent changes. A sewer failure, for example, uses the early market contract’s business-closure rates of −20% property values and −25% rent.
+
+### Player profiles and XP
+
+Open [Player Profile](https://playmogul.vercel.app/app/profile/) from the header and connect your Sepolia wallet. Profiles show XP, level, match record, and links to match results and Sepolia receipts. **Copy Profile Link** shares a public, wallet-specific view.
+
+Every completed Sepolia match gives seated wallets 100 XP. The winner receives another 150 XP. Every 250 XP advances one level from Level 1. Results enter the profile after two block confirmations, including results from earlier deployments. Players can check progress from any browser with the same wallet or public profile link.
+
+The profile shows three achievements, each with a Sepolia receipt once earned. **First Investment** comes from a verified direct purchase. **Auction Winner** comes from the first settled sealed auction the wallet wins. **Match Winner** comes from the first confirmed match win. Purchase and auction badges can unlock before the match ends.
+
+The profile reads indexed public events from the configured MOGUL deployments. Set `NEXT_PUBLIC_MOGUL_PROFILE_START_BLOCK` before rebuilding if a custom deployment requires an earlier scan start.
+
+### Friends and match invites
+
+Open [Community](https://playmogul.vercel.app/app/community/) with a Sepolia wallet. Enter a friend’s wallet address or choose **Add Friend** on their player profile. The recipient accepts the request from **Friend Requests**, and both wallets then see the friendship.
+
+Create a room in the [City Lobby](https://playmogul.vercel.app/app/lobby/?cities=1), choose a friend under **Invite Friends**, and confirm **Send Match Invite**. The recipient opens the same room from **Community → Match Invites** and confirms **Join Room**. The fourth seat starts the match. An invite lets them find the lobby while a seat is open.
+
+Friendships and invites use public Sepolia data. Sending or responding uses a wallet transaction and test ETH. To deploy that contract, configure the Classic, City, Lending, and Market contract addresses and set `MOGUL_DEPLOY_CONTRACT=MogulSocial` before running `npm run deploy:sepolia`. Set `NEXT_PUBLIC_MOGUL_SOCIAL_ADDRESS` for the frontend build.
+
+### Reproduce the contract deployment
+
+The [Sepolia integration guide](https://docs.zama.org/protocol/solidity-guides/getting-started/quick-start-tutorial/turn_it_into_fhevm) describes the FHEVM network configuration.
+
+1. Copy `.env.example` to `.env.local`. Configure the Sepolia RPC and funded testnet deployer in the gitignored file.
+2. Run `npm run compile` and `npm run deploy:sepolia`. Record the address and transaction hash from the deployment output.
+3. Set `NEXT_PUBLIC_MOGUL_ADDRESS` to the deployed address and `NEXT_PUBLIC_SEPOLIA_RPC_URL` to a browser-accessible Sepolia endpoint. Rebuild the static export. A public host should serve the export over HTTPS.
+4. On **Play → Online Lobby**, connect a Sepolia wallet and create a room. Copy the invite link and join it with three other funded wallets. The fourth seat starts the match. Reopen the same URL with the same wallet to resume.
+5. After a roll or financial action requests verification, choose **Verify Result**. The client gets the Zama proof and sends it to the match contract.
+
+Each solvent seat can send one sealed bid or pass. Once all have responded or the deadline has expired, request and verify the winner. Release escrow until the match returns to Manage. For trades, the seller names the property, recipient and encrypted asking price. The buyer reveals the price and accepts during Manage. Verify the affordability result to settle the sale. At the end of eight rounds, score each seat and verify the winning seat.
+
+## Verify
+
+```sh
+npm run compile
+npm test
+npm run build
+npx playwright install chromium
+npm run test:browser
+```
+
+The browser suite expects a local practice build at `http://localhost:3500`. Start one with `npm run dev -- --port 3500` or serve the static export on that port. Set `MOGUL_SMOKE_URL` for a different URL.
+
+The contract suite runs through the Zama Hardhat mock and uses its HCU accounting. It covers owner-only balances, proof validation, four-player auction settlement, refunds, confidential trade ACLs and winner verification. The eight-round Sepolia run confirmed wallet signing, owner-only balance access, sealed auction settlement, private trade settlement, and onchain winner verification. See the transaction receipts for live gas usage.
+
+## Submission materials
+
+- [Architecture and privacy](architecture.md)
+- [Live Sepolia match and transaction receipts](live-verification.md)
+- [Local HCU measurements](benchmarks.md)
+- [Live recording walkthrough](demo.md)
+- [Artwork and generation prompts](artwork.md)
+
+Standard Sepolia auctions have a five-minute bidding window. In timed Quick Play, the human auction closes by the turn deadline and settlement can continue afterward. The prototype uses Next.js, TypeScript, a keyboard-accessible SVG board, ethers and Zama's Relayer SDK. The match contract is the multiplayer authority, and browsers follow its state over Sepolia RPC.
+
+The Zama Relayer SDK version is pinned for compatibility with the installed Hardhat plugin. Review the contract and toolchain independently before promoting the game beyond testnet.
