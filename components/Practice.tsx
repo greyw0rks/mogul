@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, Building2, Dice5, Gavel, Handshake, Landmark, LockKeyhole, Trophy } from "lucide-react";
-import { Board } from "./Board";
+import { Board, BOARD_PIECES } from "./Board";
+import { CityMusic, CityUpdateFlash, TimedHumanTurn } from "./CityMoments";
 import { botProfile } from "../lib/bots";
 import { cash, DISTRICTS, getCity, ROUNDS, TILES, upgradeCost } from "../lib/board";
 import { propertyQuote, type MarketEvent } from "../lib/market";
@@ -14,16 +15,17 @@ export function MatchTitle({turns, label, children, city=0}: {city?:number;turns
     {turns !== undefined && <p>Classic · Round {Math.min(ROUNDS, Math.floor(turns/4)+1)} of {ROUNDS}</p>}</div>{children}</div>;
 }
 
-export function PropertyPanel({id, owner, level, children, market=null, city=0, upgrades=[],rentBonuses=[]}: {
-  id:number;owner?:string;level:number;city?:number;children?:React.ReactNode;market?:MarketEvent|null;upgrades?:readonly number[];rentBonuses?:readonly number[];
+export function PropertyPanel({id, owner, level, children, market=null, city=0, upgrades=[],rentBonuses=[],classed=false}: {
+  id:number;owner?:string;level:number;city?:number;children?:React.ReactNode;market?:MarketEvent|null;upgrades?:readonly number[];rentBonuses?:readonly number[];classed?:boolean;
 }) {
-  const {tiles,districts}=getCity(city);
+  const {tiles,districts}=getCity(city,classed);
   const tile = tiles[id], district = districts[tile.district];
-  const quote=propertyQuote(id,level,market,city,upgrades,rentBonuses);
+  const quote=propertyQuote(id,level,market,city,upgrades,rentBonuses,classed);
   return <section className="card panel property">
     <div className="eyeline"><i style={{background:district.color}}/>{tile.property ? district.name : "City tile"}</div>
     <h2>{tile.name}</h2>
     {tile.property ? <><dl className="property-data">
+      {tile.classification&&<div><dt>Property class</dt><dd>{tile.classification.name}</dd></div>}
       <div><dt>Owner</dt><dd>{owner || "City"}</dd></div>
       <div><dt>{owner ? "Development" : "List price"}</dt><dd>{owner ? `Level ${level+1} of 5` : cash(quote.price)}</dd></div>
       {owner&&(market||quote.improved)&&<div><dt>Market value</dt><dd>{cash(quote.value)}</dd></div>}
@@ -44,13 +46,35 @@ export function Practice({initial, onSave, startTile}: {initial: Match | null; o
   const [showCash,setShowCash] = useState(false);
   const [reset,setReset] = useState(false);
   const [rolling,setRolling] = useState(false);
+  const [clockNow,setClockNow] = useState(0);
   const mine = game.turn === 0, player = game.players[game.turn];
   const id = detail ?? player.position;
   const landed = TILES[player.position];
   const auction = game.auction;
+  const humanTurn=mine&&game.phase!=="complete";
+  const held=humanTurn&&!game.turnDeadline;
+  const seconds=game.turnDeadline?Math.max(0,Math.min(60,Math.ceil((game.turnDeadline-clockNow)/1000))):60;
+  const canAct=humanTurn&&!held&&seconds>0;
+  const cityUpdate=game.log.find(message=>/acquired|developed|auction|private deal|bankrupt|Time expired/i.test(message));
   const reserve = auction ? Math.floor(TILES[auction.tile].price / 2) : 0;
 
   useEffect(() => { storePractice(game); onSave(game); }, [game,onSave]);
+  useEffect(()=>{
+    const deadline=game.turnDeadline;
+    if (!humanTurn || !deadline) return;
+    const tick=()=>{
+      const now=Date.now();
+      setClockNow(now);
+      if (now>=deadline) {
+        setRolling(false);setTrade(false);setDetail(null);
+        setGame(current=>act(current,{type:"timeout",now}));
+      }
+    };
+    tick();
+    const interval=window.setInterval(tick,250);
+    document.addEventListener("visibilitychange",tick);
+    return ()=>{clearInterval(interval);document.removeEventListener("visibilitychange",tick);};
+  },[game.turnDeadline,humanTurn]);
   useEffect(() => {
     if (mine || game.phase==="complete" || game.phase==="auction") return;
     const timer = setTimeout(() => {
@@ -62,18 +86,29 @@ export function Practice({initial, onSave, startTile}: {initial: Match | null; o
   }, [game,mine]);
   useEffect(() => {
     if (!rolling) return;
-    const timer = setTimeout(() => { setGame(old => act(old,{type:"roll",dice:dice()})); setDetail(null); setRolling(false); }, 540);
+    const timer = setTimeout(() => {
+      setGame(old => old.turn===0&&old.turnDeadline&&Date.now()<old.turnDeadline?act(old,{type:"roll",dice:dice()}):old);
+      setDetail(null); setRolling(false);
+    }, 540);
     return () => clearTimeout(timer);
   },[rolling]);
 
   function dispatch(action: Action) {
-    const next = act(game,action);
+    if (mine&&held&&action.type!=="startTurn") return;
+    const now=Date.now();
+    const next = mine&&game.turnDeadline&&now>=game.turnDeadline?act(game,{type:"timeout",now}):act(game,action);
     if (next===game) { setNotice("This move is unavailable. Check your funds, the active turn, and the property rules."); return; }
     setNotice("");
     setGame(next);
   }
   return <main id="main" className="inner">
-    <MatchTitle turns={game.turns} label="Local practice"><Link className="button secondary" href="/app/play">Back to Lobby</Link></MatchTitle>
+    <MatchTitle turns={game.turns} label="Local practice"><div className="actions"><CityMusic/><Link className="button secondary" href="/app/play">Back to Lobby</Link></div></MatchTitle>
+    {humanTurn&&<div className={held?undefined:"match-turn-clock"}><TimedHumanTurn held={held} seconds={seconds} busy={false} onStart={()=>{
+      const now=Date.now();
+      setClockNow(now);
+      dispatch({type:"startTurn",now});
+    }}/></div>}
+    {cityUpdate&&<CityUpdateFlash key={game.id+cityUpdate} message={cityUpdate} title="City Activity"/>}
     {game.phase === "complete" ? <section className="card panel results">
       <div className="result-art"><img src="/art/ranked.webp" alt=""/><Trophy size={52}/></div>
       <div><h2>{game.winner===0 ? "You built the biggest empire!" : game.winner===null ? "The match ended in a draw" : `${game.players[game.winner].name} wins Emerald City`}</h2>
@@ -83,7 +118,7 @@ export function Practice({initial, onSave, startTile}: {initial: Match | null; o
       </div>
     </section> : <>
       <div className="player-row">{game.players.map((p,i) => <div className={`player-card card ${i===game.turn?"current":""}`} key={p.name}>
-        <span className="avatar" style={{background:p.color}}>{p.name[0]}</span><div><strong>{p.name}</strong><small>{p.out ? "Bankrupt" : i===game.turn ? "Taking a turn" : i===0 ? "Human" : botProfile(p.botId, i).style}</small></div>
+        <span className="avatar" style={{background:p.color}}>{p.name[0]}</span><div><strong>{p.name}</strong><small>{BOARD_PIECES[i]} · {p.out ? "Bankrupt" : i===game.turn ? "Taking a turn" : i===0 ? "Human" : botProfile(p.botId, i).style}</small></div>
       </div>)}</div>
       <div className="match-grid">
         <div>
@@ -95,9 +130,9 @@ export function Practice({initial, onSave, startTile}: {initial: Match | null; o
               <small aria-live="polite">{game.log[0]}</small></div>
             {(rolling || game.dice) && <div aria-label={game.dice ? `Dice: ${game.dice.join(" and ")}` : "Rolling dice"} className={`dice ${rolling?"rolling":""}`}>{(game.dice || [1,1]).map((n,i)=><span key={i}>{n}</span>)}</div>}
             <div className="actions">
-              {mine && game.phase==="roll" && <button className="button primary" disabled={rolling} onClick={()=>setRolling(true)}><Dice5 size={19}/> {rolling ? "Rolling…" : "Roll Dice"}</button>}
-              {mine && game.phase==="buy" && <><button className="button primary" disabled={player.cash<landed.price} onClick={()=>dispatch({type:"buy"})}>Buy for {cash(landed.price)}</button><button className="button secondary" onClick={()=>{setAmount("");dispatch({type:"auction"});}}><Gavel size={17}/> Auction</button></>}
-              {mine && (game.phase==="buy" || game.phase==="manage") && <button className={`button ${game.phase==="manage"?"primary":"quiet"}`} onClick={()=>{dispatch({type:"end"});setDetail(null);setTrade(false);}}>{game.phase==="buy"?"Pass":"End Turn"} <ArrowRight size={16}/></button>}
+              {canAct && game.phase==="roll" && <button className="button primary" disabled={rolling} onClick={()=>setRolling(true)}><Dice5 size={19}/> {rolling ? "Rolling…" : "Roll Dice"}</button>}
+              {canAct && game.phase==="buy" && <><button className="button primary" disabled={player.cash<landed.price} onClick={()=>dispatch({type:"buy"})}>Buy for {cash(landed.price)}</button><button className="button secondary" onClick={()=>{setAmount("");dispatch({type:"auction"});}}><Gavel size={17}/> Auction</button></>}
+              {canAct && (game.phase==="buy" || game.phase==="manage") && <button className={`button ${game.phase==="manage"?"primary":"quiet"}`} onClick={()=>{dispatch({type:"end"});setDetail(null);setTrade(false);}}>{game.phase==="buy"?"Pass":"End Turn"} <ArrowRight size={16}/></button>}
             </div>
           </section>
         </div>
@@ -108,10 +143,10 @@ export function Practice({initial, onSave, startTile}: {initial: Match | null; o
           {auction ? <section className="card panel"><div className="eyeline"><Gavel size={16}/> Practice auction</div><h2>{TILES[auction.tile].name}</h2><p>Reserve {cash(reserve)}. AI bids stay hidden in this view.</p>
             <form onSubmit={event=>{event.preventDefault();dispatch({type:"bid",amount:Number(amount)});}}><label htmlFor="practice-bid">Your bid (M$)</label>
               <input id="practice-bid" type="number" step="1" required min={reserve} max={game.players[0].cash} value={amount} onChange={e=>setAmount(e.target.value)}/>
-              <div className="actions"><button className="button primary" disabled={game.players[0].out || game.players[0].cash<reserve}>Submit Bid</button><button className="button quiet" type="button" onClick={()=>dispatch({type:"bid",amount:0})}>Pass</button></div>
+              <div className="actions"><button className="button primary" disabled={(mine&&!canAct) || game.players[0].out || game.players[0].cash<reserve}>Submit Bid</button><button className="button quiet" type="button" disabled={mine&&!canAct} onClick={()=>dispatch({type:"bid",amount:0})}>Pass</button></div>
             </form>
           </section> : <PropertyPanel id={id} owner={game.players[game.owners[id]]?.name} level={game.levels[id]}>
-            {mine&&game.phase==="manage"&&game.owners[id]===0 && <>
+            {canAct&&game.phase==="manage"&&game.owners[id]===0 && <>
               {game.levels[id]<4 && <button className="button primary full" disabled={player.cash<upgradeCost(id,game.levels[id])} onClick={()=>dispatch({type:"upgrade",tile:id})}><Building2 size={16}/> Develop · {cash(upgradeCost(id,game.levels[id]))}</button>}
               <button className="button secondary full" onClick={()=>{setTrade(v=>!v);setAmount("");}}><Handshake size={17}/> {trade?"Close Offer":"Offer a Trade"}</button>
               {trade && <form onSubmit={e=>{e.preventDefault();dispatch({type:"trade",tile:id,buyer:tradeBuyer,amount:Number(amount)});}}>
@@ -122,7 +157,7 @@ export function Practice({initial, onSave, startTile}: {initial: Match | null; o
             </>}
           </PropertyPanel>}
           {notice && <p className="alert" role="status">{notice}</p>}
-          <section className="card panel match-log"><h2>City Activity</h2><ul>{game.log.slice(0,5).map((text,i)=><li key={i}>{text}</li>)}</ul></section>
+          <section className="card panel match-log"><h2>City Activity</h2>{cityUpdate&&<p className="city-news-highlight">{cityUpdate}</p>}<ul>{game.log.slice(0,5).map((text,i)=><li key={i}>{text}</li>)}</ul></section>
         </aside>
       </div>
     </>}

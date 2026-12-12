@@ -13,17 +13,17 @@ type Destination = {id:bigint;mode:RoomMode};
 type Snapshot = {destination:Destination;data:Awaited<ReturnType<typeof readPortfolio>>};
 type Route = "live" | "practice";
 
-function Holdings({owners,levels,seat,link,market=null,city=0,upgrades=[],rentBonuses=[]}: {
-  owners:readonly number[];levels:readonly number[];seat:number;city?:number;link:(id:number)=>string;market?:MarketEvent|null;upgrades?:readonly number[];rentBonuses?:readonly number[];
+function Holdings({owners,levels,seat,link,market=null,city=0,upgrades=[],rentBonuses=[],classed=false}: {
+  owners:readonly number[];levels:readonly number[];seat:number;city?:number;link:(id:number)=>string;market?:MarketEvent|null;upgrades?:readonly number[];rentBonuses?:readonly number[];classed?:boolean;
 }) {
-  const {tiles,districts:cityDistricts}=getCity(city);
+  const {tiles,districts:cityDistricts}=getCity(city,classed);
   const owned=tiles.filter(tile=>tile.property&&owners[tile.id]===seat);
   const districts=cityDistricts.map((district,index)=>({
     district, tiles:owned.filter(tile=>tile.district===index), bonus:rentBonuses[index]??0,
     total:tiles.filter(tile=>tile.property&&tile.district===index).length
   })).filter(group=>group.tiles.length);
-  const value=owned.reduce((total,tile)=>total+propertyQuote(tile.id,levels[tile.id],market,city,upgrades).value,0);
-  const rent=owned.reduce((total,tile)=>total+propertyQuote(tile.id,levels[tile.id],market,city,upgrades,rentBonuses).rent,0);
+  const value=owned.reduce((total,tile)=>total+propertyQuote(tile.id,levels[tile.id],market,city,upgrades,rentBonuses,classed).value,0);
+  const rent=owned.reduce((total,tile)=>total+propertyQuote(tile.id,levels[tile.id],market,city,upgrades,rentBonuses,classed).rent,0);
   const stats=[
     {name:"Properties",value:owned.length,Icon:Building2},
     {name:"Districts represented",value:districts.length,Icon:Layers3},
@@ -44,7 +44,7 @@ function Holdings({owners,levels,seat,link,market=null,city=0,upgrades=[],rentBo
         </span>}
       </div>
       <div className="screen-grid">{tiles.map(tile=><article className="card panel portfolio-property" key={tile.id}>
-        <div><h3>{tile.name}</h3><p>Level {levels[tile.id]+1} of 5 · {cash(propertyQuote(tile.id,levels[tile.id],market,city,upgrades,rentBonuses).rent)} rent</p></div>
+        <div><h3>{tile.name}</h3>{tile.classification&&<span className="pill">{tile.classification.name}</span>}<p>Level {levels[tile.id]+1} of 5 · {cash(propertyQuote(tile.id,levels[tile.id],market,city,upgrades,rentBonuses,classed).rent)} rent</p></div>
         <Link className="button secondary" href={link(tile.id)} aria-label={`View ${tile.name} on the board`}>View Property <ArrowRight size={15}/></Link>
       </article>)}</div>
     </section>)}
@@ -118,7 +118,7 @@ function LivePortfolio({address,explicit,saved}: {address:string;explicit:Destin
       </div>
     </section>
     {status==="error"&&<p className="alert" role="status">Showing the last confirmed holdings while Sepolia reconnects.</p>}
-    <Holdings owners={data.owners} levels={data.levels} seat={seat} market={data.market} city={data.city} upgrades={data.upgrades} rentBonuses={data.rentBonuses} link={id=>`/app/match?${query}&tile=${id}`}/>
+    <Holdings owners={data.owners} levels={data.levels} seat={seat} market={data.market} city={data.city} upgrades={data.upgrades} rentBonuses={data.rentBonuses} classed={data.classed} link={id=>`/app/match?${query}&tile=${id}`}/>
   </>;
 }
 

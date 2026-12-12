@@ -6,7 +6,7 @@ import { propertyProtection, repairStatus, type ProtectionAction } from "../lib/
 export function PropertyProtection({room,seat,available,onAction}:{
   room:Room;seat:number;available:boolean;onAction:(tile:number,action:ProtectionAction)=>void;
 }) {
-  const {tiles,districts}=getCity(room.city);
+  const {tiles,districts}=getCity(room.city,room.classed);
   const round=Math.floor(room.turns/4)+1;
   const forecast=room.world?.at(-1);
   const owned=tiles.filter(tile=>seat>=0&&room.owners[tile.id]===seat);

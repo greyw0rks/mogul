@@ -606,3 +606,28 @@ form .button.full { justify-self:stretch; }
 }
 
 .district-rent-bonus { background: #e6f4e9; color: #27533b; }
+
+.property-class-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: .45rem 1rem; list-style: none; margin: .3rem 0 .75rem; padding: 0; font-size: .8rem; }
+.property-class-legend li { display: flex; align-items: center; gap: .3rem; }
+.property-class-legend span { display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 50%; color: white; font-weight: 800; }
+
+.board-stage:has(.property-class-legend) .map-controls { bottom: 3.2rem; }
+.city-news-pop { border-left: 4px solid #d9812c; }
+.city-news-pop .city-pop-icon, .city-news-highlight { color: #703910; background: #fff0da; }
+.city-news-highlight { margin: .7rem 0 0; padding: .65rem .8rem; border-radius: 10px; border-left: 3px solid #d9812c; font-size: .89rem; font-weight: 650; }
+.match-turn-clock { position: sticky; top: .5rem; z-index: 12; width: max-content; }
+.match-turn-clock .turn-clock { box-shadow: 0 4px 18px #39237525; }
+
+.board-effects-canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
+.world-forecast { fill: #ffe5993b; stroke: #af651d; stroke-width: 2; stroke-dasharray: 5 4; pointer-events: none; }
+
+.board-water-pool, .board-water-ripple { transform-box: fill-box; transform-origin: center; }
+.board-water-pool { animation: board-water-pool 3s ease-in-out infinite alternate; }
+.board-water-ripple { animation: board-water-ripple 1.8s ease-out infinite; }
+.board-water-flow { animation: board-water-flow .7s linear infinite; }
+.board-scene-vehicle { animation: board-scene-vehicle 3.6s ease-in-out infinite alternate; }
+.board-scene-work { animation: board-water-pool 1.7s ease-in-out infinite alternate; }
+@keyframes board-water-pool { from { opacity: .65; } to { opacity: 1; } }
+@keyframes board-water-ripple { from { transform: scale(.55); opacity: .92; } to { transform: scale(1.16); opacity: .2; } }
+@keyframes board-water-flow { to { stroke-dashoffset: -22; } }
+@keyframes board-scene-vehicle { from { transform: translate(-13px, 5px); } to { transform: translate(16px, -7px); } }

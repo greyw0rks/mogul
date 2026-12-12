@@ -45,7 +45,7 @@ contract CityMogul is MarketMogul {
         return uint32(uint8(prices[offset])) * 256 + uint8(prices[offset + 1]);
     }
 
-    function _basePrice(uint256 id, uint8 tile) internal view override returns (uint32) {
+    function _basePrice(uint256 id, uint8 tile) internal view virtual override returns (uint32) {
         return cityTilePrice(matchCities[id], tile);
     }
 }

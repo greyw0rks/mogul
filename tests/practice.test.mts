@@ -90,3 +90,23 @@ test("practice opponents make different decisions with the same legal board posi
   assert.deepEqual(botAction(game),{type:"upgrade",tile:3});
   assert.deepEqual(botAction(act(game,{type:"upgrade",tile:3})),{type:"end"});
 });
+
+test("practice waits for Play Turn and auto-passes once its 60-second deadline expires", () => {
+  const held = newMatch();
+  assert.equal(act(held,{type:"timeout",now:60_000}),held);
+  const started = act(held,{type:"startTurn",now:1_000});
+  assert.equal(started.turnDeadline,61_000);
+  assert.equal(act(started,{type:"startTurn",now:5_000}),started);
+  assert.equal(act(started,{type:"timeout",now:60_999}),started);
+  let next = act(started,{type:"timeout",now:61_000});
+  assert.equal(next.turn,1);
+  assert.equal(next.turnDeadline,undefined);
+  assert.equal(next.players[0].position,0);
+  for (let seat=1; seat<4; seat++) {
+    next=act(next,{type:"roll",dice:[1,1]});
+    next=act(next,{type:"end"});
+  }
+  assert.equal(next.turn,0);
+  assert.equal(next.turnDeadline,undefined);
+  assert.equal(next.turns,4);
+});

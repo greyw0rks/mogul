@@ -18,6 +18,8 @@ try {
   await page.getByRole("heading",{name:"Privacy Center"}).waitFor();
   await page.getByRole("link",{name:"Play Practice"}).click();
   const roll=page.getByRole("button",{name:"Roll Dice"});
+  await page.getByRole("button",{name:"Play Turn",exact:true}).click();
+  await page.getByRole("timer").waitFor();
   await roll.waitFor();
   assert.equal(await page.locator("[data-tile]").count(),24);
   await page.getByRole("button",{name:"Show Balance"}).click();
@@ -58,6 +60,7 @@ try {
       return Crypto.prototype.getRandomValues.call(crypto,array);
     };
   });
+  await page.getByRole("button",{name:"Play Turn",exact:true}).click();
   await page.getByRole("button",{name:"Roll Dice"}).click();
   await page.getByRole("button",{name:"Auction",exact:true}).click();
   await page.getByLabel("Your bid (M$)").fill("900");

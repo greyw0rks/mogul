@@ -1,5 +1,5 @@
 import { getAddress, Interface, ZeroAddress, toBeHex, zeroPadValue, type Filter, type Log } from "ethers";
-import { chainContract, roomContract, roomQuery, sepoliaReader, type RoomMode } from "./chain";
+import { chainContract, roomContract, roomQuery, readLogs, sepoliaReader, type RoomMode } from "./chain";
 import abi from "./mogul.abi.json";
 import { verifiedAchievements, type PropertyEvent } from "./achievements";
 import { progression, type SeatRecord, type VerifiedResult } from "./progression";
@@ -15,7 +15,7 @@ const blockRange = 5000;
 const sources: {mode:RoomMode;label:string}[] = [
   {mode:"",label:"Classic"}, {mode:"1",label:"Quick Play"}, {mode:"2",label:"Quick Play"},
   {mode:"ranked",label:"Ranked"}, {mode:"tournament",label:"Tournament"},
-  {mode:"lending",label:"Lending Match"}, {mode:"market",label:"Market Match"}, {mode:"cities",label:"City Match"}, {mode:"world",label:"Living World Match"}, {mode:"protected",label:"Living World Match"}, {mode:"infrastructure",label:"Living World Match"}, {mode:"bundles",label:"Living World Match"}, {mode:"districts",label:"Living World Match"}
+  {mode:"lending",label:"Lending Match"}, {mode:"market",label:"Market Match"}, {mode:"cities",label:"City Match"}, {mode:"world",label:"Living World Match"}, {mode:"protected",label:"Living World Match"}, {mode:"infrastructure",label:"Living World Match"}, {mode:"bundles",label:"Living World Match"}, {mode:"districts",label:"Living World Match"}, {mode:"classes",label:"Living World Match"}
 ];
 const deployments = new Map(sources.flatMap(source => {
   const address = roomContract(source.mode);
@@ -26,7 +26,7 @@ async function historyLogs(filter:Filter, fromBlock:number, toBlock:number) {
   const logs:Log[] = [];
   for (let start=fromBlock; start<=toBlock; start+=blockRange) {
     const end = Math.min(start+blockRange-1,toBlock);
-    logs.push(...await sepoliaReader.getLogs({...filter,fromBlock:start,toBlock:end}));
+    logs.push(...await readLogs({...filter,fromBlock:start,toBlock:end}));
   }
   return logs;
 }
@@ -82,8 +82,8 @@ export async function readProfile(wallet:string) {
     achievements:verifiedAchievements(seats,propertyEvents,results),
     history:await Promise.all(snapshot.history.map(async result => {
       const source = deployments.get(result.contract)!;
-      const bots=(source.mode==="world"||source.mode==="protected"||source.mode==="infrastructure"||source.mode==="bundles"||source.mode==="districts")?await chainContract(result.contract).quickMatchBots(result.room,{blockTag:block}):null;
-      const mode=bots&&bots[0]!==ZeroAddress?(source.mode==="districts"?"10":source.mode==="bundles"?"9":source.mode==="infrastructure"?"8":source.mode==="protected"?"7":"6"):source.mode;
+      const bots=(source.mode==="world"||source.mode==="protected"||source.mode==="infrastructure"||source.mode==="bundles"||source.mode==="districts"||source.mode==="classes")?await chainContract(result.contract).quickMatchBots(result.room,{blockTag:block}):null;
+      const mode=bots&&bots[0]!==ZeroAddress?(source.mode==="classes"?"11":source.mode==="districts"?"10":source.mode==="bundles"?"9":source.mode==="infrastructure"?"8":source.mode==="protected"?"7":"6"):source.mode;
       return {...result,label:source.label,href:`/app/match?${roomQuery(result.room,mode)}`};
     }))
   };

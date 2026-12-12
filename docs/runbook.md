@@ -43,6 +43,16 @@ The original Living World rooms use the Sepolia [WorldMogul contract](https://se
 
 To deploy this variant, set `MOGUL_DEPLOY_CONTRACT=WorldMogul` and run `npm run deploy:sepolia`. Set `NEXT_PUBLIC_MOGUL_WORLD_ADDRESS` for the static export and `MOGUL_QUICK_WORLD_CONTRACT` for the worker. Living World lobbies use `world=1` and managed rooms use `quick=6`. Existing City Lobby links and wallet friend invites continue to use the earlier CityMogul deployment.
 
+### Property classes and on-board city effects
+
+New [Living World rooms](https://playmogul.vercel.app/app/lobby/?classes=1) and Quick Play matches use residential, commercial, and industrial properties. Residential purchase prices are 90% of the original city price and base rent is 16% of that adjusted price. Commercial properties use 100% and 20%. Industrial properties use 115% and 24%. The game rounds down each step before applying developments, district market rates, and district ownership bonuses. The board includes a class legend, and each property card in **My Empire** shows its class and effective rent.
+
+Confirm **Play Turn** to start the Quick Play or Practice countdown. Quick Play passes an expired turn on the server and holds the next human turn. Ordinary multiplayer shows its current on-chain deadline. **Nature Sounds** plays a loop of wind and birdsong.
+
+A forecast outlines the district during the warning round. At impact, flooding and sewer failures show water effects on the board. Funded infrastructure shows roadworks until opening, then a transit scene. Active repairs show a work crew at the property. City editions with motorcade and transit events animate those scenes too. The live board renders these scenes with Three.js and keeps its SVG markers and City News available on browsers without WebGL.
+
+Deploy with `MOGUL_DEPLOY_CONTRACT=ClassMogul` and configure `NEXT_PUBLIC_MOGUL_CLASS_ADDRESS` and `MOGUL_QUICK_CLASS_CONTRACT`. Links use `classes=1` for ordinary rooms and `quick=11` for Quick Play. Set `NEXT_PUBLIC_MOGUL_HISTORY_RPC_URL` to override the historical event reader if the primary RPC has pruned older blocks.
+
 ### District ownership rent bonus
 
 In new [Living World rooms](https://playmogul.vercel.app/app/lobby/?districts=1) and Quick Play matches, own every purchasable property in a district to earn **25% extra rent** on those properties. City tiles do not count. The game applies the bonus after market and infrastructure effects, rounds down to whole Mogul Cash, and updates it when ownership changes. The board marks boosted properties, and **My Empire** shows district progress and the adjusted rent rates.

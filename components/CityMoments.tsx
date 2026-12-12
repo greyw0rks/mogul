@@ -22,32 +22,63 @@ export function CityMusic() {
     }
     const audio=player.current??new Audio("/audio/market-lobby.ogg");
     audio.loop=true;
-    audio.volume=.25;
+    audio.volume=.65;
     player.current=audio;
     try {await audio.play();setPlaying(true);}
-    catch {setNotice("The music could not start. Try again.");}
+    catch {setNotice("Nature sounds could not start. Try again.");}
   }
   return <div className="city-audio">
     <button className="button secondary" type="button" aria-pressed={playing} onClick={()=>void toggle()}>
-      {playing?<Volume2 size={16}/>:<VolumeX size={16}/>} Lobby Music
+      {playing?<Volume2 size={16}/>:<VolumeX size={16}/>} Nature Sounds
     </button>
     {notice&&<small role="status">{notice}</small>}
   </div>;
 }
 
-export function TimedHumanTurn({held,seconds,busy,onStart,inline=false}: {held:boolean;seconds:number;busy:boolean;onStart:()=>void;inline?:boolean}) {
-  if (held&&inline) return <button type="button" className="button primary" disabled={busy} onClick={onStart}>
-    <Zap size={17}/> {busy?"Starting…":"Play Turn"}
-  </button>;
-  if (held) return <aside className="city-pop your-turn-pop" role="status">
-    <span className="city-pop-icon"><Zap size={19}/></span>
-    <div><strong>Your turn</strong><small>Play Turn starts your 60-second timer.</small></div>
+export function TurnCountdown({seconds,expired="Passing your turn…",label="Turn countdown"}: {seconds:number;expired?:string;label?:string}) {
+  return <div className="turn-clock" data-low={seconds<=10} aria-label={label} role="timer">
+    <Clock3 size={17} aria-hidden="true"/><strong>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")}</strong>
+    {seconds===0&&<small>{expired}</small>}
+  </div>;
+}
+
+export function TimedHumanTurn({held,seconds,busy,onStart}: {held:boolean;seconds:number;busy:boolean;onStart:()=>void}) {
+  if (held) return <aside className="city-pop your-turn-pop" aria-label="Your turn">
+    <span className="city-pop-icon"><Zap size={19} aria-hidden="true"/></span>
+    <div role="status"><strong>Your turn</strong><small>Play Turn starts your 60-second timer.</small></div>
     <button type="button" className="button primary" disabled={busy} onClick={onStart}>{busy?"Starting…":"Play Turn"}</button>
   </aside>;
-  return <div className="turn-clock" data-low={seconds<=10} aria-label="60-second turn countdown" role="timer">
-    <Clock3 size={17}/><strong>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")}</strong>
-    {seconds===0&&<small>Passing your turn…</small>}
-  </div>;
+  return <TurnCountdown seconds={seconds} label="60-second turn countdown"/>;
+}
+
+export function TurnReadyNotice() {
+  const [dismissed,setDismissed]=useState(false);
+  if (dismissed) return null;
+  return <aside className="city-pop your-turn-pop" aria-label="Your turn">
+    <span className="city-pop-icon"><Zap size={19} aria-hidden="true"/></span>
+    <div role="status"><strong>Your turn</strong><small>Your turn is active on Sepolia.</small></div>
+    <button className="icon-button" aria-label="Dismiss turn notice" onClick={()=>setDismissed(true)}><X size={16}/></button>
+  </aside>;
+}
+
+export function CityUpdateFlash({message,title="City News"}:{message:string;title?:string}) {
+  const [dismissed,setDismissed]=useState(false);
+  useEffect(()=>{
+    let timer:ReturnType<typeof setTimeout>;
+    const schedule=()=>{
+      clearTimeout(timer);
+      if (!document.hidden) timer=setTimeout(()=>setDismissed(true),12_000);
+    };
+    schedule();
+    document.addEventListener("visibilitychange",schedule);
+    return ()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",schedule);};
+  },[]);
+  if (!message || dismissed) return null;
+  return <aside className="city-pop city-news-pop" aria-label="City update">
+    <span className="city-pop-icon"><Bell size={17} aria-hidden="true"/></span>
+    <div role="status"><strong>{title}</strong><small>{message}</small></div>
+    <button className="icon-button" aria-label="Dismiss city update" onClick={()=>setDismissed(true)}><X size={16}/></button>
+  </aside>;
 }
 
 export function HumanTurn({ready,turn,busy}: {ready:boolean;turn:number;busy:boolean}) {
@@ -106,7 +137,7 @@ export function LiveCityNews({room,label,living=false}: {room:Room;label:(index:
   const previous=useRef(room);
   const [items,setItems]=useState<string[]>([]);
   const [expanded,setExpanded]=useState(false);
-  const [alert,setAlert]=useState("");
+  const seeded=useRef(false);
   const round=Math.floor(room.turns/4)+1;
   const forecast=room.world?.at(-1);
   const forecastMessage=round>5||room.phase>=5
@@ -118,12 +149,14 @@ export function LiveCityNews({room,label,living=false}: {room:Room;label:(index:
   useEffect(()=>{
     const old=previous.current;
     previous.current=room;
-    if (old===room) return;
+    const initial=!seeded.current;
+    seeded.current=true;
+    if (old===room&&!initial) return;
     const {tiles,districts}=getCity(room.city);
     const marketNotice=forecast
-      ? old.world?.at(-1)?.round!==forecast.round||Math.floor(old.turns/4)+1!==round
+      ? initial||old.world?.at(-1)?.round!==forecast.round||Math.floor(old.turns/4)+1!==round
         ? districtUpdate(forecast,round,room.city) : ""
-      : room.market&&old.market?.round!==room.market.round
+      : room.market&&(initial||old.market?.round!==room.market.round)
         ? `${marketHeadline(room.market,room.city,living)}. ${marketChanges(room.market)}.`:"";
     let announcement="";
     const acquisition=room.owners.findIndex((owner,id)=>owner>=0&&owner!==old.owners[id]);
@@ -152,20 +185,15 @@ export function LiveCityNews({room,label,living=false}: {room:Room;label:(index:
     const updates=[...projects,...repairs,marketNotice,announcement].filter(Boolean);
     if (updates.length) {
       setItems(current=>[...updates,...current].slice(0,6));
-      setAlert(updates[0]);
     }
   },[room,label,living,forecast,round]);
-  useEffect(()=>{
-    if (!alert) return;
-    const timer=setTimeout(()=>setAlert(""),6500);
-    return ()=>clearTimeout(timer);
-  },[alert]);
   return <>
     <section className="card panel city-news-live">
       <button type="button" className="news-expand" aria-expanded={expanded} onClick={()=>setExpanded(open=>!open)}>
         <span className="city-pop-icon"><Bell size={18}/></span><span><strong>{living?"MOGUL Live · City News":"City News"}</strong><small>{room.world?"District forecasts and property updates":room.market?"Market and property updates":items[0]||"Property and auction updates appear here."}</small></span>
         {items.length>0&&<span className="pill">{items.length}</span>}
       </button>
+      {items[0]&&<p className="city-news-highlight">{items[0]}</p>}
       {forecast&&<DistrictTimeline forecast={forecast} round={round} city={room.city} closed={room.phase>=5}/>}
       {room.world&&expanded&&room.world.slice(0,-1).reverse().map(earlier=><DistrictTimeline key={earlier.round} forecast={earlier} round={round} city={room.city} closed={room.phase>=5}/>)}
       {room.world&&!forecast&&<p className="district-forecast-empty">{forecastMessage}</p>}
@@ -183,9 +211,6 @@ export function LiveCityNews({room,label,living=false}: {room:Room;label:(index:
       {!room.world&&room.market&&<MarketBrief city={room.city} event={room.market} living={living}/>}
       {expanded&&items.length>0&&<ol className="city-news-list">{items.map((item,index)=><li key={index}>{item}</li>)}</ol>}
     </section>
-    {alert&&<aside className="city-pop city-news-pop" role="status">
-      <span className="city-pop-icon"><Bell size={17}/></span><div><strong>{living?"MOGUL Live · City News":"City News"}</strong><small>{alert}</small></div>
-      <button className="icon-button" aria-label="Dismiss city update" onClick={()=>setAlert("")}><X size={16}/></button>
-    </aside>}
+    {items[0]&&<CityUpdateFlash key={items[0]} message={items[0]} title={living?"MOGUL Live · City News":"City News"}/>}
   </>;
 }

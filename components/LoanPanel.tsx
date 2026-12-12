@@ -22,7 +22,7 @@ export function LoanPanel({room,seat,canTransact,canReveal,clearDebt,onReveal,on
   const [amount,setAmount]=useState("");
   const [showDebt,setShowDebt]=useState(false);
   const loan=room.loan;
-  const {tiles}=getCity(room.city);
+  const {tiles}=getCity(room.city,room.classed);
   const pledged=loan&&loan.tile>=0 ? tiles[loan.tile]:null;
   const eligible=tiles.filter(property=>property.property&&room.owners[property.id]===seat);
   const selected=eligible.find(property=>property.id===tile)??eligible[0];

@@ -2,13 +2,35 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Minus, Plus, RotateCcw } from "lucide-react";
-import { COLORS, getCity } from "../lib/board";
+import { COLORS, getCity, PROPERTY_CLASSES } from "../lib/board";
+import { BoardEffects } from "./BoardEffects";
+import type { EffectKind, EffectSite } from "./board-effects-scene";
 import { worldEvent, type MarketEvent } from "../lib/market";
 
 type BoardProps = {
   owners?: number[]; levels?: number[]; positions?: number[]; active?: number;
-  city?:number; rentBonuses?:readonly number[]; world?:MarketEvent|null; tile?: number; onSelect?: (id: number) => void; compact?: boolean;
+  city?:number; classed?:boolean; round?:number; forecast?:MarketEvent|null;
+  projects?:readonly {sponsor:number;opensRound:number}[]|null;
+  repairs?:readonly {readyRound:number}[]|null;
+   rentBonuses?:readonly number[]; world?:MarketEvent|null; tile?: number; onSelect?: (id: number) => void; compact?: boolean;
 };
+
+export const BOARD_PIECES = ["Horse", "Shoes", "Sailboat", "Tram"] as const;
+
+const piecePaths = [
+  "M-7 7h14v-2H4l1-4 3-3-2-3-4-2-2-3-1 4-5 2-3 5 3 2 3-2 1 3h-5Z",
+  "M-8-7h5v5l4 2v4h-9Zm9 2h5v5l4 2v4H1Z",
+  "M-9 3h18L6 8H-5Zm9-13v11h-7Zm2 4 5 7H2Z",
+  "M-8-6a2 2 0 0 1 2-2H6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H-6a2 2 0 0 1-2-2ZM-5-5v4H5v-4Zm1 12-3 3m11-3 3 3"
+];
+
+function TokenPiece({player,active}: {player:number;active:boolean}) {
+  return <>
+    <ellipse cy="0" rx="11" ry="4" fill="#39456c" opacity=".25"/>
+    <ellipse cy="-3" rx="11" ry="4" fill={COLORS[player]} stroke={active?"#e5ab26":"white"} strokeWidth={active?2.5:1.5}/>
+    <path transform="translate(0 -11)" d={piecePaths[player]} fill={COLORS[player]} fillRule="evenodd" stroke="white" strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round"/>
+  </>;
+}
 
 const point = (x: number, y: number) => [430 + (x - y) * 50, 113 + (x + y) * 25];
 const polygon = (x: number, y: number, radius: number, height = 0) =>
@@ -115,8 +137,8 @@ function CityLandmarks({city}: {city:number}) {
   return null;
 }
 
-export function Board({owners = [], levels = [], positions = [], active, tile, onSelect, compact = false, city=0, world=null, rentBonuses=[]}: BoardProps) {
-  const board=getCity(city);
+export function Board({owners = [], levels = [], positions = [], active, tile, onSelect, compact = false, city=0, world=null, rentBonuses=[], classed=false, round=1, forecast=null, projects=null, repairs=null}: BoardProps) {
+  const board=getCity(city,classed);
   const colors=terrain[board.id];
   const effect=world?worldEvent(world).effect:null;
   const uid = useId();
@@ -156,6 +178,29 @@ export function Board({owners = [], levels = [], positions = [], active, tile, o
     const [x,y] = tileCoords(id);
     return { id, depth: x+y, center: point(x,y) };
   }).sort((a,b) => a.depth-b.depth || a.id-b.id);
+
+  const site=(id:number,kind:EffectKind,strength=1):EffectSite=>{
+    const [x,y]=point(...tileCoords(id) as [number,number]);
+    return {kind,x,y,strength};
+  };
+  const effects:EffectSite[]=[];
+  if(world&&effect) {
+    const affected=board.tiles.filter(tile=>tile.property&&tile.district===world.district&&!world.restoredTiles?.includes(tile.id));
+    const owned=affected.filter(tile=>(owners[tile.id]??-1)>=0);
+    const center=owned[0]??affected[0];
+    const strength=Math.max(.54,Math.min(1,(10_000-world.rentBps)/2400));
+    if(effect==="flood") effects.push(...affected.map(tile=>site(tile.id,effect,strength)));
+    else if(center) effects.push(site(center.id,effect,strength));
+  }
+  for(const [district,project] of (projects??[]).entries()) {
+    if(!project.opensRound||round>project.opensRound) continue;
+    const properties=board.tiles.filter(tile=>tile.property&&tile.district===district);
+    const anchor=properties.find(tile=>owners[tile.id]===project.sponsor)??properties[0];
+    if(anchor) effects.push(site(anchor.id,round===project.opensRound?"transit":"construction"));
+  }
+  for(const [id,repair] of (repairs??[]).entries()) {
+    if(repair.readyRound>round) effects.push(site(id,"repair"));
+  }
 
   return <div className={`board-stage${compact ? " board-compact" : ""}`} data-city={board.id}>
     <svg viewBox={view} aria-label={`Isometric ${board.name} game board`} role={onSelect ? "group" : "img"}
@@ -202,27 +247,33 @@ export function Board({owners = [], levels = [], positions = [], active, tile, o
         const owner = owners[id] ?? -1;
         const bonus=data.property?(rentBonuses[data.district]??0)/100:0;
         return <g key={id} data-tile={id} tabIndex={onSelect ? 0 : undefined} role={onSelect ? "button" : undefined}
-          aria-label={`${data.name}${owner >= 0 ? `, owned by player ${owner+1}` : ""}${bonus ? `, plus ${bonus}% district rent bonus` : ""}`}
+          aria-label={`${data.name}${data.classification?`, ${data.classification.name}`:""}${owner >= 0 ? `, owned by player ${owner+1}` : ""}${bonus ? `, plus ${bonus}% district rent bonus` : ""}`}
           aria-pressed={onSelect ? selected : undefined} className={onSelect ? "board-tile" : undefined}
           onClick={onSelect ? () => onSelect(id) : undefined}
           onKeyDown={event => {
             if (onSelect && ["Enter"," "].includes(event.key)) { event.preventDefault(); onSelect(id); }
           }}>
-          <title>{data.name}</title>
+          <title>{data.name}{data.classification&&" · "+data.classification.name}</title>
           <polygon points={polygon(x,y+7,48)} fill={data.property ? district.color : "#86a6cf"}/>
           <polygon className="tile-top" points={polygon(x,y,48)} fill={data.property ? district.land : "#f4f2ff"}
             stroke={selected ? "#633be7" : owner >= 0 ? COLORS[owner] : "#faffff"} strokeWidth={selected || owner >= 0 ? 3 : 1.7}/>
+          {data.classification&&<g pointerEvents="none" aria-hidden="true">
+            <circle cx={x-29} cy={y} r="8" fill={data.classification.color} stroke="white"/>
+            <text x={x-29} y={y+3} textAnchor="middle" fontSize="9" fontWeight="800" fill="white">{data.classification.short}</text>
+          </g>}
           {bonus>0&&<g pointerEvents="none" aria-hidden="true">
             <rect x={x-17} y={y+12} width="34" height="14" rx="7" fill="#31533e" stroke="#fff9e5"/>
             <text x={x} y={y+22} textAnchor="middle" fontSize="9" fontWeight="800" fill="white">+{bonus}%</text>
           </g>}
-          {effect&&world?.district===data.district&&<polygon className="world-tile" data-effect={effect} points={polygon(x,y,44)} aria-hidden="true"/>}
+          {forecast&&forecast.round===round&&forecast.district===data.district&&data.property&&
+            <polygon className="world-forecast" points={polygon(x,y,42)} aria-hidden="true"/>}
+          {effect&&world?.district===data.district&&!world.restoredTiles?.includes(id)&&<polygon className="world-tile" data-effect={effect} points={polygon(x,y,44)} aria-hidden="true"/>}
           {data.property ? <Building x={x} y={y-4} height={16 + id % 4 * 5 + (city===1?6:city===2&&id%3===0?8:0) + (levels[id] ?? 0) * 10} width={15 + id % 3 * 3} tone={data.district} city={board.id} districtRoof/>
             : <g pointerEvents="none">
                 <circle cx={x} cy={y-4} r="12" fill="#fff" stroke="#aaa1df"/>
                 <text x={x} y={y} textAnchor="middle" fontSize="11" fontWeight="800" fill="#5a4aa8">{id === 0 ? "HQ" : data.bonus > 0 ? "+" : data.bonus < 0 ? "−" : "◇"}</text>
               </g>}
-          {effect&&world?.district===data.district&&<g className="world-activity" data-effect={effect} aria-hidden="true" pointerEvents="none">
+          {effect&&world?.district===data.district&&!world.restoredTiles?.includes(id)&&<g className="world-activity" data-effect={effect} aria-hidden="true" pointerEvents="none">
             {effect==="flood"&&<path d={`M${x-25} ${y+6}q6-3 12 0t12 0m4 4q6-3 12 0t12 0 M${x+17} ${y-24}l-5 12m18-15-5 12`} fill="none" stroke="#e0ffff" strokeWidth="2"/>}
             {effect==="motorcade"&&<><rect x={x+14} y={y+1} width="17" height="5" rx="2" fill="#173044"/><circle cx={x+30} cy={y+2} r="2" fill="#ffe8a1"/><circle cx={x+15} cy={y+4} r="1.8" fill="#e2edff"/></>}
             {effect==="transit"&&<><path d={`M${x+7} ${y+13}l23-12`} stroke="#105e57" strokeWidth="4"/><path d={`M${x+10} ${y+11}l17-9`} stroke="#f8fff1" strokeDasharray="3 2" strokeWidth="2"/></>}
@@ -245,17 +296,21 @@ export function Board({owners = [], levels = [], positions = [], active, tile, o
         <path d="m400 252 31 16 31-16m-56 4 25 13 25-13m-44 9 19 10 19-10" fill="none" stroke="#fff0cd" strokeWidth="2"/>
         <Tree x={384} y={271}/><Tree x={474} y={277}/>
       </g>}
+      {effects.length>0&&<BoardEffects sites={effects}/>}
       {tokenPositions.map((position,player)=>{
         if (position<0) return null;
         const [x,y] = point(...tileCoords(position) as [number, number]);
         const nearby = tokenPositions.flatMap((pos,i)=>pos===position?[i]:[]);
-        const left = x + (nearby.indexOf(player)-(nearby.length-1)/2)*14;
-        return <g className="board-token" key={player} pointerEvents="none" style={{transform:`translate(${left}px,${y+9}px)`}}>
-          <ellipse rx="8" ry="4" fill="#39456c" opacity=".25"/>
-          <circle cy="-5" r={player===active?7:5.7} fill={COLORS[player]} stroke="white" strokeWidth="2"/>
+        const left = x + (nearby.indexOf(player)-(nearby.length-1)/2)*23;
+        return <g className="board-token" role="img" aria-label={`Player ${player+1} · ${BOARD_PIECES[player]}`}
+          key={player} pointerEvents="none" style={{transform:`translate(${left}px,${y+9}px)`}}>
+          <TokenPiece player={player} active={player===active}/>
         </g>;
       })}
     </svg>
+    {classed&&<ul className="property-class-legend" aria-label="Property classes">
+      {PROPERTY_CLASSES.map(kind=><li key={kind.short}><span aria-hidden="true" style={{background:kind.color}}>{kind.short}</span>{kind.name}</li>)}
+    </ul>}
     {!compact && <div className="map-controls">
       <button className="icon-button" aria-label="Zoom out" onClick={() => { setZoom(Math.max(1,zoom-.25)); if (zoom <= 1.25) setPan([0,0]); }} disabled={zoom===1}><Minus size={17}/></button>
       <button className="icon-button" aria-label="Zoom in" onClick={() => setZoom(Math.min(2,zoom+.25))} disabled={zoom===2}><Plus size={17}/></button>

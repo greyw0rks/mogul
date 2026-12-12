@@ -520,7 +520,11 @@ contract Mogul is ZamaEthereumConfig {
     }
 
     function _rent(uint256 id, uint8 tile, uint8 level) internal view virtual returns (uint32) {
-        return (_basePrice(id, tile) / 5) * (level + 1);
+        return _baseRent(id, tile) * (level + 1);
+    }
+
+    function _baseRent(uint256 id, uint8 tile) internal view virtual returns (uint32) {
+        return _basePrice(id, tile) / 5;
     }
 
     function _canTrade(uint256, uint8, uint8) internal view virtual returns (bool) {

@@ -9,10 +9,11 @@ export type Match = {
   id: string;
   players: Player[]; owners: number[]; levels: number[]; turn: number; turns: number;
   phase: "roll" | "buy" | "manage" | "auction" | "complete"; dice: [number, number] | null;
-  botUpgraded?: boolean; auction: Auction | null; winner: number | null; log: string[];
+  botUpgraded?: boolean; turnDeadline?: number; auction: Auction | null; winner: number | null; log: string[];
   stats: { acquired: number; rent: number; auctions: number };
 };
 export type Action =
+  | { type: "startTurn" | "timeout"; now: number }
   | { type: "roll"; dice: [number, number] }
   | { type: "buy" | "auction" | "end" }
   | { type: "upgrade"; tile: number }
@@ -99,6 +100,17 @@ function botReserve(game: Match, seat: number, tileId: number) {
 
 export function act(previous: Match, action: Action): Match {
   if (previous.phase === "complete") return previous;
+  if (action.type==="startTurn") {
+    if (previous.turn!==0 || previous.turnDeadline) return previous;
+    return {...previous,turnDeadline:action.now+60_000};
+  }
+  if (action.type==="timeout") {
+    if (previous.turn!==0 || !previous.turnDeadline || action.now<previous.turnDeadline) return previous;
+    const settled=previous.phase==="auction"?act(previous,{type:"bid",amount:0}):previous;
+    const next=act({...settled,phase:settled.phase==="roll"?"manage":settled.phase},{type:"end"});
+    note(next,"Time expired. Your turn passed.");
+    return next;
+  }
   const game: Match = structuredClone(previous);
   const player = game.players[game.turn];
   const tile = TILES[player.position];
@@ -182,6 +194,7 @@ export function act(previous: Match, action: Action): Match {
     case "end": {
       if (game.phase !== "manage" && game.phase !== "buy") return previous;
       game.turns++;
+      delete game.turnDeadline;
       game.botUpgraded = false;
       const remaining = game.players.map((p, i) => p.out ? -1 : i).filter(i => i >= 0);
       do {
