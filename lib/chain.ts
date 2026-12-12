@@ -1,4 +1,4 @@
-import { BrowserProvider, Contract, JsonRpcProvider, Interface, Wallet as SessionWallet, getAddress, hexlify, isAddress, keccak256, zeroPadValue, ZeroAddress, type Eip1193Provider, type Filter, type TransactionReceipt } from "ethers";
+import { BrowserProvider, Contract, JsonRpcProvider, Interface, Wallet as SessionWallet, getAddress, hexlify, isAddress, keccak256, verifyTypedData, zeroPadValue, ZeroAddress, type Eip1193Provider, type Filter, type TransactionReceipt } from "ethers";
 import abi from "./mogul.abi.json";
 import rankedAbi from "./ranked.abi.json";
 import tournamentAbi from "./tournament.abi.json";
@@ -14,6 +14,7 @@ import districtAbi from "./district.abi.json";
 import developmentAbi from "./development.abi.json";
 import matchRelayAbi from "./match-relay.abi.json";
 import { matchActionDomain, matchActionTypes, matchSessionTypes, privateMatchSessionTypes } from "./match-action.mjs";
+import { readStoredMatchPermit, storeMatchPermit } from "./match-permit-store";
 import { type Protection, repairedTiles } from "./protection";
 import type { MarketEvent } from "./market";
 
@@ -253,29 +254,62 @@ function permitKey(game:string,relay:string,player:string,room:bigint) {
   return `mogul-${game===PRIVATE_SESSION_CONTRACT?"private-":""}match-permit:${relay.toLowerCase()}:${player.toLowerCase()}:${room}`;
 }
 
-function readMatchPermit(key:string,player:string,room:bigint) {
-  let saved=matchPermits.get(key);
-  if (!saved) {
-    try { saved=JSON.parse(sessionStorage.getItem(key)??"null")??undefined; } catch {}
-  }
-  const now=Math.floor(Date.now()/1000);
+const sessionTypesFor=(game:string)=>game===PRIVATE_SESSION_CONTRACT?privateMatchSessionTypes:matchSessionTypes;
+
+async function saveMatchPermit(key:string,permit:MatchPermit) {
+  matchPermits.set(key,permit);
+  const value=JSON.stringify(permit);
   try {
-    if (saved?.grant?.expires&&saved.grant.expires>now+90&&saved.grant.room===String(room)
-      &&getAddress(saved.grant.player)===player&&new SessionWallet(saved.key).address===saved.grant.delegate) return saved;
+    await storeMatchPermit(key,permit.grant.expires,value);
+  } catch {
+    // Keep recovery within this tab when the browser blocks persistent storage.
+    try {sessionStorage.setItem(key,value);} catch {}
+    return;
+  }
+  try {sessionStorage.removeItem(key);} catch {}
+}
+
+async function readMatchPermit(game:string,relay:string,player:string,room:bigint) {
+  const key=permitKey(game,relay,player,room);
+  const valid=(saved:MatchPermit|undefined)=>{
+    try {
+      return saved && saved.grant.expires>Math.floor(Date.now()/1000)+90 && saved.grant.room===String(room)
+        && getAddress(saved.grant.player)===player && new SessionWallet(saved.key).address===saved.grant.delegate
+        && verifyTypedData(matchActionDomain(relay),sessionTypesFor(game),saved.grant,saved.approval)===player;
+    } catch {return false;}
+  };
+  const cached=matchPermits.get(key);
+  if (cached && valid(cached)) return cached;
+  matchPermits.delete(key);
+
+  try {
+    const saved=JSON.parse(await readStoredMatchPermit(key)??"null") as MatchPermit|null;
+    if (saved && valid(saved)) {
+      matchPermits.set(key,saved);
+      return saved;
+    }
+  } catch {}
+  try {
+    const previous=JSON.parse(sessionStorage.getItem(key)??"null") as MatchPermit|null;
+    if (previous && valid(previous)) {
+      await saveMatchPermit(key,previous);
+      return previous;
+    }
+    sessionStorage.removeItem(key);
   } catch {}
 }
 
 export async function matchSessionActive(game:string,address:string,room:bigint) {
   const player=getAddress(address);
   const relay=await chainContract(game).matchRelay() as string;
-  return Boolean(readMatchPermit(permitKey(game,relay,player,room),player,room));
+  return Boolean(await readMatchPermit(game,relay,player,room));
 }
 
 export async function authorizeMatchSession(game:string,address:string,room:bigint,relayAddress?:string) {
   const player=getAddress(address);
   const relay=relayAddress??await chainContract(game).matchRelay() as string;
   const key=permitKey(game,relay,player,room);
-  const saved=readMatchPermit(key,player,room);
+  const saved=await readMatchPermit(game,relay,player,room);
   if (saved) return saved;
   const now=Math.floor(Date.now()/1000);
   const injected=wallet();
@@ -283,10 +317,9 @@ export async function authorizeMatchSession(game:string,address:string,room:bigi
   const signer=await new BrowserProvider(injected).getSigner(player);
   const session=SessionWallet.createRandom();
   const grant={player,delegate:session.address,room:String(room),expires:now+2*60*60};
-  const approval=await signer.signTypedData(matchActionDomain(relay),game===PRIVATE_SESSION_CONTRACT?privateMatchSessionTypes:matchSessionTypes,grant);
+  const approval=await signer.signTypedData(matchActionDomain(relay),sessionTypesFor(game),grant);
   const permit={grant,approval,key:session.privateKey};
-  matchPermits.set(key,permit);
-  try {sessionStorage.setItem(key,JSON.stringify(permit));} catch {}
+  await saveMatchPermit(key,permit);
   return permit;
 }
 

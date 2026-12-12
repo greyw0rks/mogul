@@ -257,7 +257,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
     <section className="card panel"><h2>{room.seats} of {capacity} players</h2>
       <p>{readyToPlay ? "The match is ready. Take your seat or watch the board." : runner.known ? "Three managed bots are joining your room." : "Share the invite link with your rivals. Each player needs a different Sepolia wallet."}</p>
       <div className="player-row">{room.players.slice(0,capacity).map((p,i)=><div className="player-card card" key={i}><span className="avatar" style={{background:COLORS[i]}}>{i+1}</span><div><strong>{i<room.seats ? ownerLabel(i) : "Open seat"}</strong><small>{i<room.seats ? botAt(i)?.style??shortAddress(p) : "Open seat"}</small></div></div>)}</div>
-      {privateMatch && seat>=0 && approvedMatch!==approvalKey && room.phase!==phases.COMPLETE && <p>Approve once to play and reveal your private cash, loan balance, and trade prices in this match.</p>}
+      {privateMatch && seat>=0 && approvedMatch!==approvalKey && room.phase!==phases.COMPLETE && <p>Approve once to play and reveal your private cash, loan balance, and trade prices. You can return to this match in this browser for up to two hours.</p>}
       <div className="actions">
         {privateMatch && seat>=0 && approvedMatch!==approvalKey && room.phase!==phases.COMPLETE &&
           <button className="button primary" disabled={Boolean(busy)} onClick={()=>void perform("Approving moves and private reveals",async()=>{

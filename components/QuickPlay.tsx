@@ -155,7 +155,7 @@ export function QuickPlayLaunch({walletState}: {walletState:WalletContext}) {
         {(CITY_CONTRACT||WORLD_CONTRACT||PROTECTED_CONTRACT||INFRASTRUCTURE_CONTRACT||TRADE_CONTRACT||DISTRICT_CONTRACT||CLASS_CONTRACT||DEVELOPMENT_CONTRACT||SESSION_CONTRACT||PRIVATE_SESSION_CONTRACT)&&<CityPicker city={city} onChange={setCity} disabled={busy}/>}
         <p className="quick-setup-note">{continuing
           ?"Your room is ready. Continue to finish setting up the bots."
-          :PRIVATE_SESSION_CONTRACT?"Confirm room creation, then approve moves and private reveals for this match. The approval is free.":"In your wallet, confirm room creation, then approve this match. Approving the match is free."}</p>
+          :PRIVATE_SESSION_CONTRACT?"Confirm room creation, then approve moves and private reveals. The free approval stays available in this browser for up to two hours.":"In your wallet, confirm room creation, then approve this match. Approving the match is free."}</p>
         <button className="button primary" disabled={busy} onClick={()=>void start()}><Bot size={17}/> {busy?"Starting…":continuing?"Continue Quick Play Setup":"Start Quick Play"}</button>
       </>}
       {status&&<p className="alert" role="status">{status}</p>}
