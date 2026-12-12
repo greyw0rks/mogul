@@ -24,7 +24,7 @@ contract LendingMogul is Mogul {
     function viewLoan(uint256 id, uint8 seat) external view returns (uint8 collateral, bytes32 outstanding, LoanStatus status) {
         Match storage game = _game(id);
         if (seat == 0 || seat > game.seats) revert InvalidAction();
-        if (msg.sender != game.players[seat - 1]) revert Forbidden();
+        if (_actor() != game.players[seat - 1]) revert Forbidden();
         Loan storage loan = loans[id][seat];
         return (loan.collateral, FHE.toBytes32(loan.outstanding), loanStatus[id][seat]);
     }

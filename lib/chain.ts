@@ -13,7 +13,7 @@ import bundleAbi from "./bundle.abi.json";
 import districtAbi from "./district.abi.json";
 import developmentAbi from "./development.abi.json";
 import matchRelayAbi from "./match-relay.abi.json";
-import { matchActionDomain, matchActionTypes, matchSessionTypes } from "./match-action.mjs";
+import { matchActionDomain, matchActionTypes, matchSessionTypes, privateMatchSessionTypes } from "./match-action.mjs";
 import { type Protection, repairedTiles } from "./protection";
 import type { MarketEvent } from "./market";
 
@@ -53,10 +53,13 @@ const developmentBundled = process.env.NEXT_PUBLIC_MOGUL_DEVELOPMENT_ADDRESS || 
 export const DEVELOPMENT_CONTRACT = isAddress(developmentBundled) && developmentBundled !== ZeroAddress ? developmentBundled : "";
 const sessionBundled = process.env.NEXT_PUBLIC_MOGUL_SESSION_ADDRESS || "";
 export const SESSION_CONTRACT = isAddress(sessionBundled) && sessionBundled !== ZeroAddress ? sessionBundled : "";
-const sponsoredMatch = (target:string) => target===DEVELOPMENT_CONTRACT || target===SESSION_CONTRACT;
-export type QuickMode = "" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "11" | "12" | "13";
-export type RoomMode = QuickMode | "ranked" | "tournament" | "lending" | "market" | "cities" | "world" | "protected" | "infrastructure" | "bundles" | "districts" | "classes" | "development" | "session";
-export const sessionMode = (mode:RoomMode) => mode==="session" || mode==="13";
+const privateBundled = process.env.NEXT_PUBLIC_MOGUL_PRIVATE_SESSION_ADDRESS || "";
+export const PRIVATE_SESSION_CONTRACT = isAddress(privateBundled) && privateBundled !== ZeroAddress ? privateBundled : "";
+const sponsoredMatch = (target:string) => target===DEVELOPMENT_CONTRACT || target===SESSION_CONTRACT || target===PRIVATE_SESSION_CONTRACT;
+export type QuickMode = "" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "11" | "12" | "13" | "14";
+export type RoomMode = QuickMode | "ranked" | "tournament" | "lending" | "market" | "cities" | "world" | "protected" | "infrastructure" | "bundles" | "districts" | "classes" | "development" | "session" | "private-session";
+export const privateSessionMode = (mode:RoomMode) => mode==="private-session" || mode==="14";
+export const sessionMode = (mode:RoomMode) => privateSessionMode(mode) || mode==="session" || mode==="13";
 export const developmentMode = (mode:RoomMode) => sessionMode(mode) || mode==="development" || mode==="12";
 export const propertyClassMode = (mode:RoomMode) => developmentMode(mode) || mode==="classes" || mode==="11";
 export const districtBonusMode = (mode:RoomMode) => propertyClassMode(mode) || mode==="districts" || mode==="10";
@@ -68,15 +71,15 @@ export const cityMode = (mode:RoomMode) => worldMode(mode) || mode==="cities" ||
 export const marketMode = (mode:RoomMode) => cityMode(mode) || mode==="market" || mode==="4";
 export const managedMode = (mode:RoomMode):QuickMode => mode==="1" || timedQuickMode(mode) ? mode : "";
 export function timedQuickMode(mode:RoomMode):mode is Exclude<QuickMode,""|"1"> {
-  return mode==="2" || mode==="3" || mode==="4" || mode==="5" || mode==="6" || mode==="7" || mode==="8" || mode==="9" || mode==="10" || mode==="11" || mode==="12" || mode==="13";
+  return mode==="2" || mode==="3" || mode==="4" || mode==="5" || mode==="6" || mode==="7" || mode==="8" || mode==="9" || mode==="10" || mode==="11" || mode==="12" || mode==="13" || mode==="14";
 }
-const namedModes = ["session","development","classes","districts","bundles","infrastructure","protected","world","cities","market","lending","tournament","ranked"] as const;
-export const roomContract = (mode:RoomMode) => sessionMode(mode) ? SESSION_CONTRACT : developmentMode(mode) ? DEVELOPMENT_CONTRACT : propertyClassMode(mode) ? CLASS_CONTRACT : districtBonusMode(mode) ? DISTRICT_CONTRACT : bundleMode(mode) ? TRADE_CONTRACT : districtMode(mode) ? INFRASTRUCTURE_CONTRACT : protectionMode(mode) ? PROTECTED_CONTRACT : worldMode(mode) ? WORLD_CONTRACT : cityMode(mode) ? CITY_CONTRACT : marketMode(mode) ? MARKET_CONTRACT : mode==="lending" || mode==="3" ? LENDING_CONTRACT : mode==="tournament" ? TOURNAMENT_CONTRACT : mode==="ranked" ? RANKED_CONTRACT : mode==="2" ? QUICK_TIMED_CONTRACT : mode==="1" ? QUICK_WAIT_CONTRACT : CONTRACT;
+const namedModes = ["private-session","session","development","classes","districts","bundles","infrastructure","protected","world","cities","market","lending","tournament","ranked"] as const;
+export const roomContract = (mode:RoomMode) => privateSessionMode(mode) ? PRIVATE_SESSION_CONTRACT : sessionMode(mode) ? SESSION_CONTRACT : developmentMode(mode) ? DEVELOPMENT_CONTRACT : propertyClassMode(mode) ? CLASS_CONTRACT : districtBonusMode(mode) ? DISTRICT_CONTRACT : bundleMode(mode) ? TRADE_CONTRACT : districtMode(mode) ? INFRASTRUCTURE_CONTRACT : protectionMode(mode) ? PROTECTED_CONTRACT : worldMode(mode) ? WORLD_CONTRACT : cityMode(mode) ? CITY_CONTRACT : marketMode(mode) ? MARKET_CONTRACT : mode==="lending" || mode==="3" ? LENDING_CONTRACT : mode==="tournament" ? TOURNAMENT_CONTRACT : mode==="ranked" ? RANKED_CONTRACT : mode==="2" ? QUICK_TIMED_CONTRACT : mode==="1" ? QUICK_WAIT_CONTRACT : CONTRACT;
 export const roomQuery = (id:bigint,mode:RoomMode) => `room=${id}${mode?namedModes.some(name=>name===mode)?`&${mode}=1`:`&quick=${mode}`:""}`;
 export function readRoomMode(value:string|null):RoomMode {
   const named=namedModes.find(mode=>mode===value);
   switch(value) {
-    case "1": case "2": case "3": case "4": case "5": case "6": case "7": case "8": case "9": case "10": case "11": case "12": case "13": return value;
+    case "1": case "2": case "3": case "4": case "5": case "6": case "7": case "8": case "9": case "10": case "11": case "12": case "13": case "14": return value;
     case "quick": return "1";
     default: return named??"";
   }
@@ -246,10 +249,11 @@ type SessionGrant = {player:string;delegate:string;room:string;expires:number};
 type MatchPermit = {grant:SessionGrant;approval:string;key:string};
 const matchPermits=new Map<string,MatchPermit>();
 
-export async function authorizeMatchSession(game:string,address:string,room:bigint,relayAddress?:string) {
-  const player=getAddress(address);
-  const relay=relayAddress??await chainContract(game).matchRelay();
-  const key=`mogul-match-permit:${relay.toLowerCase()}:${player.toLowerCase()}:${room}`;
+function permitKey(game:string,relay:string,player:string,room:bigint) {
+  return `mogul-${game===PRIVATE_SESSION_CONTRACT?"private-":""}match-permit:${relay.toLowerCase()}:${player.toLowerCase()}:${room}`;
+}
+
+function readMatchPermit(key:string,player:string,room:bigint) {
   let saved=matchPermits.get(key);
   if (!saved) {
     try { saved=JSON.parse(sessionStorage.getItem(key)??"null")??undefined; } catch {}
@@ -259,12 +263,27 @@ export async function authorizeMatchSession(game:string,address:string,room:bigi
     if (saved?.grant?.expires&&saved.grant.expires>now+90&&saved.grant.room===String(room)
       &&getAddress(saved.grant.player)===player&&new SessionWallet(saved.key).address===saved.grant.delegate) return saved;
   } catch {}
+}
+
+export async function matchSessionActive(game:string,address:string,room:bigint) {
+  const player=getAddress(address);
+  const relay=await chainContract(game).matchRelay() as string;
+  return Boolean(readMatchPermit(permitKey(game,relay,player,room),player,room));
+}
+
+export async function authorizeMatchSession(game:string,address:string,room:bigint,relayAddress?:string) {
+  const player=getAddress(address);
+  const relay=relayAddress??await chainContract(game).matchRelay() as string;
+  const key=permitKey(game,relay,player,room);
+  const saved=readMatchPermit(key,player,room);
+  if (saved) return saved;
+  const now=Math.floor(Date.now()/1000);
   const injected=wallet();
   if(!injected) throw new Error("Connect an Ethereum wallet first.");
   const signer=await new BrowserProvider(injected).getSigner(player);
   const session=SessionWallet.createRandom();
   const grant={player,delegate:session.address,room:String(room),expires:now+2*60*60};
-  const approval=await signer.signTypedData(matchActionDomain(relay),matchSessionTypes,grant);
+  const approval=await signer.signTypedData(matchActionDomain(relay),game===PRIVATE_SESSION_CONTRACT?privateMatchSessionTypes:matchSessionTypes,grant);
   const permit={grant,approval,key:session.privateKey};
   matchPermits.set(key,permit);
   try {sessionStorage.setItem(key,JSON.stringify(permit));} catch {}
@@ -287,7 +306,7 @@ async function sponsorAction(game:string,target:string,abi:ConstructorParameters
   const observed=sponsorNonces.get(nonceKey)??0n;
   const nonce=readNonce>observed?readNonce:observed;
   let permit:MatchPermit|undefined;
-  if(game===SESSION_CONTRACT) {
+  if(game===SESSION_CONTRACT || game===PRIVATE_SESSION_CONTRACT) {
     const room=name==="acceptBundle"||name==="closeOffer"
       ?(await new Contract(await chainContract(game).bundleLedger(),bundleAbi,reader).viewOffer(args[0])).room as bigint
       :BigInt(String(args[0]));
@@ -343,7 +362,7 @@ export async function connectedAddress() {
 
 export async function findRecentRoom(address: string): Promise<PlayedRoom|null> {
   const modes: RoomMode[]=["","1","2","ranked","tournament"];
-  const contracts=[...modes,"lending" as const,"market" as const,"cities" as const,"world" as const,"protected" as const,"infrastructure" as const,"bundles" as const,"districts" as const,"classes" as const,"development" as const,"session" as const].map(mode=>({mode,target:roomContract(mode)})).filter(entry=>entry.target);
+  const contracts=[...modes,"lending" as const,"market" as const,"cities" as const,"world" as const,"protected" as const,"infrastructure" as const,"bundles" as const,"districts" as const,"classes" as const,"development" as const,"session" as const,"private-session" as const].map(mode=>({mode,target:roomContract(mode)})).filter(entry=>entry.target);
   if (!contracts.length) return null;
   const event=new Interface(abi).getEvent("PlayerJoined");
   if (!event) throw new Error("Room membership events are unavailable.");
@@ -360,7 +379,7 @@ export async function findRecentRoom(address: string): Promise<PlayedRoom|null> 
   const id=BigInt(latest.topics[1]);
   if (entry.mode==="lending" || entry.mode==="market" || entry.mode==="cities" || entry.mode==="world" || entry.mode==="protected" || entry.mode==="infrastructure" || bundleMode(entry.mode)) {
     const bots=await chainContract(entry.target).quickMatchBots(id);
-    return {id,mode:bots[0]===ZeroAddress?entry.mode:sessionMode(entry.mode)?"13":developmentMode(entry.mode)?"12":propertyClassMode(entry.mode)?"11":districtBonusMode(entry.mode)?"10":entry.mode==="bundles"?"9":entry.mode==="infrastructure"?"8":entry.mode==="protected"?"7":entry.mode==="world"?"6":entry.mode==="cities"?"5":entry.mode==="market"?"4":"3"};
+    return {id,mode:bots[0]===ZeroAddress?entry.mode:privateSessionMode(entry.mode)?"14":sessionMode(entry.mode)?"13":developmentMode(entry.mode)?"12":propertyClassMode(entry.mode)?"11":districtBonusMode(entry.mode)?"10":entry.mode==="bundles"?"9":entry.mode==="infrastructure"?"8":entry.mode==="protected"?"7":entry.mode==="world"?"6":entry.mode==="cities"?"5":entry.mode==="market"?"4":"3"};
   }
   return {id,mode:entry.mode};
 }
@@ -387,9 +406,27 @@ export async function seal(address: string, amount: number, target = CONTRACT) {
   return [hexlify(encrypted.handles[0]),hexlify(encrypted.inputProof)] as const;
 }
 
-export async function reveal(handle: string, address: string, target = CONTRACT): Promise<bigint> {
+const grantedReads = new Set<string>();
+
+export async function reveal(handle: string, address: string, target = CONTRACT, scope?: {room:bigint;seat:number;offer?:bigint}): Promise<bigint> {
   const injected = wallet();
   if (!injected) throw new Error("Connect an Ethereum wallet first.");
+  let decryptAs = getAddress(address);
+  let signer: Pick<SessionWallet,"signTypedData">;
+  const privateRead = target === PRIVATE_SESSION_CONTRACT && scope;
+  if (privateRead) {
+    const permit = await authorizeMatchSession(target,decryptAs,privateRead.room);
+    const delegate = new SessionWallet(permit.key);
+    decryptAs = delegate.address;
+    signer = delegate;
+    const permission = `${target}/${decryptAs}/${handle}`;
+    if (!grantedReads.has(permission)) {
+      await writeAt(target,"revealPrivate",privateRead.room,privateRead.seat,privateRead.offer??0n,handle,decryptAs);
+      grantedReads.add(permission);
+    }
+  } else {
+    signer = await new BrowserProvider(injected).getSigner(decryptAs);
+  }
   const sdk = await getRelayer();
   const keys = sdk.generateKeypair();
   const block = await reader.getBlock("latest");
@@ -397,14 +434,22 @@ export async function reveal(handle: string, address: string, target = CONTRACT)
   const issued = block.timestamp - 60;
   const days = 1;
   const authorization = sdk.createEIP712(keys.publicKey,[target],issued,days);
-  const signer = await new BrowserProvider(injected).getSigner(address);
   const signature = await signer.signTypedData(authorization.domain,
     {UserDecryptRequestVerification:[...authorization.types.UserDecryptRequestVerification]},authorization.message);
-  const result = await sdk.userDecrypt([{handle, contractAddress:target}],keys.privateKey,keys.publicKey,
-    signature,[target],address,issued,days);
-  const value = result[handle as keyof typeof result];
-  if (typeof value !== "bigint") throw new Error("The relayer did not return a balance or price for this wallet.");
-  return value;
+  const retries = privateRead ? 5 : 1;
+  for (let attempt=1; attempt<=retries; attempt++) {
+    try {
+      const result = await sdk.userDecrypt([{handle, contractAddress:target}],keys.privateKey,keys.publicKey,
+        signature,[target],decryptAs,issued,days);
+      const value = result[handle as keyof typeof result];
+      if (typeof value !== "bigint") throw new Error("The relayer did not return a balance or price for this wallet.");
+      return value;
+    } catch (failure) {
+      if (attempt === retries || !/allow|entitle|permi|authoriz/i.test(describe(failure))) throw failure;
+      await new Promise(resolve=>setTimeout(resolve,2500*attempt));
+    }
+  }
+  throw new Error("The private value could not be opened.");
 }
 
 export async function verifyRoom(room: bigint, handle: string, target = CONTRACT) {

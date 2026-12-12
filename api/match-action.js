@@ -8,7 +8,7 @@ import loanAbi from "../lib/lending.abi.json" with {type:"json"};
 import protectionAbi from "../lib/protection.abi.json" with {type:"json"};
 import infrastructureAbi from "../lib/infrastructure.abi.json" with {type:"json"};
 import relayAbi from "../lib/match-relay.abi.json" with {type:"json"};
-import { matchActionDomain, matchActionTypes, matchSessionTypes } from "../lib/match-action.mjs";
+import { matchActionDomain, matchActionTypes, matchSessionTypes, privateMatchSessionTypes } from "../lib/match-action.mjs";
 
 import { queue, topic } from "../server/quick-queue.mjs";
 
@@ -18,7 +18,7 @@ const gameInterface=new Interface(gameAbi);
 const ledgerInterface=new Interface([...protectionAbi,...infrastructureAbi]);
 const bundleInterface=new Interface(bundleAbi);
 const matchMethods=new Set(["startQuickTurn","roll","buy","develop","endTurn","openAuction","bid","requestAuction","releaseBid",
-  "submitBundle","acceptBundle","borrow","repayLoan","scoreNext","resolve"]);
+  "submitBundle","acceptBundle","revealPrivate","borrow","repayLoan","scoreNext","resolve"]);
 
 class ActionError extends Error {
   constructor(status,message,nextNonce) {super(message);this.status=status;this.nextNonce=nextNonce;}
@@ -34,7 +34,8 @@ async function sponsor(request) {
   }
   const now=Math.floor(Date.now()/1000);
   if(input.deadline<now||input.deadline>now+360) throw new ActionError(400,"The match signature expired. Please sign again.");
-  const active=[process.env.MOGUL_QUICK_SESSION_CONTRACT,process.env.MOGUL_QUICK_DEVELOPMENT_CONTRACT].filter(Boolean);
+  const sessions=[process.env.MOGUL_QUICK_PRIVATE_SESSION_CONTRACT,process.env.MOGUL_QUICK_SESSION_CONTRACT].filter(Boolean);
+  const active=[...sessions,process.env.MOGUL_QUICK_DEVELOPMENT_CONTRACT].filter(Boolean);
   const address=input.game
     ? active.find(candidate=>isAddress(input.game)&&getAddress(candidate)===getAddress(input.game))
     : process.env.MOGUL_QUICK_DEVELOPMENT_CONTRACT;
@@ -51,9 +52,9 @@ async function sponsor(request) {
   try {
     let signer=player;
     if (permit) {
-      if (address!==process.env.MOGUL_QUICK_SESSION_CONTRACT || !isAddress(permit.player) || getAddress(permit.player)!==player || !isAddress(permit.delegate)
+      if (!sessions.includes(address) || !isAddress(permit.player) || getAddress(permit.player)!==player || !isAddress(permit.delegate)
         || !/^[1-9]\d{0,19}$/.test(permit.room) || !Number.isSafeInteger(permit.expires) || permit.expires<input.deadline || permit.expires>now+28800
-        || verifyTypedData(domain,matchSessionTypes,permit,input.approval)!==player) throw new Error();
+        || verifyTypedData(domain,address===process.env.MOGUL_QUICK_PRIVATE_SESSION_CONTRACT?privateMatchSessionTypes:matchSessionTypes,permit,input.approval)!==player) throw new Error();
       signer=getAddress(permit.delegate);
     }
     if(verifyTypedData(domain,matchActionTypes,message,input.signature)!==signer) throw new Error();
@@ -62,9 +63,14 @@ async function sponsor(request) {
   }
 
   let room;
+  let privateRead=false;
   if(target===gameAddress) {
     const operation=gameInterface.parseTransaction({data:input.input});
     if(!operation||!matchMethods.has(operation.name)) throw new ActionError(403,"That action is not covered by the match relay.");
+    privateRead=operation.name==="revealPrivate";
+    if(privateRead && (!permit || address!==process.env.MOGUL_QUICK_PRIVATE_SESSION_CONTRACT)) {
+      throw new ActionError(403,"Approve private reveals for this match.");
+    }
     if(operation.name==="acceptBundle") {
       const ledger=new Contract(await game.bundleLedger(),bundleAbi,provider);
       room=(await ledger.viewOffer(operation.args[0])).room;
@@ -83,7 +89,7 @@ async function sponsor(request) {
   }
   if (permit && BigInt(permit.room)!==room) throw new ActionError(403,"This approval is for a different match.");
   const [board,bots]=await Promise.all([game.viewMatch(room),game.quickMatchBots(room)]);
-  if(!board.players.includes(player)||board.phase===0n||board.phase===6n) {
+  if(!board.players.includes(player)||board.phase===0n||(board.phase===6n&&!privateRead)) {
     throw new ActionError(403,"Connect a wallet seated in this live match.");
   }
   const wallet=new Wallet(key,provider);
@@ -103,7 +109,7 @@ async function sponsor(request) {
     const nonce=Math.max(minimumNonce,pending);
     try {
       const transaction=await method(...args,{nonce,gasLimit:estimate*120n/100n});
-      if (bots[0]===ZeroAddress) {
+      if (bots[0]===ZeroAddress&&!privateRead) {
         await queue.send(topic,{room:String(room),contract:gameAddress,host:player,trigger:"public-proof",transaction:transaction.hash},
           {idempotencyKey:`proof:${transaction.hash}`,retentionSeconds:1800}).catch(()=>{
             console.error("Automatic match proof enqueue failed");

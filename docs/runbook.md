@@ -222,3 +222,12 @@ The contract suite runs through the Zama Hardhat mock and uses its HCU accountin
 Standard Sepolia auctions have a five-minute bidding window. In timed Quick Play, the human auction closes by the turn deadline and settlement can continue afterward. The prototype uses Next.js, TypeScript, a keyboard-accessible SVG board, ethers and Zama's Relayer SDK. The match contract is the multiplayer authority, and browsers follow its state over Sepolia RPC.
 
 The Zama Relayer SDK version is pinned for compatibility with the installed Hardhat plugin. Review the contract and toolchain independently before promoting the game beyond testnet.
+
+
+### Private reveals with a match approval
+
+Set `NEXT_PUBLIC_MOGUL_PRIVATE_SESSION_ADDRESS` for the static build and `MOGUL_QUICK_PRIVATE_SESSION_CONTRACT` for the Quick Play API, sponsor, and proof worker. Keep the previous session addresses configured for existing rooms. Use the freshly deployed DevelopmentMogul and MatchRelay pair for the new addresses.
+
+In the private session edition, players confirm the Sepolia entry transaction and sign one `PrivateMatchSession` approval. That approval lets the browser key sign moves and request sponsored access to the seated player's current cash or loan balance and the price of a trade in that room where the player is the buyer or seller. The relay matches the ciphertext handle to the room and seat or offer, and only grants access to the approved browser key. The browser signs Zama's decryption request and opens the result locally. The server receives the signed action and ciphertext handle. It never receives the browser's private key or the amount.
+
+The approval expires after two hours. Previously granted handles can still be decrypted by the same key. Access to new handles requires a valid approval, and a new tab or expired session can require another approval. Legacy rooms still use their original authorization.

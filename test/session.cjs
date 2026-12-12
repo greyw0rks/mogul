@@ -1,5 +1,6 @@
 const assert=require("node:assert/strict");
 const {ethers,fhevm,network}=require("hardhat");
+const {FhevmType}=require("@fhevm/hardhat-plugin");
 
 describe("Match session approvals", function () {
   it("authorizes repeated game actions and forbids replay, other rooms, and lifetime extension",async function () {
@@ -37,8 +38,29 @@ describe("Match session approvals", function () {
     await (await relay.connect(payer).executeSession(grant,permit,...await sign("resolve",[1n,proof.abiEncodedClearValues,proof.decryptionProof]))).wait();
     assert.equal((await game.pendingJob(1n)).kind,0n);
     assert.equal(await relay.nonces(host.address),2n);
+    const privatePermit=await host.signTypedData(domain,signing.privateMatchSessionTypes,grant);
+    const ownCash=await game.viewBalance(1n,1);
+    const rivalCash=await game.viewBalance(1n,2);
+    const otherRoomCash=await game.viewBalance(2n,1);
+    const decrypt=(handle,account)=>fhevm.userDecryptEuint(FhevmType.euint32,handle,target,account);
+    const share=async (args,approval=privatePermit) =>
+      relay.connect(payer).executeSession(grant,approval,...await sign("revealPrivate",args));
+    await assert.rejects(game.revealPrivate(1n,1,0n,ownCash,delegate.address));
+    await assert.rejects(share([1n,1,0n,ownCash,delegate.address],permit));
+    await assert.rejects(share([1n,2,0n,rivalCash,delegate.address]));
+    await assert.rejects(share([1n,1,0n,otherRoomCash,delegate.address]));
+    await assert.rejects(share([1n,1,0n,ownCash,visitor.address]));
+    await (await share([1n,1,0n,ownCash,delegate.address])).wait();
+    const expected=await decrypt(ownCash,host);
+    assert.equal(await decrypt(ownCash,delegate),expected);
+    await assert.rejects(decrypt(rivalCash,delegate));
+    await assert.rejects(decrypt(otherRoomCash,delegate));
+    await assert.rejects(fhevm.publicDecrypt([ownCash]));
+    const balanceActions = await sign("revealPrivate",[1n,1,0n,ownCash,delegate.address]);
+    await assert.rejects(relay.connect(payer).executeSession(grant,privatePermit,...first));
     const later=await sign("endTurn",[1n]);
     await network.provider.send("evm_setNextBlockTimestamp",[grant.expires+1]);
     await assert.rejects(relay.connect(payer).executeSession(grant,permit,...later));
+    await assert.rejects(relay.connect(payer).executeSession(grant,privatePermit,...balanceActions));
   });
 });

@@ -10,7 +10,7 @@ export function BundleDealRoom({room,seat,now,available,canManage,offset,priceOf
   room:Room;seat:number;now:number;available:boolean;canManage:boolean;offset:number;
   priceOf:(handle:string)=>bigint|undefined;label:(seat:number)=>string;
   submit:(bundle:number,buyer:number,previous:bigint,price:number,done:()=>void)=>void;
-  accept:(offer:bigint)=>void;close:(offer:bigint)=>void;reveal:(handle:string)=>void;page:(offset:number)=>void;
+  accept:(offer:bigint)=>void;close:(offer:bigint)=>void;reveal:(handle:string,offer:bigint)=>void;page:(offset:number)=>void;
 }) {
   const [selected,setSelected]=useState<number[]>([]);
   const [recipient,setRecipient]=useState("");
@@ -67,7 +67,7 @@ export function BundleDealRoom({room,seat,now,available,canManage,offset,priceOf
             {offer.previous>0n&&` · Revises #${offer.previous}`}{offer.replacement>0n&&` · Replaced by #${offer.replacement}`}</small>
           <p>{quote===undefined?"Total price sealed":cash(quote)}</p>
           <div className="actions">
-            {quote===undefined&&<button type="button" className="button soft" disabled={!available} onClick={()=>reveal(offer.handle)}><LockKeyhole size={15}/> View Price</button>}
+            {quote===undefined&&<button type="button" className="button soft" disabled={!available} onClick={()=>reveal(offer.handle,offer.id)}><LockKeyhole size={15}/> View Price</button>}
             {open&&received&&quote!==undefined&&current&&canManage&&<button type="button" className="button primary" disabled={!available} onClick={()=>accept(offer.id)}>Accept Offer</button>}
             {open&&received&&current&&<button type="button" className="button secondary" disabled={!available} onClick={()=>{setCounter(offer.id);setCounterAmount("");}}>Counteroffer</button>}
             {open&&<button type="button" className="button quiet" disabled={!available} onClick={()=>close(offer.id)}>{received?"Reject":"Cancel"}</button>}

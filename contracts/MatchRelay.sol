@@ -4,9 +4,19 @@ pragma solidity ^0.8.27;
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 
+import {BundleLedger} from "./BundleLedger.sol";
+
+interface IPrivateMatch {
+    function viewMatch(uint256 room) external view returns (address[4] memory players);
+    function viewBalance(uint256 room, uint8 seat) external view returns (bytes32);
+    function viewLoan(uint256 room, uint8 seat) external view returns (uint8, bytes32, uint8);
+}
+
 contract MatchRelay is EIP712 {
+    bytes4 private constant REVEAL = bytes4(keccak256("revealPrivate(uint256,uint8,uint256,bytes32,address)"));
     bytes32 private constant ACTION = keccak256("MatchAction(address player,address target,bytes32 inputHash,uint256 nonce,uint64 deadline)");
     bytes32 private constant SESSION = keccak256("MatchSession(address player,address delegate,uint256 room,uint64 expires)");
+    bytes32 private constant PRIVATE_SESSION = keccak256("PrivateMatchSession(address player,address delegate,uint256 room,uint64 expires)");
     uint64 private constant SESSION_LENGTH = 8 hours;
 
     struct Session {
@@ -46,14 +56,23 @@ contract MatchRelay is EIP712 {
     }
 
     function execute(address player, address target, bytes calldata input, uint256 nonce, uint64 deadline, bytes calldata signature) external {
+        if (target == game && bytes4(input) == REVEAL) revert Unauthorized();
         _execute(player, player, Action(target, input, nonce, deadline), signature);
     }
 
     function executeSession(Session calldata session, bytes calldata approval, Action calldata action, bytes calldata signature) external {
         if (session.delegate == address(0) || session.expires < block.timestamp || session.expires > block.timestamp + SESSION_LENGTH
             || action.deadline > session.expires || session.room == 0) revert Unauthorized();
-        bytes32 grant = _hashTypedDataV4(keccak256(abi.encode(SESSION, session.player, session.delegate, session.room, session.expires)));
-        if (ECDSA.recover(grant, approval) != session.player || _actionRoom(action.target, action.input) != session.room) revert Unauthorized();
+        bool privateRead = action.target == game && bytes4(action.input) == REVEAL;
+        bytes32 grant = _hashTypedDataV4(keccak256(abi.encode(PRIVATE_SESSION, session.player, session.delegate, session.room, session.expires)));
+        if (ECDSA.recover(grant, approval) != session.player) {
+            grant = _hashTypedDataV4(keccak256(abi.encode(SESSION, session.player, session.delegate, session.room, session.expires)));
+            if (privateRead || ECDSA.recover(grant, approval) != session.player) revert Unauthorized();
+        }
+        uint256 room = privateRead
+            ? _privateRoom(session, action.input)
+            : _actionRoom(action.target, action.input);
+        if (room != session.room) revert Unauthorized();
         _execute(session.player, session.delegate, action, signature);
     }
 
@@ -64,6 +83,26 @@ contract MatchRelay is EIP712 {
         nonces[player] = action.nonce + 1;
         (bool ok, bytes memory result) = action.target.call(abi.encodePacked(action.input, player));
         if (!ok) assembly ("memory-safe") { revert(add(result, 32), mload(result)) }
+    }
+
+    function _privateRoom(Session calldata session, bytes calldata input) private view returns (uint256 room) {
+        uint8 seat;
+        uint256 offerId;
+        bytes32 handle;
+        address delegate;
+        (room, seat, offerId, handle, delegate) = abi.decode(input[4:], (uint256, uint8, uint256, bytes32, address));
+        if (room != session.room || delegate != session.delegate || handle == bytes32(0) || seat == 0 || seat > 4) revert Unauthorized();
+        IPrivateMatch matchGame = IPrivateMatch(game);
+        if (matchGame.viewMatch(room)[seat - 1] != session.player) revert Unauthorized();
+        if (offerId != 0) {
+            BundleLedger.Offer memory offer = BundleLedger(bundleLedger).viewOffer(offerId);
+            if (offer.room != room || offer.price != handle || (offer.seller != seat && offer.buyer != seat)) revert Unauthorized();
+        } else if (matchGame.viewBalance(room, seat) != handle) {
+            (bool ok, bytes memory result) = game.staticcall(abi.encodePacked(abi.encodeCall(IPrivateMatch.viewLoan, (room, seat)), session.player));
+            if (!ok) revert Unauthorized();
+            (, bytes32 loan,) = abi.decode(result, (uint8, bytes32, uint8));
+            if (loan != handle) revert Unauthorized();
+        }
     }
 
     function _actionRoom(address target, bytes calldata input) private view returns (uint256) {

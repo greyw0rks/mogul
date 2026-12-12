@@ -1,6 +1,6 @@
 import { Contract, JsonRpcProvider, Wallet, getAddress, hexlify, isAddress, parseEther, verifyMessage, verifyTypedData } from "ethers";
 import { createInstance, SepoliaConfig } from "@zama-fhe/relayer-sdk/node";
-import { matchActionDomain, matchSessionTypes } from "../lib/match-action.mjs";
+import { matchActionDomain, matchSessionTypes, privateMatchSessionTypes } from "../lib/match-action.mjs";
 import { quickIntent } from "../lib/quick-intent.mjs";
 import abi from "../lib/mogul.abi.json" with { type: "json" };
 import cityAbi from "../lib/city.abi.json" with { type: "json" };
@@ -75,7 +75,7 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
     let signer;
     try {
       signer=sessionKeys
-        ?verifyTypedData(matchActionDomain(await game.matchRelay()),matchSessionTypes,
+        ?verifyTypedData(matchActionDomain(await game.matchRelay()),address===process.env.MOGUL_QUICK_PRIVATE_SESSION_CONTRACT?privateMatchSessionTypes:matchSessionTypes,
           {player:host,delegate:input.delegate,room:input.room,expires:input.expires},input.signature)
         :verifyMessage(message,input.signature);
     } catch {}
@@ -362,6 +362,7 @@ function configuredService(name,timed,loans=false,market=false,cities=false,worl
 const durable=configuredService("MOGUL_QUICK_WAIT_CONTRACT",false);
 const timed=configuredService("MOGUL_QUICK_TIMED_CONTRACT",true);
 const lending=configuredService("MOGUL_QUICK_LENDING_CONTRACT",true,true);
+const privateSessions=configuredService("MOGUL_QUICK_PRIVATE_SESSION_CONTRACT",true,true,true,true,true,true,true,true,true,true,true,true);
 const sessions=configuredService("MOGUL_QUICK_SESSION_CONTRACT",true,true,true,true,true,true,true,true,true,true,true,true);
 const development=configuredService("MOGUL_QUICK_DEVELOPMENT_CONTRACT",true,true,true,true,true,true,true,true,true,true,true);
 const classes=configuredService("MOGUL_QUICK_CLASS_CONTRACT",true,true,true,true,true,true,true,true,true,true);
@@ -375,10 +376,10 @@ const market=configuredService("MOGUL_QUICK_MARKET_CONTRACT",true,true,true);
 
 function quickService(address) {
   if (!address) return durable?.game;
-  return [sessions,development,classes,district,bundles,infrastructure,protectedWorld,world,cities,market,lending,timed,durable].find(entry=>entry?.address.toLowerCase()===String(address).toLowerCase())?.game;
+  return [privateSessions,sessions,development,classes,district,bundles,infrastructure,protectedWorld,world,cities,market,lending,timed,durable].find(entry=>entry?.address.toLowerCase()===String(address).toLowerCase())?.game;
 }
 
-export const availableBots=()=>(sessions?.game??development?.game??classes?.game??district?.game??bundles?.game??infrastructure?.game??protectedWorld?.game??world?.game??cities?.game??market?.game??lending?.game??timed?.game??durable?.game??legacy).availableBots();
+export const availableBots=()=>(privateSessions?.game??sessions?.game??development?.game??classes?.game??district?.game??bundles?.game??infrastructure?.game??protectedWorld?.game??world?.game??cities?.game??market?.game??lending?.game??timed?.game??durable?.game??legacy).availableBots();
 export const quickStep=(input,origin)=>legacy.quickStep(input,origin);
 export function prepareJob(input,origin) {
   const game=quickService(input?.contract);
