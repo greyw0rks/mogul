@@ -45,7 +45,8 @@ describe("District ownership rent", function () {
     const pending = await game.pendingJob(room);
     assert.equal(pending.kind, 3n);
     const balance = async (seat, signer) => fhevm.userDecryptEuint(FhevmType.euint32, await game.viewBalance(room, seat), address, signer);
-    const [ownerBefore, visitorBefore] = await Promise.all([balance(1, owner), balance(2, visitor)]);
+    const ownerBefore = await balance(1, owner);
+    const visitorBefore = await balance(2, visitor);
     const proof = await fhevm.publicDecrypt([pending.handle]);
     await (await game.resolve(room, proof.abiEncodedClearValues, proof.decryptionProof)).wait();
     assert.equal(await balance(1, owner), ownerBefore + boosted.rent);

@@ -75,6 +75,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const [toast,setToast] = useState("");
   const [tick,setTick] = useState(0);
   const [offset,setOffset] = useState(0);
+  const [slowProof,setSlowProof]=useState("");
   const [now,setNow] = useState(0);
   const [pickedCity,setPickedCity] = useState(0);
   const [roomCode,setRoomCode] = useState("");
@@ -86,6 +87,12 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const [opened,setOpened] = useState<Record<string,bigint>>({});
   const [maskCash,setMaskCash] = useState(false);
   const seat = (address && room) ? room.players.findIndex(p => p.toLowerCase()===address.toLowerCase()) : -1;
+  const pendingHandle=room?.job?room.jobHandle:"";
+  useEffect(()=>{
+    if (!pendingHandle) return;
+    const timer=window.setTimeout(()=>setSlowProof(pendingHandle),35_000);
+    return ()=>clearTimeout(timer);
+  },[pendingHandle]);
   const priceKey = (handle: string) => address.toLowerCase()+"/"+handle;
   const balanceHandle = seat>=0 ? room?.balanceHandles[seat] : undefined;
   const clearBalance = balanceHandle && !maskCash ? opened[priceKey(balanceHandle)] : undefined;
@@ -100,7 +107,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const held = Boolean(timed && mine && room && room.deadline===Number((1n<<64n)-1n));
   const isLive = Boolean(roomId && target);
   const timedOut = Boolean(room && (timed&&mine?now>=room.deadline:now>room.deadline));
-  const runner = useQuickRunner(ranked||tournament||quick==="lending"||quick==="market"||quick==="cities"||quick==="world"||quick==="protected"||quick==="infrastructure"||quick==="bundles"||quick==="districts"||quick==="classes"||quick==="development"?null:roomId,address,room?.phase,quickMode);
+  const runner = useQuickRunner(ranked||tournament||quick==="lending"||quick==="market"||quick==="cities"||quick==="world"||quick==="protected"||quick==="infrastructure"||quick==="bundles"||quick==="districts"||quick==="classes"||quick==="development"||quick==="session"?null:roomId,address,room?.phase,quickMode);
   const botAt = (index: number) => runner.team.find(bot=>bot.address.toLowerCase()===room?.players[index]?.toLowerCase());
   const ownerLabel = (index: number) => index === seat ? "You" : botAt(index)?.name??`Player ${index+1}`;
   const url = (route: string) => roomId?`/app/${route}?${roomQuery(roomId,quick)}`:`/app/${route}`;
@@ -178,7 +185,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   function go(value: string) {
     const id = readRoom(value.trim());
     if (!id) {setError("Enter a valid room number.");return;}
-    setError(""); setRoom(null); router.push(`/app/lobby?${roomQuery(id,quick==="market"||quick==="lending"||quick==="cities"||quick==="world"||quick==="protected"||quick==="infrastructure"||quick==="bundles"||quick==="districts"||quick==="classes"||quick==="development"?quick:"")}`);
+    setError(""); setRoom(null); router.push(`/app/lobby?${roomQuery(id,quick==="market"||quick==="lending"||quick==="cities"||quick==="world"||quick==="protected"||quick==="infrastructure"||quick==="bundles"||quick==="districts"||quick==="classes"||quick==="development"||quick==="session"?quick:"")}`);
   }
   async function create() {
     await perform("Creating room",async()=>{
@@ -197,7 +204,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const waitingForProof = busy === "Waiting for Zama’s public proof";
   const checkingDeadline = busy === "Checking the Sepolia deadline";
   const messages = <>
-    {busy && <p className="alert" role="status"><span className="spinner"/> {busy}…{!waitingForProof&&!checkingDeadline&&" Check your wallet for a request."}</p>}
+    {busy && <p className="alert" role="status"><span className="spinner"/> {busy}…{!waitingForProof&&!checkingDeadline&&quick!=="session"&&quick!=="13"&&" Check your wallet for a request."}</p>}
     {error && <p className="alert error" role="alert">{error}</p>}
     {readError && <div className="alert error room-read-error"><span role="alert">Couldn’t refresh the room from Sepolia. {room&&"The board shows the last confirmed state."}</span><button className="button secondary" onClick={refreshRoom}>Retry Room Update</button></div>}
     {toast && <p className="alert success" role="status">{toast}</p>}
@@ -368,17 +375,21 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const ordinaryTurn = manualRecovery && room.phase>=phases.ROLL && room.phase<=phases.MANAGE;
   const expiredTurn = ordinaryTurn && timedOut && !room.job;
   const advanceExpired = () => perform("Checking the Sepolia deadline",()=>advanceOrdinaryTurn(roomId,room.turns,room.deadline,target),"Expired turn advanced.");
-  const proof = room.job!==0 && <section className="card panel proof" aria-label="Pending game proof">
-    <div><strong>{jobs[room.job]} verification</strong><small>{manualRecovery
+  const automaticProof=Boolean(room.rentDevelopments);
+  const showProofRecovery=!automaticProof||room.jobHandle===slowProof||Boolean(error);
+  const proof = room.job!==0 && automaticProof && !showProofRecovery
+    ? <p className="alert" role="status"><span className="spinner"/> {room.job===1?"Rolling dice…":"Confirming your move…"}</p>
+    : room.job!==0 && <section className="card panel proof" aria-label="Pending game proof">
+    <div><strong>{automaticProof?(room.job===1?"Dice result delayed":"Confirmation delayed"):`${jobs[room.job]} verification`}</strong><small>{manualRecovery
       ? `${ordinaryTurn&&timedOut?"The turn expired. Settle this public proof before advancing.":"The room is waiting for a public Zama proof."} ${room.rentDevelopments?"Any seated player can verify with a free signature.":"Any funded Sepolia wallet can verify it."}`
-      : "The Zama relayer returns a public proof for the permitted game result."}</small></div>
+      : automaticProof?"MOGUL is still checking the result. You can retry the confirmation.":"The Zama relayer returns a public proof for the permitted game result."}</small></div>
     {canSettle ? <button className="button primary" disabled={!available} onClick={()=>{
       if(!manualRecovery) return perform("Finding and submitting proof",()=>verifyRoom(roomId,room.jobHandle,target),"Game result verified.");
       return perform("Waiting for Zama’s public proof",async()=>{
         const submitted=await recoverRoomProof(roomId,room.jobHandle,address,target,()=>setBusy("Confirming proof on Sepolia"));
         setToast(submitted?"Game result verified.":"This proof was already settled. Updating the board.");
       });
-    }}><ShieldCheck size={17}/> {manualRecovery&&error?"Retry Verification":"Verify Result"}</button> : !address?connectButton:null}
+    }}><ShieldCheck size={17}/> {automaticProof?"Retry Confirmation":manualRecovery&&error?"Retry Verification":"Verify Result"}</button> : !address?connectButton:null}
   </section>;
   const recovery = manualRecovery && !complete && <>
     {!address && !room.job && <section className="card panel room-recovery">
@@ -413,7 +424,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
     ?room.job===1?"The server is verifying your roll. Your piece moves when it confirms."
       :"The server is verifying your action. The board updates when it confirms."
     :room.phase===phases.ROLL
-    ?room.classed&&room.rentDevelopments?"Select Roll Dice and sign the free action in your wallet.":"Select Roll Dice and confirm it in your wallet."
+    ?quick==="13"?"Select Roll Dice to move. MOGUL confirms the result automatically.":room.rentDevelopments?"Select Roll Dice and sign the free action in your wallet.":"Select Roll Dice and confirm it in your wallet."
     :room.phase===phases.BUY
     ?"Buy for the listed price, open an auction for sealed bids, or choose Pass to end your turn."
     :auction

@@ -1,4 +1,4 @@
-import { BrowserProvider, Contract, JsonRpcProvider, Interface, hexlify, isAddress, keccak256, zeroPadValue, ZeroAddress, type Eip1193Provider, type Filter, type TransactionReceipt } from "ethers";
+import { BrowserProvider, Contract, JsonRpcProvider, Interface, Wallet as SessionWallet, getAddress, hexlify, isAddress, keccak256, zeroPadValue, ZeroAddress, type Eip1193Provider, type Filter, type TransactionReceipt } from "ethers";
 import abi from "./mogul.abi.json";
 import rankedAbi from "./ranked.abi.json";
 import tournamentAbi from "./tournament.abi.json";
@@ -13,7 +13,7 @@ import bundleAbi from "./bundle.abi.json";
 import districtAbi from "./district.abi.json";
 import developmentAbi from "./development.abi.json";
 import matchRelayAbi from "./match-relay.abi.json";
-import { matchActionDomain, matchActionTypes } from "./match-action.mjs";
+import { matchActionDomain, matchActionTypes, matchSessionTypes } from "./match-action.mjs";
 import { type Protection, repairedTiles } from "./protection";
 import type { MarketEvent } from "./market";
 
@@ -51,9 +51,13 @@ const classBundled = process.env.NEXT_PUBLIC_MOGUL_CLASS_ADDRESS || "";
 export const CLASS_CONTRACT = isAddress(classBundled) && classBundled !== ZeroAddress ? classBundled : "";
 const developmentBundled = process.env.NEXT_PUBLIC_MOGUL_DEVELOPMENT_ADDRESS || "";
 export const DEVELOPMENT_CONTRACT = isAddress(developmentBundled) && developmentBundled !== ZeroAddress ? developmentBundled : "";
-export type QuickMode = "" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "11" | "12";
-export type RoomMode = QuickMode | "ranked" | "tournament" | "lending" | "market" | "cities" | "world" | "protected" | "infrastructure" | "bundles" | "districts" | "classes" | "development";
-export const developmentMode = (mode:RoomMode) => mode==="development" || mode==="12";
+const sessionBundled = process.env.NEXT_PUBLIC_MOGUL_SESSION_ADDRESS || "";
+export const SESSION_CONTRACT = isAddress(sessionBundled) && sessionBundled !== ZeroAddress ? sessionBundled : "";
+const sponsoredMatch = (target:string) => target===DEVELOPMENT_CONTRACT || target===SESSION_CONTRACT;
+export type QuickMode = "" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "11" | "12" | "13";
+export type RoomMode = QuickMode | "ranked" | "tournament" | "lending" | "market" | "cities" | "world" | "protected" | "infrastructure" | "bundles" | "districts" | "classes" | "development" | "session";
+export const sessionMode = (mode:RoomMode) => mode==="session" || mode==="13";
+export const developmentMode = (mode:RoomMode) => sessionMode(mode) || mode==="development" || mode==="12";
 export const propertyClassMode = (mode:RoomMode) => developmentMode(mode) || mode==="classes" || mode==="11";
 export const districtBonusMode = (mode:RoomMode) => propertyClassMode(mode) || mode==="districts" || mode==="10";
 export const bundleMode = (mode:RoomMode) => districtBonusMode(mode) || mode==="bundles" || mode==="9";
@@ -64,15 +68,15 @@ export const cityMode = (mode:RoomMode) => worldMode(mode) || mode==="cities" ||
 export const marketMode = (mode:RoomMode) => cityMode(mode) || mode==="market" || mode==="4";
 export const managedMode = (mode:RoomMode):QuickMode => mode==="1" || timedQuickMode(mode) ? mode : "";
 export function timedQuickMode(mode:RoomMode):mode is Exclude<QuickMode,""|"1"> {
-  return mode==="2" || mode==="3" || mode==="4" || mode==="5" || mode==="6" || mode==="7" || mode==="8" || mode==="9" || mode==="10" || mode==="11" || mode==="12";
+  return mode==="2" || mode==="3" || mode==="4" || mode==="5" || mode==="6" || mode==="7" || mode==="8" || mode==="9" || mode==="10" || mode==="11" || mode==="12" || mode==="13";
 }
-const namedModes = ["development","classes","districts","bundles","infrastructure","protected","world","cities","market","lending","tournament","ranked"] as const;
-export const roomContract = (mode:RoomMode) => developmentMode(mode) ? DEVELOPMENT_CONTRACT : propertyClassMode(mode) ? CLASS_CONTRACT : districtBonusMode(mode) ? DISTRICT_CONTRACT : bundleMode(mode) ? TRADE_CONTRACT : districtMode(mode) ? INFRASTRUCTURE_CONTRACT : protectionMode(mode) ? PROTECTED_CONTRACT : worldMode(mode) ? WORLD_CONTRACT : cityMode(mode) ? CITY_CONTRACT : marketMode(mode) ? MARKET_CONTRACT : mode==="lending" || mode==="3" ? LENDING_CONTRACT : mode==="tournament" ? TOURNAMENT_CONTRACT : mode==="ranked" ? RANKED_CONTRACT : mode==="2" ? QUICK_TIMED_CONTRACT : mode==="1" ? QUICK_WAIT_CONTRACT : CONTRACT;
+const namedModes = ["session","development","classes","districts","bundles","infrastructure","protected","world","cities","market","lending","tournament","ranked"] as const;
+export const roomContract = (mode:RoomMode) => sessionMode(mode) ? SESSION_CONTRACT : developmentMode(mode) ? DEVELOPMENT_CONTRACT : propertyClassMode(mode) ? CLASS_CONTRACT : districtBonusMode(mode) ? DISTRICT_CONTRACT : bundleMode(mode) ? TRADE_CONTRACT : districtMode(mode) ? INFRASTRUCTURE_CONTRACT : protectionMode(mode) ? PROTECTED_CONTRACT : worldMode(mode) ? WORLD_CONTRACT : cityMode(mode) ? CITY_CONTRACT : marketMode(mode) ? MARKET_CONTRACT : mode==="lending" || mode==="3" ? LENDING_CONTRACT : mode==="tournament" ? TOURNAMENT_CONTRACT : mode==="ranked" ? RANKED_CONTRACT : mode==="2" ? QUICK_TIMED_CONTRACT : mode==="1" ? QUICK_WAIT_CONTRACT : CONTRACT;
 export const roomQuery = (id:bigint,mode:RoomMode) => `room=${id}${mode?namedModes.some(name=>name===mode)?`&${mode}=1`:`&quick=${mode}`:""}`;
 export function readRoomMode(value:string|null):RoomMode {
   const named=namedModes.find(mode=>mode===value);
   switch(value) {
-    case "1": case "2": case "3": case "4": case "5": case "6": case "7": case "8": case "9": case "10": case "11": case "12": return value;
+    case "1": case "2": case "3": case "4": case "5": case "6": case "7": case "8": case "9": case "10": case "11": case "12": case "13": return value;
     case "quick": return "1";
     default: return named??"";
   }
@@ -136,7 +140,7 @@ const protectedMatchAbi = [...worldMatchAbi,...protectionAbi];
 const bundleMatchAbi = [...protectedMatchAbi,...bundleAbi];
 const districtMatchAbi = [...bundleMatchAbi,...districtAbi];
 const developmentMatchAbi = [...districtMatchAbi,...developmentAbi];
-const matchAbi = (target:string) => target===DEVELOPMENT_CONTRACT ? developmentMatchAbi : (target===DISTRICT_CONTRACT||target===CLASS_CONTRACT) ? districtMatchAbi : target===TRADE_CONTRACT ? bundleMatchAbi : target===INFRASTRUCTURE_CONTRACT || target===PROTECTED_CONTRACT ? protectedMatchAbi : target===WORLD_CONTRACT ? worldMatchAbi : target===SOCIAL_CONTRACT ? socialAbi : target===CITY_CONTRACT ? cityMatchAbi : target===MARKET_CONTRACT ? marketMatchAbi : target===LENDING_CONTRACT ? lendingMatchAbi : target===TOURNAMENT_CONTRACT ? tournamentMatchAbi : target===RANKED_CONTRACT ? rankedMatchAbi : abi;
+const matchAbi = (target:string) => sponsoredMatch(target) ? developmentMatchAbi : (target===DISTRICT_CONTRACT||target===CLASS_CONTRACT) ? districtMatchAbi : target===TRADE_CONTRACT ? bundleMatchAbi : target===INFRASTRUCTURE_CONTRACT || target===PROTECTED_CONTRACT ? protectedMatchAbi : target===WORLD_CONTRACT ? worldMatchAbi : target===SOCIAL_CONTRACT ? socialAbi : target===CITY_CONTRACT ? cityMatchAbi : target===MARKET_CONTRACT ? marketMatchAbi : target===LENDING_CONTRACT ? lendingMatchAbi : target===TOURNAMENT_CONTRACT ? tournamentMatchAbi : target===RANKED_CONTRACT ? rankedMatchAbi : abi;
 
 type Wallet = Eip1193Provider & { on?: (event: string, listener: () => void) => void; removeListener?: (event: string, listener: () => void) => void };
 export const wallet = () => (window as Window & {ethereum?:Wallet}).ethereum;
@@ -213,7 +217,7 @@ export function chainContract(target = CONTRACT) {
 }
 
 export function writeAt(target: string, name: string, ...args: unknown[]) {
-  if (target===DEVELOPMENT_CONTRACT && !["createMatch","createCityMatch","createQuickMatch","createCityQuickMatch","joinMatch"].includes(name)) {
+  if (sponsoredMatch(target) && !["createMatch","createCityMatch","createQuickMatch","createCityQuickMatch","joinMatch"].includes(name)) {
     return sponsorAction(target,target,matchAbi(target),name,args);
   }
   return writeContract(target,matchAbi(target),name,...args);
@@ -221,23 +225,51 @@ export function writeAt(target: string, name: string, ...args: unknown[]) {
 
 export async function fundDistrictAt(target:string,id:bigint,district:number) {
   const ledger=await chainContract(target).protectionLedger();
-  if (target===DEVELOPMENT_CONTRACT) return sponsorAction(target,ledger,infrastructureAbi,"fundDistrict",[id,district]);
+  if (sponsoredMatch(target)) return sponsorAction(target,ledger,infrastructureAbi,"fundDistrict",[id,district]);
   return writeContract(ledger,infrastructureAbi,"fundDistrict",id,district);
 }
 
 export async function closeBundleAt(target:string,id:bigint) {
   const ledger=await chainContract(target).bundleLedger();
-  if (target===DEVELOPMENT_CONTRACT) return sponsorAction(target,ledger,bundleAbi,"closeOffer",[id]);
+  if (sponsoredMatch(target)) return sponsorAction(target,ledger,bundleAbi,"closeOffer",[id]);
   return writeContract(ledger,bundleAbi,"closeOffer",id);
 }
 
 export async function writeProtectionAt(target:string,id:bigint,tile:number,action:number) {
   const ledger=await chainContract(target).protectionLedger();
-  if (target===DEVELOPMENT_CONTRACT) return sponsorAction(target,ledger,protectionAbi,"protectProperty",[id,tile,action]);
+  if (sponsoredMatch(target)) return sponsorAction(target,ledger,protectionAbi,"protectProperty",[id,tile,action]);
   return writeContract(ledger,protectionAbi,"protectProperty",id,tile,action);
 }
 
 const sponsorNonces = new Map<string,bigint>();
+type SessionGrant = {player:string;delegate:string;room:string;expires:number};
+type MatchPermit = {grant:SessionGrant;approval:string;key:string};
+const matchPermits=new Map<string,MatchPermit>();
+
+export async function authorizeMatchSession(game:string,address:string,room:bigint,relayAddress?:string) {
+  const player=getAddress(address);
+  const relay=relayAddress??await chainContract(game).matchRelay();
+  const key=`mogul-match-permit:${relay.toLowerCase()}:${player.toLowerCase()}:${room}`;
+  let saved=matchPermits.get(key);
+  if (!saved) {
+    try { saved=JSON.parse(sessionStorage.getItem(key)??"null")??undefined; } catch {}
+  }
+  const now=Math.floor(Date.now()/1000);
+  try {
+    if (saved?.grant?.expires&&saved.grant.expires>now+90&&saved.grant.room===String(room)
+      &&getAddress(saved.grant.player)===player&&new SessionWallet(saved.key).address===saved.grant.delegate) return saved;
+  } catch {}
+  const injected=wallet();
+  if(!injected) throw new Error("Connect an Ethereum wallet first.");
+  const signer=await new BrowserProvider(injected).getSigner(player);
+  const session=SessionWallet.createRandom();
+  const grant={player,delegate:session.address,room:String(room),expires:now+2*60*60};
+  const approval=await signer.signTypedData(matchActionDomain(relay),matchSessionTypes,grant);
+  const permit={grant,approval,key:session.privateKey};
+  matchPermits.set(key,permit);
+  try {sessionStorage.setItem(key,JSON.stringify(permit));} catch {}
+  return permit;
+}
 
 async function sponsorAction(game:string,target:string,abi:ConstructorParameters<typeof Contract>[1],name:string,args:unknown[]) {
   const injected=wallet();
@@ -254,11 +286,19 @@ async function sponsorAction(game:string,target:string,abi:ConstructorParameters
   const readNonce=await relay.nonces(player) as bigint;
   const observed=sponsorNonces.get(nonceKey)??0n;
   const nonce=readNonce>observed?readNonce:observed;
-  const deadline=Math.floor(Date.now()/1000)+5*60;
+  let permit:MatchPermit|undefined;
+  if(game===SESSION_CONTRACT) {
+    const room=name==="acceptBundle"||name==="closeOffer"
+      ?(await new Contract(await chainContract(game).bundleLedger(),bundleAbi,reader).viewOffer(args[0])).room as bigint
+      :BigInt(String(args[0]));
+    permit=await authorizeMatchSession(game,player,room,relayAddress);
+  }
+  const deadline=Math.min(Math.floor(Date.now()/1000)+5*60,permit?.grant.expires??Infinity);
   const message={player,target,inputHash:keccak256(input),nonce,deadline};
-  const signature=await signer.signTypedData(matchActionDomain(relayAddress),matchActionTypes,message);
+  const actor=permit?new SessionWallet(permit.key):signer;
+  const signature=await actor.signTypedData(matchActionDomain(relayAddress),matchActionTypes,message);
   const response=await fetch("/api/match-action",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({player,target,input,nonce:String(nonce),deadline,signature}),signal:AbortSignal.timeout(28000)});
+    body:JSON.stringify({game,player,target,input,nonce:String(nonce),deadline,signature,session:permit?.grant,approval:permit?.approval}),signal:AbortSignal.timeout(28000)});
   const result=await response.json().catch(()=>null);
   if(!response.ok||typeof result?.transaction!=="string") {
     if(typeof result?.nextNonce==="string"&&/^\d+$/.test(result.nextNonce)) {
@@ -281,7 +321,7 @@ async function writeContract(target:string, contractAbi:ConstructorParameters<ty
   const contract = new Contract(target,contractAbi,await provider.getSigner());
   const action = contract.getFunction(name);
   const startsRooms = target===TOURNAMENT_CONTRACT && ["signUpTournament","concedeTournament","resolve","endTurn"].includes(name);
-  const lendingProof=(target===LENDING_CONTRACT||target===MARKET_CONTRACT||target===CITY_CONTRACT||target===WORLD_CONTRACT||target===PROTECTED_CONTRACT||target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||target===DEVELOPMENT_CONTRACT)) && ["borrow","repayLoan","resolve"].includes(name);
+  const lendingProof=(target===LENDING_CONTRACT||target===MARKET_CONTRACT||target===CITY_CONTRACT||target===WORLD_CONTRACT||target===PROTECTED_CONTRACT||target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||sponsoredMatch(target))) && ["borrow","repayLoan","resolve"].includes(name);
   let gasLimit:bigint|undefined;
   if (startsRooms||lendingProof) {
     const estimated=await action.estimateGas(...args);
@@ -303,7 +343,7 @@ export async function connectedAddress() {
 
 export async function findRecentRoom(address: string): Promise<PlayedRoom|null> {
   const modes: RoomMode[]=["","1","2","ranked","tournament"];
-  const contracts=[...modes,"lending" as const,"market" as const,"cities" as const,"world" as const,"protected" as const,"infrastructure" as const,"bundles" as const,"districts" as const,"classes" as const,"development" as const].map(mode=>({mode,target:roomContract(mode)})).filter(entry=>entry.target);
+  const contracts=[...modes,"lending" as const,"market" as const,"cities" as const,"world" as const,"protected" as const,"infrastructure" as const,"bundles" as const,"districts" as const,"classes" as const,"development" as const,"session" as const].map(mode=>({mode,target:roomContract(mode)})).filter(entry=>entry.target);
   if (!contracts.length) return null;
   const event=new Interface(abi).getEvent("PlayerJoined");
   if (!event) throw new Error("Room membership events are unavailable.");
@@ -320,7 +360,7 @@ export async function findRecentRoom(address: string): Promise<PlayedRoom|null> 
   const id=BigInt(latest.topics[1]);
   if (entry.mode==="lending" || entry.mode==="market" || entry.mode==="cities" || entry.mode==="world" || entry.mode==="protected" || entry.mode==="infrastructure" || bundleMode(entry.mode)) {
     const bots=await chainContract(entry.target).quickMatchBots(id);
-    return {id,mode:bots[0]===ZeroAddress?entry.mode:developmentMode(entry.mode)?"12":propertyClassMode(entry.mode)?"11":districtBonusMode(entry.mode)?"10":entry.mode==="bundles"?"9":entry.mode==="infrastructure"?"8":entry.mode==="protected"?"7":entry.mode==="world"?"6":entry.mode==="cities"?"5":entry.mode==="market"?"4":"3"};
+    return {id,mode:bots[0]===ZeroAddress?entry.mode:sessionMode(entry.mode)?"13":developmentMode(entry.mode)?"12":propertyClassMode(entry.mode)?"11":districtBonusMode(entry.mode)?"10":entry.mode==="bundles"?"9":entry.mode==="infrastructure"?"8":entry.mode==="protected"?"7":entry.mode==="world"?"6":entry.mode==="cities"?"5":entry.mode==="market"?"4":"3"};
   }
   return {id,mode:entry.mode};
 }
@@ -340,7 +380,7 @@ function getRelayer() {
 export async function seal(address: string, amount: number, target = CONTRACT) {
   if (!Number.isSafeInteger(amount) || amount < 0 || amount > 0xffffffff) throw new Error("Enter a valid whole number of Mogul Cash.");
   // The sponsored transaction reaches FHE.fromExternal through the verified relay.
-  const caller=target===DEVELOPMENT_CONTRACT?await chainContract(target).matchRelay():address;
+  const caller=sponsoredMatch(target)?await chainContract(target).matchRelay():address;
   const input = (await getRelayer()).createEncryptedInput(target,caller);
   input.add32(amount);
   const encrypted = await input.encrypt();
@@ -503,8 +543,8 @@ export async function fetchRoom(id: bigint, address: string, dealPage: number | 
   const at = {blockTag};
   const [view,job,ranked,tournament,market,city,world] = await Promise.all([contract.viewMatch(id,at),contract.pendingJob(id,at),
     target===RANKED_CONTRACT?contract.rankedMatches(id,at):true,target===TOURNAMENT_CONTRACT?contract.tournamentRooms(id,at):null,
-    target===MARKET_CONTRACT||target===CITY_CONTRACT||target===WORLD_CONTRACT||target===PROTECTED_CONTRACT||target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||target===DEVELOPMENT_CONTRACT)?contract.viewMarket(id,at):null,
-    target===CITY_CONTRACT||target===WORLD_CONTRACT||target===PROTECTED_CONTRACT||target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||target===DEVELOPMENT_CONTRACT)?contract.cityOf(id,at):0,
+    target===MARKET_CONTRACT||target===CITY_CONTRACT||target===WORLD_CONTRACT||target===PROTECTED_CONTRACT||target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||sponsoredMatch(target))?contract.viewMarket(id,at):null,
+    target===CITY_CONTRACT||target===WORLD_CONTRACT||target===PROTECTED_CONTRACT||target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||sponsoredMatch(target))?contract.cityOf(id,at):0,
     target===WORLD_CONTRACT||target===PROTECTED_CONTRACT?contract.viewWorld(id,at):null]);
   verifyRoomMode(ranked,tournament);
   const phase = Number(view.phase);
@@ -514,13 +554,13 @@ export async function fetchRoom(id: bigint, address: string, dealPage: number | 
     phase===4 ? contract.viewAuction(id,at) : null,
     phase===2 ? contract.purchaseAttempted(id,at) : false,
     phase===5 ? contract.scoringProgress(id,at) : 0,
-    dealPage===null || target===TRADE_CONTRACT || (target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||target===DEVELOPMENT_CONTRACT) ? [] : contract.recentDeals(id,dealPage,at),
+    dealPage===null || target===TRADE_CONTRACT || (target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||sponsoredMatch(target)) ? [] : contract.recentDeals(id,dealPage,at),
     seat<0 ? undefined : contract.viewBalance(id,seat+1,at) as Promise<string>,
-    seat>=0 && (target===LENDING_CONTRACT||target===MARKET_CONTRACT||target===CITY_CONTRACT||target===WORLD_CONTRACT||target===PROTECTED_CONTRACT||target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||target===DEVELOPMENT_CONTRACT)) ? contract.viewLoan(id,seat+1,{...at,from:address}):null,
-    target===PROTECTED_CONTRACT||target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||target===DEVELOPMENT_CONTRACT)?readProtections(id,contract,at):null,
-    target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||target===DEVELOPMENT_CONTRACT)?readDistrictState(id,contract,at):null,
-    target===TRADE_CONTRACT || (target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||target===DEVELOPMENT_CONTRACT) ? (dealPage===null ? [] : readBundles(id,contract,dealPage,at)) : null,
-    (target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||target===DEVELOPMENT_CONTRACT)?contract.districtRentBonuses(id,at):[]
+    seat>=0 && (target===LENDING_CONTRACT||target===MARKET_CONTRACT||target===CITY_CONTRACT||target===WORLD_CONTRACT||target===PROTECTED_CONTRACT||target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||sponsoredMatch(target))) ? contract.viewLoan(id,seat+1,{...at,from:address}):null,
+    target===PROTECTED_CONTRACT||target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||sponsoredMatch(target))?readProtections(id,contract,at):null,
+    target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||sponsoredMatch(target))?readDistrictState(id,contract,at):null,
+    target===TRADE_CONTRACT || (target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||sponsoredMatch(target)) ? (dealPage===null ? [] : readBundles(id,contract,dealPage,at)) : null,
+    (target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||sponsoredMatch(target))?contract.districtRentBonuses(id,at):[]
   ]);
   const balanceHandles = players.map((_,i)=>i===seat ? ownHandle : undefined);
   const deals = await Promise.all((Array.from(ids) as bigint[]).map(async dealId => {
@@ -532,7 +572,7 @@ export async function fetchRoom(id: bigint, address: string, dealPage: number | 
   if (activeMarket&&protections) activeMarket.restoredTiles=repairedTiles(protections,forecasts?.at(-1),activeMarket.round);
   return {
     players, positions:Array.from(view.positions,Number),
-    bankrupt:Array.from(view.bankrupt) as boolean[], ...matchHoldings(view,target===DEVELOPMENT_CONTRACT),
+    bankrupt:Array.from(view.bankrupt) as boolean[], ...matchHoldings(view,sponsoredMatch(target)),
     seats:Number(view.seats), turn:Number(view.turn)-1,
     turns:Number(view.turns), winner:Number(view.winner)-1, dice:Number(view.lastDice), phase:Number(view.phase),
     deadline:Number(view.deadline), job:Number(job.kind), jobHandle:job.handle as string,
@@ -540,7 +580,7 @@ export async function fetchRoom(id: bigint, address: string, dealPage: number | 
       winner:Number(auction?.winner ?? 0)-1, refunds:Number(auction?.refundCursor ?? 0)},
     triedPurchase:Boolean(triedPurchase), score:Number(score), deals, bundles, balanceHandles,
     loan:loan?{tile:Number(loan.collateral)-1,handle:loan.outstanding as string,status:Number(loan.status)}:null,
-    tournamentId:(tournament?.bracket??0n) as bigint,classed:target===CLASS_CONTRACT||target===DEVELOPMENT_CONTRACT,market:activeMarket,city:Number(city),rentBonuses:Array.from(rentBonuses as bigint[],Number),world:forecasts,protections,projects:district?.projects??null,upgrades:activeDistricts(district?.projects??null,Number(view.turns))
+    tournamentId:(tournament?.bracket??0n) as bigint,classed:target===CLASS_CONTRACT||sponsoredMatch(target),market:activeMarket,city:Number(city),rentBonuses:Array.from(rentBonuses as bigint[],Number),world:forecasts,protections,projects:district?.projects??null,upgrades:activeDistricts(district?.projects??null,Number(view.turns))
   };
 }
 export async function readTournament(requested:bigint|null) {

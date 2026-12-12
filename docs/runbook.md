@@ -43,6 +43,14 @@ The original Living World rooms use the Sepolia [WorldMogul contract](https://se
 
 To deploy this variant, set `MOGUL_DEPLOY_CONTRACT=WorldMogul` and run `npm run deploy:sepolia`. Set `NEXT_PUBLIC_MOGUL_WORLD_ADDRESS` for the static export and `MOGUL_QUICK_WORLD_CONTRACT` for the worker. Living World lobbies use `world=1` and managed rooms use `quick=6`. Existing City Lobby links and wallet friend invites continue to use the earlier CityMogul deployment.
 
+### One approval per match
+
+New [Living World rooms](https://playmogul.vercel.app/app/lobby/?session=1) and Quick Play matches use a short-lived signing key in the browser tab. After the player pays Sepolia gas to enter, their wallet approves one match for two hours. The app signs gameplay actions with that key and the MOGUL sponsor pays the network fees. The relay limits the approval to that wallet, room, and gameplay actions. A new tab or an expired session needs a fresh approval.
+
+Zama dice and payment proofs still settle on Sepolia. MOGUL submits routine public proofs in the background. The board shows **Rolling dice…** while it waits and offers a retry if confirmation stalls. Privately revealing cash, a bid, or an offer price uses the wallet’s separate decryption approval.
+
+Deploy a separate `DevelopmentMogul` with the session-enabled match relay and set `NEXT_PUBLIC_MOGUL_SESSION_ADDRESS` and `MOGUL_QUICK_SESSION_CONTRACT`. New room URLs use `session=1` and `quick=13`. Legacy room links continue to select their original contracts.
+
 ### Alternate development and sponsored matches
 
 In a new [Living World room](https://playmogul.vercel.app/app/lobby/?development=1) or Quick Play match, select an owned property during **Manage**. Choose a rent-focused or value-focused project. Residential properties offer Furnished Suites and Green Retrofit. Commercial properties offer Flexible Offices and Flagship Storefront. Industrial properties offer Automated Fulfillment and Facility Modernization.

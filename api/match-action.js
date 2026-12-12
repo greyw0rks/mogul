@@ -1,5 +1,6 @@
 import { setTimeout as pause } from "node:timers/promises";
 import { Contract, Interface, JsonRpcProvider, Wallet, getAddress, isAddress, keccak256, verifyTypedData } from "ethers";
+import { ZeroAddress } from "ethers";
 import baseAbi from "../lib/mogul.abi.json" with {type:"json"};
 import bundleAbi from "../lib/bundle.abi.json" with {type:"json"};
 import developmentAbi from "../lib/development.abi.json" with {type:"json"};
@@ -7,7 +8,9 @@ import loanAbi from "../lib/lending.abi.json" with {type:"json"};
 import protectionAbi from "../lib/protection.abi.json" with {type:"json"};
 import infrastructureAbi from "../lib/infrastructure.abi.json" with {type:"json"};
 import relayAbi from "../lib/match-relay.abi.json" with {type:"json"};
-import { matchActionDomain, matchActionTypes } from "../lib/match-action.mjs";
+import { matchActionDomain, matchActionTypes, matchSessionTypes } from "../lib/match-action.mjs";
+
+import { queue, topic } from "../server/quick-queue.mjs";
 
 const provider=new JsonRpcProvider(process.env.SEPOLIA_RPC_URL||"https://ethereum-sepolia-rpc.publicnode.com",11155111,{staticNetwork:true,batchMaxCount:1});
 const gameAbi=[...baseAbi,...bundleAbi,...developmentAbi,...loanAbi,...protectionAbi];
@@ -31,7 +34,10 @@ async function sponsor(request) {
   }
   const now=Math.floor(Date.now()/1000);
   if(input.deadline<now||input.deadline>now+360) throw new ActionError(400,"The match signature expired. Please sign again.");
-  const address=process.env.MOGUL_QUICK_DEVELOPMENT_CONTRACT;
+  const active=[process.env.MOGUL_QUICK_SESSION_CONTRACT,process.env.MOGUL_QUICK_DEVELOPMENT_CONTRACT].filter(Boolean);
+  const address=input.game
+    ? active.find(candidate=>isAddress(input.game)&&getAddress(candidate)===getAddress(input.game))
+    : process.env.MOGUL_QUICK_DEVELOPMENT_CONTRACT;
   const key=process.env.MOGUL_MATCH_SPONSOR_KEY;
   if(!address||!key) throw new ActionError(503,"The match relay is unavailable. No gas was charged to your wallet.");
 
@@ -40,8 +46,17 @@ async function sponsor(request) {
   const game=new Contract(gameAddress,gameAbi,provider);
   const relayAddress=await game.matchRelay();
   const message={player,target,inputHash:keccak256(input.input),nonce:input.nonce,deadline:input.deadline};
+  const permit=input.session;
+  const domain=matchActionDomain(relayAddress);
   try {
-    if(verifyTypedData(matchActionDomain(relayAddress),matchActionTypes,message,input.signature)!==player) throw new Error();
+    let signer=player;
+    if (permit) {
+      if (address!==process.env.MOGUL_QUICK_SESSION_CONTRACT || !isAddress(permit.player) || getAddress(permit.player)!==player || !isAddress(permit.delegate)
+        || !/^[1-9]\d{0,19}$/.test(permit.room) || !Number.isSafeInteger(permit.expires) || permit.expires<input.deadline || permit.expires>now+28800
+        || verifyTypedData(domain,matchSessionTypes,permit,input.approval)!==player) throw new Error();
+      signer=getAddress(permit.delegate);
+    }
+    if(verifyTypedData(domain,matchActionTypes,message,input.signature)!==signer) throw new Error();
   } catch {
     throw new ActionError(403,"The seated wallet must sign this action.");
   }
@@ -66,7 +81,8 @@ async function sponsor(request) {
       room=(await new Contract(bundles,bundleAbi,provider).viewOffer(operation.args[0])).room;
     } else throw new ActionError(403,"This destination is outside the live match.");
   }
-  const board=await game.viewMatch(room);
+  if (permit && BigInt(permit.room)!==room) throw new ActionError(403,"This approval is for a different match.");
+  const [board,bots]=await Promise.all([game.viewMatch(room),game.quickMatchBots(room)]);
   if(!board.players.includes(player)||board.phase===0n||board.phase===6n) {
     throw new ActionError(403,"Connect a wallet seated in this live match.");
   }
@@ -74,8 +90,11 @@ async function sponsor(request) {
   const relay=new Contract(relayAddress,relayAbi,wallet);
   const nextNonce=await relay.nonces(player);
   if(nextNonce!==BigInt(input.nonce)) throw new ActionError(409,"The match signature expired or was used. Sign the action again.",String(nextNonce));
-  const args=[player,target,input.input,BigInt(input.nonce),input.deadline,input.signature];
-  const estimate=await relay.execute.estimateGas(...args);
+  const method=permit?relay.executeSession:relay.execute;
+  const args=permit
+    ? [permit,input.approval,{target,input:input.input,nonce:BigInt(input.nonce),deadline:input.deadline},input.signature]
+    : [player,target,input.input,BigInt(input.nonce),input.deadline,input.signature];
+  const estimate=await method.estimateGas(...args);
   if(estimate>4_000_000n) throw new ActionError(400,"This match action exceeds the relayer transaction limit.");
   let minimumNonce=0;
   for(let attempt=0;attempt<5;attempt++){
@@ -83,7 +102,13 @@ async function sponsor(request) {
     const pending=Number(await provider.send("eth_getTransactionCount",[wallet.address,"pending"]));
     const nonce=Math.max(minimumNonce,pending);
     try {
-      const transaction=await relay.execute(...args,{nonce,gasLimit:estimate*120n/100n});
+      const transaction=await method(...args,{nonce,gasLimit:estimate*120n/100n});
+      if (bots[0]===ZeroAddress) {
+        await queue.send(topic,{room:String(room),contract:gameAddress,host:player,trigger:"public-proof",transaction:transaction.hash},
+          {idempotencyKey:`proof:${transaction.hash}`,retentionSeconds:1800}).catch(()=>{
+            console.error("Automatic match proof enqueue failed");
+          });
+      }
       return {transaction:transaction.hash};
     } catch (failure) {
       if(attempt===4||!["NONCE_EXPIRED","REPLACEMENT_UNDERPRICED"].includes(failure?.code)) throw failure;

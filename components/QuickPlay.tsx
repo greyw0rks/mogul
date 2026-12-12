@@ -6,21 +6,27 @@ import { ArrowRight, Bot, Check, Coins, Wallet, Zap } from "lucide-react";
 import { BrowserProvider } from "ethers";
 import { useCallback, useEffect, useState } from "react";
 import { CityPicker } from "./CityPicker";
-import { CITY_CONTRACT, WORLD_CONTRACT, PROTECTED_CONTRACT, INFRASTRUCTURE_CONTRACT, TRADE_CONTRACT, DISTRICT_CONTRACT, CLASS_CONTRACT, DEVELOPMENT_CONTRACT, CONTRACT, cityMode, timedQuickMode, roomContract, roomQuery, type QuickMode, chainContract, connectedAddress, rememberRoom, describe, wallet, writeAt } from "../lib/chain";
+import { CITY_CONTRACT, WORLD_CONTRACT, PROTECTED_CONTRACT, INFRASTRUCTURE_CONTRACT, TRADE_CONTRACT, DISTRICT_CONTRACT, CLASS_CONTRACT, DEVELOPMENT_CONTRACT, SESSION_CONTRACT, CONTRACT, authorizeMatchSession, cityMode, timedQuickMode, roomContract, roomQuery, type QuickMode, chainContract, connectedAddress, rememberRoom, describe, wallet, writeAt } from "../lib/chain";
 import { useSepoliaFunds, WalletFunding, WalletSetup, type WalletContext } from "./WalletSetup";
 import { quickIntent } from "../lib/quick-intent.mjs";
 
 export const QUICK_PLAY = process.env.NEXT_PUBLIC_MOGUL_QUICK_PLAY==="1";
 const api="/api/quick-play";
-const modeKey=(mode:QuickMode)=>mode==="12"?"development-":mode==="11"?"classes-":mode==="10"?"districts-":mode==="9"?"bundles-":mode==="8"?"infrastructure-":mode==="7"?"protected-":mode==="6"?"world-":mode==="5"?"cities-":mode==="4"?"market-":mode==="3"?"lending-":mode==="2"?"timed-":mode==="1"?"wait-":"";
+const modeKey=(mode:QuickMode)=>mode==="13"?"session-":mode==="12"?"development-":mode==="11"?"classes-":mode==="10"?"districts-":mode==="9"?"bundles-":mode==="8"?"infrastructure-":mode==="7"?"protected-":mode==="6"?"world-":mode==="5"?"cities-":mode==="4"?"market-":mode==="3"?"lending-":mode==="2"?"timed-":mode==="1"?"wait-":"";
 const resumeKey=(address:string,mode:QuickMode="",city=0)=>`mogul-quick-${modeKey(mode)}room-${address.toLowerCase()}${cityMode(mode)?`-${city}`:""}`;
 const sessionKey=(room:bigint,address:string,mode:QuickMode="")=>`mogul-quick-${modeKey(mode)}session-${room}-${address.toLowerCase()}`;
 const launchSteps=[[Wallet,"Connect wallet"],[Coins,"Get test ETH"],[Bot,"Start match"]] as const;
 type BotSeat={id:string;name:string;style:string;address:string};
-type Intent={address:string;room:string;expires:number;signature:string};
+type Intent={address:string;room:string;expires:number;signature:string;delegate?:string};
 type Trigger="start"|"end"|"proof"|"auction"|"bid"|"timeout";
 
-async function authorize(room:bigint,address:string,mode:QuickMode="") {
+async function authorize(room:bigint,address:string,mode:QuickMode=""):Promise<Intent> {
+  if(mode==="13") {
+    const {grant,approval}=await authorizeMatchSession(SESSION_CONTRACT,address,room);
+    const data={address,room:grant.room,expires:grant.expires,signature:approval,delegate:grant.delegate};
+    localStorage.setItem(sessionKey(room,address,mode),JSON.stringify(data));
+    return data;
+  }
   const injected=wallet();
   const target=roomContract(mode);
   if (!injected || !target) throw new Error("Connect a Sepolia wallet to Quick Play.");
@@ -34,7 +40,7 @@ async function authorize(room:bigint,address:string,mode:QuickMode="") {
   return data;
 }
 
-async function availability():Promise<{available:boolean;bots:BotSeat[];contract:string;waitingTurns?:boolean;timedTurns?:boolean;lending?:boolean;market?:boolean;cities?:boolean;world?:boolean;protection?:boolean;infrastructure?:boolean;bundles?:boolean;districtBonuses?:boolean;propertyClasses?:boolean;developmentPaths?:boolean}> {
+async function availability():Promise<{available:boolean;bots:BotSeat[];contract:string;waitingTurns?:boolean;timedTurns?:boolean;lending?:boolean;market?:boolean;cities?:boolean;world?:boolean;protection?:boolean;infrastructure?:boolean;bundles?:boolean;districtBonuses?:boolean;propertyClasses?:boolean;developmentPaths?:boolean;sessionKeys?:boolean}> {
   const response=await fetch(api,{cache:"no-store",signal:AbortSignal.timeout(12000)});
   if (!response.ok) throw new Error("Quick Play is temporarily unavailable.");
   return response.json();
@@ -80,7 +86,7 @@ export function QuickPlayLaunch({walletState}: {walletState:WalletContext}) {
       const address=await connectedAddress();
       if (!address) throw new Error("Switch your wallet to Sepolia.");
       if (ready.bots.some(bot=>bot.address.toLowerCase()===address.toLowerCase())) throw new Error("Use a human-controlled wallet to start Quick Play.");
-      const mode:QuickMode=ready.developmentPaths?"12":ready.propertyClasses?"11":ready.districtBonuses?"10":ready.bundles?"9":ready.infrastructure?"8":ready.protection?"7":ready.world?"6":ready.cities?"5":ready.market?"4":ready.lending?"3":ready.timedTurns?"2":ready.waitingTurns?"1":"";
+      const mode:QuickMode=ready.sessionKeys?"13":ready.developmentPaths?"12":ready.propertyClasses?"11":ready.districtBonuses?"10":ready.bundles?"9":ready.infrastructure?"8":ready.protection?"7":ready.world?"6":ready.cities?"5":ready.market?"4":ready.lending?"3":ready.timedTurns?"2":ready.waitingTurns?"1":"";
       const target=roomContract(mode);
       if (!target || ready.contract.toLowerCase()!==target.toLowerCase()) throw new Error("Quick Play is being updated.");
       const key=resumeKey(address,mode,city);
@@ -109,7 +115,9 @@ export function QuickPlayLaunch({walletState}: {walletState:WalletContext}) {
       setConfirmedSetup({address,city});
       setStatus("Room confirmed. Sign to let the bots play in this room.");
       const savedIntent=mode?localStorage.getItem(sessionKey(id,address,mode)):null;
-      const intent=savedIntent?JSON.parse(savedIntent) as Intent:await authorize(id,address,mode);
+      const cached=savedIntent?JSON.parse(savedIntent) as Intent:null;
+      const intent=cached&&(mode!=="13"||cached.expires>Math.floor(Date.now()/1000)+90)
+        ?cached:await authorize(id,address,mode);
       if (mode) {
         setStatus("Starting the server bot crew.");
         await schedule(intent,"start",0,mode);
@@ -129,7 +137,7 @@ export function QuickPlayLaunch({walletState}: {walletState:WalletContext}) {
   return <section className="card panel">
     <div className="eyeline"><Zap size={17}/> Classic · Sepolia</div>
     <h2>Quick Play</h2>
-    <p>Play a live match against three bots. {DEVELOPMENT_CONTRACT?"Pay Sepolia gas when you create the room. MOGUL sponsors moves after that.":"You’ll use Sepolia test ETH for network fees."}</p>
+    <p>Play a live match against three bots. {(SESSION_CONTRACT||DEVELOPMENT_CONTRACT)?"Pay Sepolia gas when you create the room. MOGUL sponsors moves after that.":"You’ll use Sepolia test ETH for network fees."}</p>
     <ol className="quick-setup-steps" aria-label="Quick Play setup">
       {launchSteps.map(([Icon,label],index)=>{
         return <li key={label} aria-current={index===step?"step":undefined} data-done={index<step}>
@@ -144,10 +152,10 @@ export function QuickPlayLaunch({walletState}: {walletState:WalletContext}) {
         <WalletFunding key={walletState.address} address={walletState.address} state={funds} needed={gasNeeded} guided/>
       </>}
       {readyToStart&&(step===2||gasNeeded)&&<>
-        {(CITY_CONTRACT||WORLD_CONTRACT||PROTECTED_CONTRACT||INFRASTRUCTURE_CONTRACT||TRADE_CONTRACT||DISTRICT_CONTRACT||CLASS_CONTRACT||DEVELOPMENT_CONTRACT)&&<CityPicker city={city} onChange={setCity} disabled={busy}/>}
+        {(CITY_CONTRACT||WORLD_CONTRACT||PROTECTED_CONTRACT||INFRASTRUCTURE_CONTRACT||TRADE_CONTRACT||DISTRICT_CONTRACT||CLASS_CONTRACT||DEVELOPMENT_CONTRACT||SESSION_CONTRACT)&&<CityPicker city={city} onChange={setCity} disabled={busy}/>}
         <p className="quick-setup-note">{continuing
           ?"Your room is ready. Continue to finish setting up the bots."
-          :"In your wallet, confirm the room transaction, then sign the message that lets the bots play in that room. Signing the message is free."}</p>
+          :"In your wallet, confirm room creation, then approve this match. Approving the match is free."}</p>
         <button className="button primary" disabled={busy} onClick={()=>void start()}><Bot size={17}/> {busy?"Starting…":continuing?"Continue Quick Play Setup":"Start Quick Play"}</button>
       </>}
       {status&&<p className="alert" role="status">{status}</p>}
@@ -229,7 +237,8 @@ export function useQuickRunner(room:bigint|null,address:string,phase:number|unde
   const active=Boolean(intent&&address&&intent.address.toLowerCase()===address.toLowerCase()&&phase!==6);
   const enqueue=useCallback(async(trigger:Trigger,turn:number)=>{
     if (!room || !address || !durable) return;
-    const valid=intent?.room===String(room)&&intent.address.toLowerCase()===address.toLowerCase();
+    const valid=intent?.room===String(room)&&intent.address.toLowerCase()===address.toLowerCase()
+      &&(mode!=="13"||intent.expires>Math.floor(Date.now()/1000)+90);
     const grant=valid?intent:await authorize(room,address,mode);
     if (!valid) setIntent(grant);
     await schedule(grant,trigger,turn,mode);
