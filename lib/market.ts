@@ -21,16 +21,18 @@ export const worldEvent = (event:MarketEvent) => world[event.eventType];
 export const DISTRICT_COST=300;
 export const INFRASTRUCTURE_EFFECT="+10% purchase prices and property values · +15% rents";
 
-export function propertyQuote(id:number,level:number,market:MarketEvent|null = null,city=0,upgrades:readonly number[] = []) {
+export function propertyQuote(id:number,level:number,market:MarketEvent|null = null,city=0,upgrades:readonly number[] = [],rentBonuses:readonly number[] = []) {
   const tile=getCity(city).tiles[id];
   const affected=market?.district===tile.district&&tile.property&&!market.restoredTiles?.includes(id);
   const improved=tile.property&&upgrades.includes(tile.district);
   const valueBps=Math.floor((affected?market.valueBps:10_000)*(improved?110:100)/100);
   const rentBps=Math.floor((affected?market.rentBps:10_000)*(improved?115:100)/100);
+  const rent=Math.floor(tileRent(id,level,city)*rentBps/10_000);
+  const ownershipBonus=tile.property?Math.floor(rent*(rentBonuses[tile.district]??0)/10_000):0;
   return {
     price:Math.floor(tile.price*valueBps/10_000),
     value:Math.floor(propertyValue(id,level,city)*valueBps/10_000),
-    rent:Math.floor(tileRent(id,level,city)*rentBps/10_000),
+    rent:rent+ownershipBonus, ownershipBonus,
     affected,improved
   };
 }

@@ -22,16 +22,16 @@ function CopyButton({value,label}: {value:()=>string;label:string}) {
   </>;
 }
 
-export function WalletSetup({walletState,guided=false}: {walletState:WalletContext;guided?:boolean}) {
+export function WalletSetup({walletState}: {walletState:WalletContext}) {
   const {address,status,connect} = walletState;
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   const [mobileLink,setMobileLink] = useState("");
   useEffect(()=>{
-    if (guided&&location.protocol==="https:") {
-      setMobileLink(`https://link.metamask.io/dapp/${location.host}/app/play/`);
+    if (location.protocol==="https:") {
+      setMobileLink(`https://link.metamask.io/dapp/${location.host}${location.pathname}${location.search}`);
     }
-  },[guided]);
+  },[]);
   if (status==="loading") return <p role="status">Checking for a wallet…</p>;
   if (status==="connected") return <div className="wallet-account"><Check size={17}/><span>Sepolia wallet <strong title={address}>{shortAddress(address)}</strong></span></div>;
   if (status==="missing") return <div className="wallet-step">

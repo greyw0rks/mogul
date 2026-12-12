@@ -43,6 +43,12 @@ The original Living World rooms use the Sepolia [WorldMogul contract](https://se
 
 To deploy this variant, set `MOGUL_DEPLOY_CONTRACT=WorldMogul` and run `npm run deploy:sepolia`. Set `NEXT_PUBLIC_MOGUL_WORLD_ADDRESS` for the static export and `MOGUL_QUICK_WORLD_CONTRACT` for the worker. Living World lobbies use `world=1` and managed rooms use `quick=6`. Existing City Lobby links and wallet friend invites continue to use the earlier CityMogul deployment.
 
+### District ownership rent bonus
+
+In new [Living World rooms](https://playmogul.vercel.app/app/lobby/?districts=1) and Quick Play matches, own every purchasable property in a district to earn **25% extra rent** on those properties. City tiles do not count. The game applies the bonus after market and infrastructure effects, rounds down to whole Mogul Cash, and updates it when ownership changes. The board marks boosted properties, and **My Empire** shows district progress and the adjusted rent rates.
+
+Deploy with `MOGUL_DEPLOY_CONTRACT=DistrictMogul` and configure `NEXT_PUBLIC_MOGUL_DISTRICT_ADDRESS` and `MOGUL_QUICK_DISTRICT_CONTRACT`. Living World links for this deployment use `districts=1`; Quick Play links use `quick=10`.
+
 ### Private trade bundles and counteroffers
 
 In a new Quick Play match or [Living World room](https://playmogul.vercel.app/app/lobby/?bundles=1), open **Deal Room**. A seller can select up to four owned properties and name one buyer and one encrypted total price. The recipient can reveal the price, accept, reject, or send a counteroffer for the same bundle. Each counteroffer replaces the earlier offer and starts a new six-minute response window.

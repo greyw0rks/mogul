@@ -1,0 +1,21 @@
+[
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      }
+    ],
+    "name": "districtRentBonuses",
+    "outputs": [
+      {
+        "internalType": "uint16[4]",
+        "name": "bonuses",
+        "type": "uint16[4]"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  }
+]

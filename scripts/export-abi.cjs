@@ -43,5 +43,8 @@ const tradeNames=new Set(["bundleLedger","submitBundle","acceptBundle"]);
 const bundleNames=new Set(["viewOffer","recentOffers","closeOffer","BundleOffered","BundleClosed"]);
 fs.writeFileSync("lib/bundle.abi.json", JSON.stringify([...trades.filter(item=>tradeNames.has(item.name)),...bundles.filter(item=>bundleNames.has(item.name))],null,2)+"\n");
 
+const {abi: districts}=require("../artifacts/contracts/DistrictMogul.sol/DistrictMogul.json");
+fs.writeFileSync("lib/district.abi.json",JSON.stringify(districts.filter(item=>item.name==="districtRentBonuses"),null,2)+"\n");
+
 const { abi: social } = require("../artifacts/contracts/MogulSocial.sol/MogulSocial.json");
 fs.writeFileSync("lib/social.abi.json", JSON.stringify(social, null, 2) + "\n");

@@ -604,3 +604,5 @@ form .button.full { justify-self:stretch; }
   .quick-setup-steps li span { width:26px; height:26px; }
   .quick-setup-body { padding-inline:10px; }
 }
+
+.district-rent-bonus { background: #e6f4e9; color: #27533b; }

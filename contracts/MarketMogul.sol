@@ -69,7 +69,7 @@ contract MarketMogul is LendingMogul {
         return _adjustValue(id, tile, super._propertyValue(id, tile, level));
     }
 
-    function _rent(uint256 id, uint8 tile, uint8 level) internal view override returns (uint32) {
+    function _rent(uint256 id, uint8 tile, uint8 level) internal view virtual override returns (uint32) {
         Market memory market = _marketForTile(id, tile);
         uint32 baseRent = super._rent(id, tile, level);
         return market.round != 0 && tile / 6 == market.district ? baseRent * market.rentBps / BASE : baseRent;

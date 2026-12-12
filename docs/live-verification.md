@@ -252,3 +252,11 @@ In a four-wallet New Manhattan room, the seller bundled **Ferry Row** and **Libe
 | Buyer counteroffer | [View transaction](https://sepolia.etherscan.io/tx/0x6c669ea6fb49c2a5636eea746354627c491bbe3d6f3724dd05b11476cfe9da55) |
 | Seller accepts latest terms | [View transaction](https://sepolia.etherscan.io/tx/0xb8a03ca7a26bc145a11d06e994605925d5b06c406a39405e7165d2eb73c9656a) |
 | Affordability proof and both transfers | [View transaction](https://sepolia.etherscan.io/tx/0xfbcb78d0916a0fb4b83fb354b5680c0b5b17b2e449deed38f31d7a37518cc204) |
+
+## District ownership rent and wallet permissions
+
+[DistrictMogul](https://sepolia.etherscan.io/address/0xed2F327f21E0e01B90679D258cFa84fC1aaAE139) deployed on Sepolia in block 12324166, with its trade ledger registered. [Deployment receipt](https://sepolia.etherscan.io/tx/0x515928c012d8bbc3d463c00258b457225632b92d91801a451e76c26aadb1c11c) · [Ledger registration](https://sepolia.etherscan.io/tx/0x4eba600aec92e1be9d207e58c033ecf37d53050722a13a70036077217e7e8208)
+
+The live Neo Tokyo Quick Play check confirmed seating all three bots, opening the board and Deal Room, and reading the district bonus state. A local contract test completed a district, verified an actual encrypted rent payment, then changed ownership and confirmed the bonus cleared. A production mobile browser check with a controlled complete-district RPC response verified matching amounts on the board, property details and My Empire. [Live room](https://playmogul.vercel.app/app/match/?room=1&quick=10) · [Room creation receipt](https://sepolia.etherscan.io/tx/0xacbb15e421414edf500bdd996a45935825c941311be1fe5c060b084ff38064c7)
+
+Browser tests against Player Profile covered a wallet that rejects unauthorized account reads, a wallet that requires an explicit permission request, a wallet that cannot open the permission request, and a user declining the connection. [Player Profile](https://playmogul.vercel.app/app/profile/)

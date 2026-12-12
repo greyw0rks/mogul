@@ -13,14 +13,17 @@ type Destination = {id:bigint;mode:RoomMode};
 type Snapshot = {destination:Destination;data:Awaited<ReturnType<typeof readPortfolio>>};
 type Route = "live" | "practice";
 
-function Holdings({owners,levels,seat,link,market=null,city=0,upgrades=[]}: {
-  owners:readonly number[];levels:readonly number[];seat:number;city?:number;link:(id:number)=>string;market?:MarketEvent|null;upgrades?:readonly number[];
+function Holdings({owners,levels,seat,link,market=null,city=0,upgrades=[],rentBonuses=[]}: {
+  owners:readonly number[];levels:readonly number[];seat:number;city?:number;link:(id:number)=>string;market?:MarketEvent|null;upgrades?:readonly number[];rentBonuses?:readonly number[];
 }) {
   const {tiles,districts:cityDistricts}=getCity(city);
   const owned=tiles.filter(tile=>tile.property&&owners[tile.id]===seat);
-  const districts=cityDistricts.map((district,index)=>({district,tiles:owned.filter(tile=>tile.district===index)})).filter(group=>group.tiles.length);
+  const districts=cityDistricts.map((district,index)=>({
+    district, tiles:owned.filter(tile=>tile.district===index), bonus:rentBonuses[index]??0,
+    total:tiles.filter(tile=>tile.property&&tile.district===index).length
+  })).filter(group=>group.tiles.length);
   const value=owned.reduce((total,tile)=>total+propertyQuote(tile.id,levels[tile.id],market,city,upgrades).value,0);
-  const rent=owned.reduce((total,tile)=>total+propertyQuote(tile.id,levels[tile.id],market,city,upgrades).rent,0);
+  const rent=owned.reduce((total,tile)=>total+propertyQuote(tile.id,levels[tile.id],market,city,upgrades,rentBonuses).rent,0);
   const stats=[
     {name:"Properties",value:owned.length,Icon:Building2},
     {name:"Districts represented",value:districts.length,Icon:Layers3},
@@ -34,10 +37,14 @@ function Holdings({owners,levels,seat,link,market=null,city=0,upgrades=[]}: {
     {districts.length===0&&<section className="card panel empty play-heading">
       <Building2 aria-hidden="true"/><h2>No properties yet</h2><p>Buy a property or win a city auction to begin your portfolio.</p>
     </section>}
-    {districts.map(({district,tiles})=><section className="play-heading" key={district.name}>
-      <div className="section-header"><h2 className="portfolio-district"><span style={{background:district.color}}/>{district.name}</h2></div>
+    {districts.map(({district,tiles,bonus,total})=><section className="play-heading" key={district.name}>
+      <div className="section-header"><h2 className="portfolio-district"><span style={{background:district.color}}/>{district.name}</h2>
+        {rentBonuses.length>0&&<span className={bonus?"pill district-rent-bonus":"pill"}>
+          {bonus? `Complete · +${bonus/100}% rent` : `${tiles.length} of ${total} properties`}
+        </span>}
+      </div>
       <div className="screen-grid">{tiles.map(tile=><article className="card panel portfolio-property" key={tile.id}>
-        <div><h3>{tile.name}</h3><p>Level {levels[tile.id]+1} of 5 · {cash(propertyQuote(tile.id,levels[tile.id],market,city,upgrades).rent)} rent</p></div>
+        <div><h3>{tile.name}</h3><p>Level {levels[tile.id]+1} of 5 · {cash(propertyQuote(tile.id,levels[tile.id],market,city,upgrades,rentBonuses).rent)} rent</p></div>
         <Link className="button secondary" href={link(tile.id)} aria-label={`View ${tile.name} on the board`}>View Property <ArrowRight size={15}/></Link>
       </article>)}</div>
     </section>)}
@@ -111,7 +118,7 @@ function LivePortfolio({address,explicit,saved}: {address:string;explicit:Destin
       </div>
     </section>
     {status==="error"&&<p className="alert" role="status">Showing the last confirmed holdings while Sepolia reconnects.</p>}
-    <Holdings owners={data.owners} levels={data.levels} seat={seat} market={data.market} city={data.city} upgrades={data.upgrades} link={id=>`/app/match?${query}&tile=${id}`}/>
+    <Holdings owners={data.owners} levels={data.levels} seat={seat} market={data.market} city={data.city} upgrades={data.upgrades} rentBonuses={data.rentBonuses} link={id=>`/app/match?${query}&tile=${id}`}/>
   </>;
 }
 
@@ -120,7 +127,7 @@ export function Empire({match,room,explicit,quick,view,walletState}: {
 }) {
   const {address}=walletState;
   return <main id="main" className="inner">
-    <div className="page-heading"><div><h1>My Empire</h1><p>Track your properties, developments, and rent in Emerald City.</p></div></div>
+    <div className="page-heading"><div><h1>My Empire</h1><p>Track your properties, developments, and rent by district.</p></div></div>
     <nav className="tab-row" aria-label="Portfolio source">
       <Link href={explicit?`/app/empire?${roomQuery(explicit,quick)}`:"/app/empire"} className={view==="live"?"selected":""} aria-current={view==="live"?"page":undefined}>Live Sepolia</Link>
       <Link href={explicit?`/app/empire?${roomQuery(explicit,quick)}&view=practice`:"/app/empire?view=practice"} className={view==="practice"?"selected":""} aria-current={view==="practice"?"page":undefined}>Practice</Link>

@@ -7,7 +7,7 @@ import { worldEvent, type MarketEvent } from "../lib/market";
 
 type BoardProps = {
   owners?: number[]; levels?: number[]; positions?: number[]; active?: number;
-  city?:number; world?:MarketEvent|null; tile?: number; onSelect?: (id: number) => void; compact?: boolean;
+  city?:number; rentBonuses?:readonly number[]; world?:MarketEvent|null; tile?: number; onSelect?: (id: number) => void; compact?: boolean;
 };
 
 const point = (x: number, y: number) => [430 + (x - y) * 50, 113 + (x + y) * 25];
@@ -115,7 +115,7 @@ function CityLandmarks({city}: {city:number}) {
   return null;
 }
 
-export function Board({owners = [], levels = [], positions = [], active, tile, onSelect, compact = false, city=0, world=null}: BoardProps) {
+export function Board({owners = [], levels = [], positions = [], active, tile, onSelect, compact = false, city=0, world=null, rentBonuses=[]}: BoardProps) {
   const board=getCity(city);
   const colors=terrain[board.id];
   const effect=world?worldEvent(world).effect:null;
@@ -200,8 +200,9 @@ export function Board({owners = [], levels = [], positions = [], active, tile, o
       {perimeter.map(({id,center:[x,y]}) => {
         const data = board.tiles[id], district = board.districts[data.district], selected = tile === id;
         const owner = owners[id] ?? -1;
+        const bonus=data.property?(rentBonuses[data.district]??0)/100:0;
         return <g key={id} data-tile={id} tabIndex={onSelect ? 0 : undefined} role={onSelect ? "button" : undefined}
-          aria-label={`${data.name}${owner >= 0 ? `, owned by player ${owner+1}` : ""}`}
+          aria-label={`${data.name}${owner >= 0 ? `, owned by player ${owner+1}` : ""}${bonus ? `, plus ${bonus}% district rent bonus` : ""}`}
           aria-pressed={onSelect ? selected : undefined} className={onSelect ? "board-tile" : undefined}
           onClick={onSelect ? () => onSelect(id) : undefined}
           onKeyDown={event => {
@@ -211,6 +212,10 @@ export function Board({owners = [], levels = [], positions = [], active, tile, o
           <polygon points={polygon(x,y+7,48)} fill={data.property ? district.color : "#86a6cf"}/>
           <polygon className="tile-top" points={polygon(x,y,48)} fill={data.property ? district.land : "#f4f2ff"}
             stroke={selected ? "#633be7" : owner >= 0 ? COLORS[owner] : "#faffff"} strokeWidth={selected || owner >= 0 ? 3 : 1.7}/>
+          {bonus>0&&<g pointerEvents="none" aria-hidden="true">
+            <rect x={x-17} y={y+12} width="34" height="14" rx="7" fill="#31533e" stroke="#fff9e5"/>
+            <text x={x} y={y+22} textAnchor="middle" fontSize="9" fontWeight="800" fill="white">+{bonus}%</text>
+          </g>}
           {effect&&world?.district===data.district&&<polygon className="world-tile" data-effect={effect} points={polygon(x,y,44)} aria-hidden="true"/>}
           {data.property ? <Building x={x} y={y-4} height={16 + id % 4 * 5 + (city===1?6:city===2&&id%3===0?8:0) + (levels[id] ?? 0) * 10} width={15 + id % 3 * 3} tone={data.district} city={board.id} districtRoof/>
             : <g pointerEvents="none">

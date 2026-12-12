@@ -14,12 +14,12 @@ export function MatchTitle({turns, label, children, city=0}: {city?:number;turns
     {turns !== undefined && <p>Classic · Round {Math.min(ROUNDS, Math.floor(turns/4)+1)} of {ROUNDS}</p>}</div>{children}</div>;
 }
 
-export function PropertyPanel({id, owner, level, children, market=null, city=0, upgrades=[]}: {
-  id:number;owner?:string;level:number;city?:number;children?:React.ReactNode;market?:MarketEvent|null;upgrades?:readonly number[];
+export function PropertyPanel({id, owner, level, children, market=null, city=0, upgrades=[],rentBonuses=[]}: {
+  id:number;owner?:string;level:number;city?:number;children?:React.ReactNode;market?:MarketEvent|null;upgrades?:readonly number[];rentBonuses?:readonly number[];
 }) {
   const {tiles,districts}=getCity(city);
   const tile = tiles[id], district = districts[tile.district];
-  const quote=propertyQuote(id,level,market,city,upgrades);
+  const quote=propertyQuote(id,level,market,city,upgrades,rentBonuses);
   return <section className="card panel property">
     <div className="eyeline"><i style={{background:district.color}}/>{tile.property ? district.name : "City tile"}</div>
     <h2>{tile.name}</h2>
@@ -28,6 +28,7 @@ export function PropertyPanel({id, owner, level, children, market=null, city=0, 
       <div><dt>{owner ? "Development" : "List price"}</dt><dd>{owner ? `Level ${level+1} of 5` : cash(quote.price)}</dd></div>
       {owner&&(market||quote.improved)&&<div><dt>Market value</dt><dd>{cash(quote.value)}</dd></div>}
       <div><dt>Rent</dt><dd>{cash(quote.rent)}</dd></div>
+      {quote.ownershipBonus>0&&<div><dt>District rent bonus</dt><dd>+{cash(quote.ownershipBonus)} ({(rentBonuses[tile.district]??0)/100}%)</dd></div>}
     </dl>{quote.improved&&<p className="market-property-note">District infrastructure improves value and rent.</p>}{quote.affected&&<p className="market-property-note">Current district event affects this property.</p>}{children}</>
       : <p>{id===0 ? "Collect M$ 350 each time you pass Headquarters." : tile.bonus>0 ? `Collect ${cash(tile.bonus)} when you land here.` : tile.bonus<0 ? `Pay ${cash(-tile.bonus)} when you land here.` : "Take a breather. Your turn has no payment here."}</p>}
   </section>;

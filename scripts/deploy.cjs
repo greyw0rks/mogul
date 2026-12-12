@@ -9,12 +9,12 @@ async function main() {
     process.env.NEXT_PUBLIC_MOGUL_LENDING_ADDRESS,
     process.env.NEXT_PUBLIC_MOGUL_MARKET_ADDRESS
   ].filter(Boolean);
-  if (!["Mogul","RankedMogul","TournamentMogul","LendingMogul","MarketMogul","CityMogul","WorldMogul","ProtectedMogul","InfrastructureMogul","TradeMogul","MogulSocial"].includes(contract)) throw new Error("Choose Mogul, RankedMogul, TournamentMogul, LendingMogul, MarketMogul, CityMogul, WorldMogul, ProtectedMogul, InfrastructureMogul, TradeMogul or MogulSocial.");
+  if (!["Mogul","RankedMogul","TournamentMogul","LendingMogul","MarketMogul","CityMogul","WorldMogul","ProtectedMogul","InfrastructureMogul","TradeMogul","DistrictMogul","MogulSocial"].includes(contract)) throw new Error("Choose Mogul, RankedMogul, TournamentMogul, LendingMogul, MarketMogul, CityMogul, WorldMogul, ProtectedMogul, InfrastructureMogul, TradeMogul, DistrictMogul or MogulSocial.");
   const args = contract==="MogulSocial" ? [process.env.NEXT_PUBLIC_MOGUL_ADDRESS || ethers.ZeroAddress,games] : [];
   const game = await ethers.deployContract(contract,args);
   await game.waitForDeployment();
   let bundleLedger;
-  if (contract==="TradeMogul") {
+  if (contract==="TradeMogul" || contract==="DistrictMogul") {
     const ledger = await ethers.deployContract("BundleLedger",[await game.getAddress()]);
     await ledger.waitForDeployment();
     bundleLedger = await ledger.getAddress();
