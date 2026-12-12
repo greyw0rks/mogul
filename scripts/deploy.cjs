@@ -9,23 +9,27 @@ async function main() {
     process.env.NEXT_PUBLIC_MOGUL_LENDING_ADDRESS,
     process.env.NEXT_PUBLIC_MOGUL_MARKET_ADDRESS
   ].filter(Boolean);
-  if (!["Mogul","RankedMogul","TournamentMogul","LendingMogul","MarketMogul","CityMogul","WorldMogul","ProtectedMogul","InfrastructureMogul","TradeMogul","DistrictMogul","ClassMogul","MogulSocial"].includes(contract)) throw new Error("Choose Mogul, RankedMogul, TournamentMogul, LendingMogul, MarketMogul, CityMogul, WorldMogul, ProtectedMogul, InfrastructureMogul, TradeMogul, DistrictMogul, ClassMogul or MogulSocial.");
-  const args = contract==="MogulSocial" ? [process.env.NEXT_PUBLIC_MOGUL_ADDRESS || ethers.ZeroAddress,games] : [];
+  if (!["Mogul","RankedMogul","TournamentMogul","LendingMogul","MarketMogul","CityMogul","WorldMogul","ProtectedMogul","InfrastructureMogul","TradeMogul","DistrictMogul","ClassMogul","DevelopmentMogul","MogulSocial"].includes(contract)) throw new Error("Choose Mogul, RankedMogul, TournamentMogul, LendingMogul, MarketMogul, CityMogul, WorldMogul, ProtectedMogul, InfrastructureMogul, TradeMogul, DistrictMogul, ClassMogul, DevelopmentMogul or MogulSocial.");
+  const relay=contract==="DevelopmentMogul"?await ethers.deployContract("MatchRelay"):null;
+  if (relay) await relay.waitForDeployment();
+  const args = relay ? [await relay.getAddress()] : contract==="MogulSocial" ? [process.env.NEXT_PUBLIC_MOGUL_ADDRESS || ethers.ZeroAddress,games] : [];
   const game = await ethers.deployContract(contract,args);
   await game.waitForDeployment();
   let bundleLedger;
-  if (contract==="TradeMogul" || contract==="DistrictMogul" || contract==="ClassMogul") {
+  if (contract==="TradeMogul" || contract==="DistrictMogul" || contract==="ClassMogul" || contract==="DevelopmentMogul") {
     const ledger = await ethers.deployContract("BundleLedger",[await game.getAddress()]);
     await ledger.waitForDeployment();
     bundleLedger = await ledger.getAddress();
     await (await game.configureBundleLedger(bundleLedger)).wait();
+    if(relay) await (await relay.configure(await game.getAddress(),bundleLedger,await game.protectionLedger())).wait();
   }
   console.log(JSON.stringify({
     network: network.name,
     contract,
     address: await game.getAddress(),
     transaction: game.deploymentTransaction().hash,
-    bundleLedger
+    bundleLedger,
+    matchRelay:relay?await relay.getAddress():undefined
   }, null, 2));
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });

@@ -9,7 +9,7 @@ import { worldEvent, type MarketEvent } from "../lib/market";
 
 type BoardProps = {
   owners?: number[]; levels?: number[]; positions?: number[]; active?: number;
-  city?:number; classed?:boolean; round?:number; forecast?:MarketEvent|null;
+  city?:number; classed?:boolean; rentDevelopments?:readonly number[]|null; round?:number; forecast?:MarketEvent|null;
   projects?:readonly {sponsor:number;opensRound:number}[]|null;
   repairs?:readonly {readyRound:number}[]|null;
    rentBonuses?:readonly number[]; world?:MarketEvent|null; tile?: number; onSelect?: (id: number) => void; compact?: boolean;
@@ -137,7 +137,7 @@ function CityLandmarks({city}: {city:number}) {
   return null;
 }
 
-export function Board({owners = [], levels = [], positions = [], active, tile, onSelect, compact = false, city=0, world=null, rentBonuses=[], classed=false, round=1, forecast=null, projects=null, repairs=null}: BoardProps) {
+export function Board({owners = [], levels = [], positions = [], active, tile, onSelect, compact = false, city=0, world=null, rentBonuses=[], classed=false, round=1, forecast=null, projects=null, repairs=null, rentDevelopments=null}: BoardProps) {
   const board=getCity(city,classed);
   const colors=terrain[board.id];
   const effect=world?worldEvent(world).effect:null;
@@ -245,9 +245,10 @@ export function Board({owners = [], levels = [], positions = [], active, tile, o
       {perimeter.map(({id,center:[x,y]}) => {
         const data = board.tiles[id], district = board.districts[data.district], selected = tile === id;
         const owner = owners[id] ?? -1;
+        const developed=Boolean(rentDevelopments&&levels[id]>0);
         const bonus=data.property?(rentBonuses[data.district]??0)/100:0;
         return <g key={id} data-tile={id} tabIndex={onSelect ? 0 : undefined} role={onSelect ? "button" : undefined}
-          aria-label={`${data.name}${data.classification?`, ${data.classification.name}`:""}${owner >= 0 ? `, owned by player ${owner+1}` : ""}${bonus ? `, plus ${bonus}% district rent bonus` : ""}`}
+          aria-label={`${data.name}${data.classification?`, ${data.classification.name}`:""}${owner >= 0 ? `, owned by player ${owner+1}` : ""}${bonus ? `, plus ${bonus}% district rent bonus` : ""}${developed?`, ${levels[id]} upgrades`:""}`}
           aria-pressed={onSelect ? selected : undefined} className={onSelect ? "board-tile" : undefined}
           onClick={onSelect ? () => onSelect(id) : undefined}
           onKeyDown={event => {
@@ -260,6 +261,10 @@ export function Board({owners = [], levels = [], positions = [], active, tile, o
           {data.classification&&<g pointerEvents="none" aria-hidden="true">
             <circle cx={x-29} cy={y} r="8" fill={data.classification.color} stroke="white"/>
             <text x={x-29} y={y+3} textAnchor="middle" fontSize="9" fontWeight="800" fill="white">{data.classification.short}</text>
+          </g>}
+          {developed&&<g pointerEvents="none" aria-hidden="true">
+            <circle cx={x+23} cy={y-2} r="7" fill="#6b4718" stroke="#fff6cc"/>
+            <text x={x+23} y={y+1} textAnchor="middle" fontWeight="800" fontSize="8" fill="white">{levels[id]}</text>
           </g>}
           {bonus>0&&<g pointerEvents="none" aria-hidden="true">
             <rect x={x-17} y={y+12} width="34" height="14" rx="7" fill="#31533e" stroke="#fff9e5"/>

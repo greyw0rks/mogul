@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
+import {RelayContext} from "./RelayContext.sol";
+
 import {IProtectionGame, ProtectionLedger} from "./ProtectionLedger.sol";
 import {MarketMogul} from "./MarketMogul.sol";
 
@@ -22,7 +24,7 @@ contract InfrastructureLedger is ProtectionLedger {
         IProtectionGame matchGame = IProtectionGame(game);
         IProtectionGame.Board memory board = matchGame.viewMatch(id);
         uint8 seat = board.turn;
-        if (board.players[seat - 1] != msg.sender) revert Forbidden();
+        if (board.players[seat - 1] != msg.sender && board.players[seat - 1] != RelayContext.sender(address(game))) revert Forbidden();
         (uint8 pending,) = matchGame.pendingJob(id);
         if (district >= 4 || pending != 0 || board.phase < 1 || board.phase > 3 ||
             board.bankrupt[seat - 1] || block.timestamp > board.deadline || board.turns >= 28 ||

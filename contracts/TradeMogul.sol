@@ -17,7 +17,7 @@ contract TradeMogul is InfrastructureMogul {
 
     function submitBundle(uint256 room, uint24 bundle, uint8 buyer, uint256 previous, externalEuint32 input, bytes calldata proof) external {
         euint32 price = _readInput(input, proof);
-        (uint8 seller, uint8 taker, uint24 assets) = bundleLedger.record(room, bundle, buyer, previous, msg.sender, FHE.toBytes32(price));
+        (uint8 seller, uint8 taker, uint24 assets) = bundleLedger.record(room, bundle, buyer, previous, _actor(), FHE.toBytes32(price));
         _checkCollateral(room, seller, assets);
         Match storage game = games[room];
         FHE.allowThis(price);
@@ -26,7 +26,7 @@ contract TradeMogul is InfrastructureMogul {
     }
 
     function acceptBundle(uint256 id) external {
-        BundleLedger.Offer memory offer = bundleLedger.beginSettlement(id, msg.sender);
+        BundleLedger.Offer memory offer = bundleLedger.beginSettlement(id, _actor());
         _checkCollateral(offer.room, offer.seller, offer.bundle);
         Match storage game = games[offer.room];
         euint32 price = euint32.wrap(offer.price);

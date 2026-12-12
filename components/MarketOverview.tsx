@@ -10,8 +10,8 @@ export function MarketBrief({event,city=0,living=false}: {event:MarketEvent;city
   </div>;
 }
 
-export function MarketOverview({market,forecasts,upgrades=[],rentBonuses=[],levels,propertyLink,city=0,classed=false}: {
-  market:MarketEvent|null;forecasts?:MarketEvent[]|null;upgrades?:readonly number[];rentBonuses?:readonly number[];city?:number;classed?:boolean;levels:number[];propertyLink:(id:number)=>string;
+export function MarketOverview({market,forecasts,upgrades=[],rentBonuses=[],levels,propertyLink,city=0,classed=false,rentDevelopments=null}: {
+  market:MarketEvent|null;forecasts?:MarketEvent[]|null;upgrades?:readonly number[];rentBonuses?:readonly number[];city?:number;classed?:boolean;rentDevelopments?:readonly number[]|null;levels:number[];propertyLink:(id:number)=>string;
 }) {
   const {tiles,districts}=getCity(city,classed);
   return <section className="card panel play-heading">
@@ -24,7 +24,7 @@ export function MarketOverview({market,forecasts,upgrades=[],rentBonuses=[],leve
         <thead><tr><th scope="col">Property</th><th scope="col">District</th><th scope="col">Purchase price</th>
           <th scope="col">Property value</th><th scope="col">Rent per landing</th></tr></thead>
         <tbody>{tiles.filter(tile=>tile.property).map(tile=>{
-          const quote=propertyQuote(tile.id,levels[tile.id],market,city,upgrades,rentBonuses,classed);
+          const quote=propertyQuote(tile.id,levels[tile.id],market,city,upgrades,rentBonuses,classed,rentDevelopments?.[tile.id]);
           return <tr key={tile.id} data-affected={quote.affected}>
             <th scope="row"><Link href={propertyLink(tile.id)}>{tile.name}</Link>{tile.classification&&<small className="infrastructure-rate">{tile.classification.name}</small>}</th>
             <td>{districts[tile.district].name}{quote.improved&&<small className="infrastructure-rate">Infrastructure active</small>}</td><td>{cash(quote.price)}</td><td>{cash(quote.value)}</td><td>{cash(quote.rent)}</td>

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
+import {RelayContext} from "./RelayContext.sol";
+
 import {IProtectionGame} from "./ProtectionLedger.sol";
 
 contract BundleLedger {
@@ -99,7 +101,8 @@ contract BundleLedger {
         Offer storage offer = offers[id];
         if (offer.status != Status.Open) revert InvalidAction();
         IProtectionGame.Board memory board = game.viewMatch(offer.room);
-        if (msg.sender != board.players[offer.seller - 1] && msg.sender != board.players[offer.buyer - 1]) revert Forbidden();
+        address actor = RelayContext.sender(address(game));
+        if (actor != board.players[offer.seller - 1] && actor != board.players[offer.buyer - 1]) revert Forbidden();
         offer.status = Status.Closed;
         emit BundleClosed(offer.room, id, false);
     }

@@ -1,0 +1,115 @@
+import { setTimeout as pause } from "node:timers/promises";
+import { Contract, Interface, JsonRpcProvider, Wallet, getAddress, isAddress, keccak256, verifyTypedData } from "ethers";
+import baseAbi from "../lib/mogul.abi.json" with {type:"json"};
+import bundleAbi from "../lib/bundle.abi.json" with {type:"json"};
+import developmentAbi from "../lib/development.abi.json" with {type:"json"};
+import loanAbi from "../lib/lending.abi.json" with {type:"json"};
+import protectionAbi from "../lib/protection.abi.json" with {type:"json"};
+import infrastructureAbi from "../lib/infrastructure.abi.json" with {type:"json"};
+import relayAbi from "../lib/match-relay.abi.json" with {type:"json"};
+import { matchActionDomain, matchActionTypes } from "../lib/match-action.mjs";
+
+const provider=new JsonRpcProvider(process.env.SEPOLIA_RPC_URL||"https://ethereum-sepolia-rpc.publicnode.com",11155111,{staticNetwork:true,batchMaxCount:1});
+const gameAbi=[...baseAbi,...bundleAbi,...developmentAbi,...loanAbi,...protectionAbi];
+const gameInterface=new Interface(gameAbi);
+const ledgerInterface=new Interface([...protectionAbi,...infrastructureAbi]);
+const bundleInterface=new Interface(bundleAbi);
+const matchMethods=new Set(["startQuickTurn","roll","buy","develop","endTurn","openAuction","bid","requestAuction","releaseBid",
+  "submitBundle","acceptBundle","borrow","repayLoan","scoreNext","resolve"]);
+
+class ActionError extends Error {
+  constructor(status,message,nextNonce) {super(message);this.status=status;this.nextNonce=nextNonce;}
+}
+
+async function sponsor(request) {
+  const input=typeof request==="string"?JSON.parse(request):request;
+  if (!input||!isAddress(input.player)||!isAddress(input.target)
+    || typeof input.input!=="string"||input.input.length>48_000||!/^0x(?:[\da-f]{2}){4,}$/i.test(input.input)
+    || typeof input.nonce!=="string"||!/^\d{1,20}$/.test(input.nonce)
+    || !Number.isSafeInteger(input.deadline)||typeof input.signature!=="string"||!/^0x[\da-f]{130}$/i.test(input.signature)) {
+    throw new ActionError(400,"The signed match action was invalid.");
+  }
+  const now=Math.floor(Date.now()/1000);
+  if(input.deadline<now||input.deadline>now+360) throw new ActionError(400,"The match signature expired. Please sign again.");
+  const address=process.env.MOGUL_QUICK_DEVELOPMENT_CONTRACT;
+  const key=process.env.MOGUL_MATCH_SPONSOR_KEY;
+  if(!address||!key) throw new ActionError(503,"The match relay is unavailable. No gas was charged to your wallet.");
+
+  const player=getAddress(input.player),target=getAddress(input.target);
+  const gameAddress=getAddress(address);
+  const game=new Contract(gameAddress,gameAbi,provider);
+  const relayAddress=await game.matchRelay();
+  const message={player,target,inputHash:keccak256(input.input),nonce:input.nonce,deadline:input.deadline};
+  try {
+    if(verifyTypedData(matchActionDomain(relayAddress),matchActionTypes,message,input.signature)!==player) throw new Error();
+  } catch {
+    throw new ActionError(403,"The seated wallet must sign this action.");
+  }
+
+  let room;
+  if(target===gameAddress) {
+    const operation=gameInterface.parseTransaction({data:input.input});
+    if(!operation||!matchMethods.has(operation.name)) throw new ActionError(403,"That action is not covered by the match relay.");
+    if(operation.name==="acceptBundle") {
+      const ledger=new Contract(await game.bundleLedger(),bundleAbi,provider);
+      room=(await ledger.viewOffer(operation.args[0])).room;
+    } else room=operation.args[0];
+  } else {
+    const [ledger,bundles]=await Promise.all([game.protectionLedger(),game.bundleLedger()]);
+    if(target===ledger) {
+      const operation=ledgerInterface.parseTransaction({data:input.input});
+      if(!operation||!["protectProperty","fundDistrict"].includes(operation.name)) throw new ActionError(403,"That property action is unavailable.");
+      room=operation.args[0];
+    } else if(target===bundles) {
+      const operation=bundleInterface.parseTransaction({data:input.input});
+      if(operation?.name!=="closeOffer") throw new ActionError(403,"That Deal Room action is unavailable.");
+      room=(await new Contract(bundles,bundleAbi,provider).viewOffer(operation.args[0])).room;
+    } else throw new ActionError(403,"This destination is outside the live match.");
+  }
+  const board=await game.viewMatch(room);
+  if(!board.players.includes(player)||board.phase===0n||board.phase===6n) {
+    throw new ActionError(403,"Connect a wallet seated in this live match.");
+  }
+  const wallet=new Wallet(key,provider);
+  const relay=new Contract(relayAddress,relayAbi,wallet);
+  const nextNonce=await relay.nonces(player);
+  if(nextNonce!==BigInt(input.nonce)) throw new ActionError(409,"The match signature expired or was used. Sign the action again.",String(nextNonce));
+  const args=[player,target,input.input,BigInt(input.nonce),input.deadline,input.signature];
+  const estimate=await relay.execute.estimateGas(...args);
+  if(estimate>4_000_000n) throw new ActionError(400,"This match action exceeds the relayer transaction limit.");
+  let minimumNonce=0;
+  for(let attempt=0;attempt<5;attempt++){
+    // Read pending directly so parallel requests do not reuse ethers' cached nonce.
+    const pending=Number(await provider.send("eth_getTransactionCount",[wallet.address,"pending"]));
+    const nonce=Math.max(minimumNonce,pending);
+    try {
+      const transaction=await relay.execute(...args,{nonce,gasLimit:estimate*120n/100n});
+      return {transaction:transaction.hash};
+    } catch (failure) {
+      if(attempt===4||!["NONCE_EXPIRED","REPLACEMENT_UNDERPRICED"].includes(failure?.code)) throw failure;
+      if(failure.code==="REPLACEMENT_UNDERPRICED") minimumNonce=nonce+1;
+      if(await relay.nonces(player)!==nextNonce) throw new ActionError(409,"The match action was already used. Refresh the board.");
+      await pause(300*(attempt+1));
+    }
+  }
+}
+
+export default async function handler(req,res) {
+  res.setHeader("Cache-Control","no-store");
+  if(req.method!=="POST") {res.setHeader("Allow","POST");return res.status(405).json({error:"Method unavailable."});}
+  const origin=req.headers.origin;
+  if(typeof origin!=="string" || origin!==`https://${req.headers.host}`
+    && !(process.env.VERCEL_ENV!=="production"&&/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin))) {
+    return res.status(403).json({error:"Open the match from the MOGUL site."});
+  }
+  if(!String(req.headers["content-type"]).startsWith("application/json")||Number(req.headers["content-length"])>55_000) {
+    return res.status(400).json({error:"The signed match action was invalid."});
+  }
+  try {return res.status(202).json(await sponsor(req.body));}
+  catch(failure){
+    if(failure instanceof ActionError)return res.status(failure.status).json({error:failure.message,nextNonce:failure.nextNonce});
+    if(failure?.code==="CALL_EXCEPTION")return res.status(409).json({error:"The room changed or rejected the move. Refresh before retrying."});
+    console.error("Sponsored game action pending",String(failure?.code||failure?.name||"Error").slice(0,45));
+    return res.status(503).json({error:"The match relay did not submit the action. Try again in a moment."});
+  }
+}

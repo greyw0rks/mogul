@@ -15,20 +15,20 @@ export function MatchTitle({turns, label, children, city=0}: {city?:number;turns
     {turns !== undefined && <p>Classic · Round {Math.min(ROUNDS, Math.floor(turns/4)+1)} of {ROUNDS}</p>}</div>{children}</div>;
 }
 
-export function PropertyPanel({id, owner, level, children, market=null, city=0, upgrades=[],rentBonuses=[],classed=false}: {
-  id:number;owner?:string;level:number;city?:number;children?:React.ReactNode;market?:MarketEvent|null;upgrades?:readonly number[];rentBonuses?:readonly number[];classed?:boolean;
+export function PropertyPanel({id, owner, level, children, market=null, city=0, upgrades=[],rentBonuses=[],classed=false,rentDevelopment}: {
+  id:number;owner?:string;level:number;city?:number;children?:React.ReactNode;market?:MarketEvent|null;upgrades?:readonly number[];rentBonuses?:readonly number[];classed?:boolean;rentDevelopment?:number;
 }) {
   const {tiles,districts}=getCity(city,classed);
   const tile = tiles[id], district = districts[tile.district];
-  const quote=propertyQuote(id,level,market,city,upgrades,rentBonuses,classed);
+  const quote=propertyQuote(id,level,market,city,upgrades,rentBonuses,classed,rentDevelopment);
   return <section className="card panel property">
     <div className="eyeline"><i style={{background:district.color}}/>{tile.property ? district.name : "City tile"}</div>
     <h2>{tile.name}</h2>
     {tile.property ? <><dl className="property-data">
       {tile.classification&&<div><dt>Property class</dt><dd>{tile.classification.name}</dd></div>}
       <div><dt>Owner</dt><dd>{owner || "City"}</dd></div>
-      <div><dt>{owner ? "Development" : "List price"}</dt><dd>{owner ? `Level ${level+1} of 5` : cash(quote.price)}</dd></div>
-      {owner&&(market||quote.improved)&&<div><dt>Market value</dt><dd>{cash(quote.value)}</dd></div>}
+      <div><dt>{owner ? "Development" : "List price"}</dt><dd>{owner ? rentDevelopment===undefined?`Level ${level+1} of 5`:`${level} of 4 upgrades` : cash(quote.price)}</dd></div>
+      {owner&&(market||quote.improved||rentDevelopment!==undefined)&&<div><dt>Market value</dt><dd>{cash(quote.value)}</dd></div>}
       <div><dt>Rent</dt><dd>{cash(quote.rent)}</dd></div>
       {quote.ownershipBonus>0&&<div><dt>District rent bonus</dt><dd>+{cash(quote.ownershipBonus)} ({(rentBonuses[tile.district]??0)/100}%)</dd></div>}
     </dl>{quote.improved&&<p className="market-property-note">District infrastructure improves value and rent.</p>}{quote.affected&&<p className="market-property-note">Current district event affects this property.</p>}{children}</>

@@ -12,6 +12,7 @@ module.exports = {
       "contracts/TradeMogul.sol": {version:"0.8.27",settings:{optimizer:{enabled:true,runs:1},metadata:{bytecodeHash:"none",appendCBOR:false},viaIR:true,evmVersion:"cancun"}},
       "contracts/DistrictMogul.sol": {version:"0.8.27",settings:{optimizer:{enabled:true,runs:1},metadata:{bytecodeHash:"none",appendCBOR:false},viaIR:true,evmVersion:"cancun"}},
       "contracts/ClassMogul.sol": {version:"0.8.27",settings:{optimizer:{enabled:true,runs:1},metadata:{bytecodeHash:"none",appendCBOR:false},viaIR:true,evmVersion:"cancun"}},
+      "contracts/DevelopmentMogul.sol": {version:"0.8.27",settings:{optimizer:{enabled:true,runs:1},metadata:{bytecodeHash:"none",appendCBOR:false},viaIR:true,evmVersion:"cancun"}},
       "contracts/test/DistrictRentFixture.sol": {version:"0.8.27",settings:{optimizer:{enabled:true,runs:1},metadata:{bytecodeHash:"none",appendCBOR:false},viaIR:true,evmVersion:"cancun"}}
     }
   },

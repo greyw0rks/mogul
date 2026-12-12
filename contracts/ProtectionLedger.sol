@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
+import {RelayContext} from "./RelayContext.sol";
+
 interface IProtectionGame {
     struct Board {
         address[4] players;
@@ -52,7 +54,7 @@ contract ProtectionLedger {
         IProtectionGame matchGame = IProtectionGame(game);
         IProtectionGame.Board memory board = matchGame.viewMatch(id);
         uint8 active = board.turn - 1;
-        if (board.players[active] != msg.sender) revert Forbidden();
+        if (board.players[active] != msg.sender && board.players[active] != RelayContext.sender(game)) revert Forbidden();
         (uint8 job,) = matchGame.pendingJob(id);
         if (tile >= 24 || action > 2 || board.owners[tile] != board.turn || board.bankrupt[active] ||
             board.phase < 1 || board.phase > 3 || job != 0 || block.timestamp > board.deadline) revert InvalidAction();

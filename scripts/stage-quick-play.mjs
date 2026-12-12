@@ -11,7 +11,7 @@ const frontend=join(root,"out");
 if (!existsSync(join(frontend,"app","play","index.html"))) throw new Error("Build the Sepolia static export before staging.");
 mkdirSync(destination,{recursive:true});
 cpSync(frontend,join(destination,"public"),{recursive:true});
-for (const relative of ["api/quick-play.js","api/quick-worker.js","server/quick-queue.mjs","server/quick-play.mjs","lib/quick-intent.mjs","lib/bot-strategies.json","lib/mogul.abi.json","lib/market.abi.json","lib/city.abi.json","lib/bundle.abi.json"]) {
+for (const relative of ["api/quick-play.js","api/quick-worker.js","api/match-action.js","lib/match-action.mjs","lib/match-relay.abi.json","lib/lending.abi.json","lib/protection.abi.json","lib/infrastructure.abi.json","server/quick-queue.mjs","server/quick-play.mjs","lib/quick-intent.mjs","lib/bot-strategies.json","lib/mogul.abi.json","lib/market.abi.json","lib/city.abi.json","lib/bundle.abi.json","lib/development.abi.json"]) {
   const target=join(destination,relative);
   mkdirSync(dirname(target),{recursive:true});
   cpSync(join(root,relative),target);
@@ -23,6 +23,7 @@ const write=(name,body)=>writeFileSync(join(destination,name),JSON.stringify(bod
 write("package.json",{name:"mogul-live-quick-play",version:"1.0.0",private:true,type:"module",engines:{node:"22.x"},dependencies,overrides:manifest.overrides});
 write("vercel.json",{"$schema":"https://openapi.vercel.sh/vercel.json",framework:null,functions:{
   "api/quick-play.js":{maxDuration:300},
+  "api/match-action.js":{maxDuration:30},
   "api/quick-worker.js":{maxDuration:300,experimentalTriggers:[{type:"queue/v2beta",topic:"mogul-quick-play-turns-v1"}]}
 }});
 console.log("Staged the public frontend and Quick Play API and turn worker.")

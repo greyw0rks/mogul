@@ -197,7 +197,7 @@ contract Mogul is ZamaEthereumConfig {
 
     function startQuickTurn(uint256 id, uint8 expectedTurn) external {
         Match storage game = _game(id);
-        if (msg.sender != game.players[0]) revert Forbidden();
+        if (_actor() != game.players[0]) revert Forbidden();
         if (!_quickHuman(game) || game.phase != Phase.Roll || game.pending.kind != Job.None ||
             game.turns != expectedTurn || game.deadline != type(uint64).max) revert InvalidAction();
         game.deadline = uint64(block.timestamp) + QUICK_TURN_TIME;
@@ -221,7 +221,7 @@ contract Mogul is ZamaEthereumConfig {
         _check(id, game, Job.Purchase, tile, 0, _purchasePrice(id, tile), 0);
     }
 
-    function upgrade(uint256 id, uint8 tile) external {
+    function upgrade(uint256 id, uint8 tile) external virtual {
         Match storage game = _active(id, Phase.Manage);
         if (tile >= 24 || game.owners[tile] != game.turn + 1 || game.levels[tile] == 4) revert InvalidAction();
         uint32 cost = (_basePrice(id, tile) / 2) * (game.levels[tile] + 1);
@@ -232,7 +232,7 @@ contract Mogul is ZamaEthereumConfig {
         Match storage game = _game(id);
         if (game.pending.kind != Job.None || game.phase == Phase.Lobby || game.phase > Phase.Manage) revert InvalidAction();
         if (block.timestamp <= game.deadline) {
-            if (game.phase == Phase.Roll || game.players[game.turn] != msg.sender) revert Forbidden();
+            if (game.phase == Phase.Roll || game.players[game.turn] != _actor()) revert Forbidden();
         }
         _next(id, game);
     }
@@ -252,7 +252,7 @@ contract Mogul is ZamaEthereumConfig {
     function bid(uint256 id, externalEuint32 input, bytes calldata proof) external {
         Match storage game = _game(id);
         Auction storage auction = game.auction;
-        uint8 seat = _seat(game, msg.sender);
+        uint8 seat = _seat(game, _actor());
         if (seat == 0 || game.bankrupt[seat - 1]) revert Forbidden();
         uint8 bit = uint8(1 << (seat - 1));
         if (game.phase != Phase.Auction || game.pending.kind != Job.None ||
@@ -426,10 +426,14 @@ contract Mogul is ZamaEthereumConfig {
                 _award(id, game, work.tile, actor);
                 game.phase = Phase.Manage;
             } else {
-                emit Developed(id, work.tile, ++game.levels[work.tile]);
+                _recordDevelopment(id, game, work);
             }
         }
         if (work.kind == Job.Rent) _renew(game);
+    }
+
+    function _recordDevelopment(uint256 id, Match storage game, Pending memory work) internal virtual {
+        emit Developed(id, work.tile, ++game.levels[work.tile]);
     }
 
     function _settleTrade(uint256 id, Match storage game, Pending memory work, bool approved) internal virtual {
@@ -516,11 +520,19 @@ contract Mogul is ZamaEthereumConfig {
 
     function _propertyValue(uint256 id, uint8 tile, uint8 level) internal view virtual returns (uint32) {
         uint32 price = _basePrice(id, tile);
-        return price + (price / 2) * level;
+        return _developedValue(price, level);
     }
 
     function _rent(uint256 id, uint8 tile, uint8 level) internal view virtual returns (uint32) {
-        return _baseRent(id, tile) * (level + 1);
+        return _developedRent(_baseRent(id, tile), level);
+    }
+
+    function _developedValue(uint32 price, uint8 level) internal pure virtual returns (uint32) {
+        return price + (price / 2) * level;
+    }
+
+    function _developedRent(uint32 rent, uint8 level) internal pure virtual returns (uint32) {
+        return rent * (level + 1);
     }
 
     function _baseRent(uint256 id, uint8 tile) internal view virtual returns (uint32) {
@@ -618,9 +630,13 @@ contract Mogul is ZamaEthereumConfig {
         return 0;
     }
 
-    function _active(uint256 id, Phase phase) private view returns (Match storage game) {
+    function _actor() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+    function _active(uint256 id, Phase phase) internal view returns (Match storage game) {
         game = _game(id);
-        if (game.players[game.turn] != msg.sender) revert Forbidden();
+        if (game.players[game.turn] != _actor()) revert Forbidden();
         if (game.phase != phase || game.pending.kind != Job.None || game.bankrupt[game.turn] ||
             block.timestamp > game.deadline || game.deadline == type(uint64).max) revert InvalidAction();
     }

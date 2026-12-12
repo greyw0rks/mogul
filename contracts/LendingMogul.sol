@@ -55,7 +55,7 @@ contract LendingMogul is Mogul {
 
     function _loanTurn(uint256 id) private view returns (Match storage game) {
         game = _game(id);
-        if (game.players[game.turn] != msg.sender) revert Forbidden();
+        if (game.players[game.turn] != _actor()) revert Forbidden();
         if (game.phase < Phase.Roll || game.phase > Phase.Manage || game.pending.kind != Job.None ||
             game.bankrupt[game.turn] || block.timestamp > game.deadline) revert InvalidAction();
     }

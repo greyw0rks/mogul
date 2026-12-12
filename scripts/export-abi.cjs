@@ -46,5 +46,11 @@ fs.writeFileSync("lib/bundle.abi.json", JSON.stringify([...trades.filter(item=>t
 const {abi: districts}=require("../artifacts/contracts/DistrictMogul.sol/DistrictMogul.json");
 fs.writeFileSync("lib/district.abi.json",JSON.stringify(districts.filter(item=>item.name==="districtRentBonuses"),null,2)+"\n");
 
+const {abi: development}=require("../artifacts/contracts/DevelopmentMogul.sol/DevelopmentMogul.json");
+fs.writeFileSync("lib/development.abi.json",JSON.stringify(development.filter(item=>["develop","matchRelay"].includes(item.name)),null,2)+"\n");
+
+const {abi: relay}=require("../artifacts/contracts/MatchRelay.sol/MatchRelay.json");
+fs.writeFileSync("lib/match-relay.abi.json",JSON.stringify(relay.filter(item=>["execute","nonces"].includes(item.name)),null,2)+"\n");
+
 const { abi: social } = require("../artifacts/contracts/MogulSocial.sol/MogulSocial.json");
 fs.writeFileSync("lib/social.abi.json", JSON.stringify(social, null, 2) + "\n");

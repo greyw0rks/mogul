@@ -5,6 +5,7 @@ import abi from "../lib/mogul.abi.json" with { type: "json" };
 import cityAbi from "../lib/city.abi.json" with { type: "json" };
 import marketAbi from "../lib/market.abi.json" with { type: "json" };
 import bundleAbi from "../lib/bundle.abi.json" with { type: "json" };
+import developmentAbi from "../lib/development.abi.json" with { type: "json" };
 import profiles from "../lib/bot-strategies.json" with { type: "json" };
 
 const legacyAddress = "0xFb4eE5Af42D03A8c419c34C1bBc72f5e6AA53A13";
@@ -57,8 +58,8 @@ function viewBots(team) {
   return team.map(({id,name,style,wallet})=>({id,name,style,address:wallet.address}));
 }
 
-function service(address,queued,timed=false,lending=false,market=false,cities=false,world=false,protection=false,infrastructure=false,bundles=false,districtBonuses=false,propertyClasses=false) {
-  const game=new Contract(address,bundles?[...abi,...marketAbi,...cityAbi,...bundleAbi]:cities?[...abi,...marketAbi,...cityAbi]:market?[...abi,...marketAbi]:abi,provider);
+function service(address,queued,timed=false,lending=false,market=false,cities=false,world=false,protection=false,infrastructure=false,bundles=false,districtBonuses=false,propertyClasses=false,developmentPaths=false) {
+  const game=new Contract(address,developmentPaths?[...abi,...marketAbi,...cityAbi,...bundleAbi,...developmentAbi]:bundles?[...abi,...marketAbi,...cityAbi,...bundleAbi]:cities?[...abi,...marketAbi,...cityAbi]:market?[...abi,...marketAbi]:abi,provider);
   const locks=new Set();
   function requireIntent(input,origin,now) {
     if (!input || typeof input !== "object" || typeof input.room !== "string" || !/^[1-9]\d{0,18}$/.test(input.room) ||
@@ -77,8 +78,12 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
   }
   async function availableBots() {
     const team=bots();
-    const balances=await Promise.all(team.map(bot=>provider.getBalance(bot.wallet.address)));
-    return { bots:viewBots(team), waitingTurns:queued, timedTurns:timed, lending, market, cities, world, protection, infrastructure, bundles, districtBonuses, propertyClasses, available:balances.every(balance=>balance>=minimumGas), chainId:chain.chainId, contract:address };
+    const sponsorKey=developmentPaths?process.env.MOGUL_MATCH_SPONSOR_KEY:null;
+    const [balances,sponsorBalance]=await Promise.all([
+      Promise.all(team.map(bot=>provider.getBalance(bot.wallet.address))),
+      sponsorKey?provider.getBalance(new Wallet(sponsorKey).address):0n
+    ]);
+    return { bots:viewBots(team), waitingTurns:queued, timedTurns:timed, lending, market, cities, world, protection, infrastructure, bundles, districtBonuses, propertyClasses, developmentPaths, available:balances.every(balance=>balance>=minimumGas)&&(!developmentPaths||sponsorBalance>=minimumGas), chainId:chain.chainId, contract:address };
   }
 
   async function broadcast(bot,method,args) {
@@ -174,9 +179,15 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
       const basePrice=cities?Number(await game.basePriceForRoom(room,tile)):price(tile);
       const cost=Math.floor(basePrice/2);
       const roundsLeft=8-Math.floor(Number(view.turns)/4)-1;
-      if ((await quote(room,tile,0)).rent*roundsLeft*profile.development>=cost) {
+      const property=await quote(room,tile,0);
+      const rentalReturn=property.rent*roundsLeft*profile.development;
+      if (rentalReturn>=cost || (developmentPaths&&property.value*.75>=cost)) {
         const cash=await openOwn(room,seat,bot,head);
-        if (cash-cost>=reserve(view,seat,tile,profile)) return run("upgrade",[room,tile],`${label} is developing a property.`);
+        if (cash-cost>=reserve(view,seat,tile,profile)) {
+          return developmentPaths
+            ? run("develop",[room,tile,rentalReturn>=property.value],`${label} is developing a property.`)
+            : run("upgrade",[room,tile],`${label} is developing a property.`);
+        }
       }
     }
     return run("endTurn",[room],`${label} is ending the turn.`);
@@ -323,13 +334,14 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
 }
 
 const legacy=service(legacyAddress,false);
-function configuredService(name,timed,loans=false,market=false,cities=false,world=false,protection=false,infrastructure=false,bundles=false,districtBonuses=false,propertyClasses=false) {
+function configuredService(name,timed,loans=false,market=false,cities=false,world=false,protection=false,infrastructure=false,bundles=false,districtBonuses=false,propertyClasses=false,developmentPaths=false) {
   const address=process.env[name];
-  return address&&isAddress(address)?{address:getAddress(address),game:service(getAddress(address),true,timed,loans,market,cities,world,protection,infrastructure,bundles,districtBonuses,propertyClasses)}:null;
+  return address&&isAddress(address)?{address:getAddress(address),game:service(getAddress(address),true,timed,loans,market,cities,world,protection,infrastructure,bundles,districtBonuses,propertyClasses,developmentPaths)}:null;
 }
 const durable=configuredService("MOGUL_QUICK_WAIT_CONTRACT",false);
 const timed=configuredService("MOGUL_QUICK_TIMED_CONTRACT",true);
 const lending=configuredService("MOGUL_QUICK_LENDING_CONTRACT",true,true);
+const development=configuredService("MOGUL_QUICK_DEVELOPMENT_CONTRACT",true,true,true,true,true,true,true,true,true,true,true);
 const classes=configuredService("MOGUL_QUICK_CLASS_CONTRACT",true,true,true,true,true,true,true,true,true,true);
 const district=configuredService("MOGUL_QUICK_DISTRICT_CONTRACT",true,true,true,true,true,true,true,true,true);
 const bundles=configuredService("MOGUL_QUICK_TRADE_CONTRACT",true,true,true,true,true,true,true,true);
@@ -341,10 +353,10 @@ const market=configuredService("MOGUL_QUICK_MARKET_CONTRACT",true,true,true);
 
 function quickService(address) {
   if (!address) return durable?.game;
-  return [classes,district,bundles,infrastructure,protectedWorld,world,cities,market,lending,timed,durable].find(entry=>entry?.address.toLowerCase()===String(address).toLowerCase())?.game;
+  return [development,classes,district,bundles,infrastructure,protectedWorld,world,cities,market,lending,timed,durable].find(entry=>entry?.address.toLowerCase()===String(address).toLowerCase())?.game;
 }
 
-export const availableBots=()=>(classes?.game??district?.game??bundles?.game??infrastructure?.game??protectedWorld?.game??world?.game??cities?.game??market?.game??lending?.game??timed?.game??durable?.game??legacy).availableBots();
+export const availableBots=()=>(development?.game??classes?.game??district?.game??bundles?.game??infrastructure?.game??protectedWorld?.game??world?.game??cities?.game??market?.game??lending?.game??timed?.game??durable?.game??legacy).availableBots();
 export const quickStep=(input,origin)=>legacy.quickStep(input,origin);
 export function prepareJob(input,origin) {
   const game=quickService(input?.contract);

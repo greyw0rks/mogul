@@ -631,3 +631,18 @@ form .button.full { justify-self:stretch; }
 @keyframes board-water-ripple { from { transform: scale(.55); opacity: .92; } to { transform: scale(1.16); opacity: .2; } }
 @keyframes board-water-flow { to { stroke-dashoffset: -22; } }
 @keyframes board-scene-vehicle { from { transform: translate(-13px, 5px); } to { transform: translate(16px, -7px); } }
+
+.development-options { display: grid; align-content: start; margin-top: .7rem; padding-top: .65rem; border-top: 1px solid #e0dcf3; }
+.development-options > summary { cursor: pointer; font-weight: 750; color: var(--primary-dark); }
+.development-options > summary svg { vertical-align: -.15em; margin: 0 .25em; }
+.development-options > p, .development-applied p { margin: .65rem 0; }
+.development-choices { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); gap: .55rem; }
+.development-choice { padding: .7rem; border: 1px solid #ded8f1; border-radius: 12px; background: var(--surface-soft); }
+.development-choice h3 { margin: .15rem 0 .55rem; font-size: .98rem; }
+.development-choice dl { margin: 0; font-size: .82rem; }
+.development-choice dl div { display: flex; justify-content: space-between; gap: .4rem; }
+.development-choice dd { margin: 0; text-align: right; font-weight: 700; }
+.development-choice dd span { white-space: nowrap; color: #286141; font-size: .73rem; }
+.development-choice button { width: 100%; margin-top: .65rem; }
+.portfolio-property:has(.portfolio-development) { flex-wrap: wrap; }
+.portfolio-development { flex: 0 0 100%; }

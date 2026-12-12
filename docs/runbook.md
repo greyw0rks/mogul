@@ -43,6 +43,16 @@ The original Living World rooms use the Sepolia [WorldMogul contract](https://se
 
 To deploy this variant, set `MOGUL_DEPLOY_CONTRACT=WorldMogul` and run `npm run deploy:sepolia`. Set `NEXT_PUBLIC_MOGUL_WORLD_ADDRESS` for the static export and `MOGUL_QUICK_WORLD_CONTRACT` for the worker. Living World lobbies use `world=1` and managed rooms use `quick=6`. Existing City Lobby links and wallet friend invites continue to use the earlier CityMogul deployment.
 
+### Alternate development and sponsored matches
+
+In a new [Living World room](https://playmogul.vercel.app/app/lobby/?development=1) or Quick Play match, select an owned property during **Manage**. Choose a rent-focused or value-focused project. Residential properties offer Furnished Suites and Green Retrofit. Commercial properties offer Flexible Offices and Flagship Storefront. Industrial properties offer Automated Fulfillment and Facility Modernization.
+
+Each property supports four upgrades in any mix. A rent-focused project adds 100% of base rent and 25% of base value. A value-focused project adds 50% of base rent and 75% of base value. Project cost is half the class-adjusted base price multiplied by the next upgrade number, rounded down before multiplying. The board and **My Empire** show current rates, completed projects, and the next upgrade’s effect under current district conditions. Zama verifies the payment before a project changes the property.
+
+In these rooms, players pay Sepolia ETH to create or join a match. The wallet signs in-match actions and MOGUL submits them through a dedicated testnet sponsor. The relay verifies the player, destination, exact calldata, nonce, and expiration. Ciphertext inputs are sealed for the relay and the game still grants decryption to the authorized player wallets. Earlier rooms, Ranked, and Tournaments continue to use their original on-chain rules.
+
+Deploy with `MOGUL_DEPLOY_CONTRACT=DevelopmentMogul`, set `NEXT_PUBLIC_MOGUL_DEVELOPMENT_ADDRESS` and `MOGUL_QUICK_DEVELOPMENT_CONTRACT`, and provision `MOGUL_MATCH_SPONSOR_KEY` as a private production environment variable for the funded Sepolia sponsor. Room links use `development=1` or `quick=12`.
+
 ### Property classes and on-board city effects
 
 New [Living World rooms](https://playmogul.vercel.app/app/lobby/?classes=1) and Quick Play matches use residential, commercial, and industrial properties. Residential purchase prices are 90% of the original city price and base rent is 16% of that adjusted price. Commercial properties use 100% and 20%. Industrial properties use 115% and 24%. The game rounds down each step before applying developments, district market rates, and district ownership bonuses. The board includes a class legend, and each property card in **My Empire** shows its class and effective rent.
