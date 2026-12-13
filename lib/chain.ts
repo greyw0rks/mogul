@@ -13,8 +13,8 @@ import bundleAbi from "./bundle.abi.json";
 import districtAbi from "./district.abi.json";
 import developmentAbi from "./development.abi.json";
 import matchRelayAbi from "./match-relay.abi.json";
-import { matchActionDomain, matchActionTypes, matchSessionTypes, privateMatchSessionTypes } from "./match-action.mjs";
-import { readStoredMatchPermit, storeMatchPermit } from "./match-permit-store";
+import { matchActionDomain, matchActionTypes, matchSessionTypes, privateMatchSessionTypes, matchLifetimeTypes } from "./match-action.mjs";
+import { readStoredMatchPermit, storeMatchPermit, deleteStoredMatchPermit } from "./match-permit-store";
 import { type Protection, repairedTiles } from "./protection";
 import type { MarketEvent } from "./market";
 
@@ -56,10 +56,14 @@ const sessionBundled = process.env.NEXT_PUBLIC_MOGUL_SESSION_ADDRESS || "";
 export const SESSION_CONTRACT = isAddress(sessionBundled) && sessionBundled !== ZeroAddress ? sessionBundled : "";
 const privateBundled = process.env.NEXT_PUBLIC_MOGUL_PRIVATE_SESSION_ADDRESS || "";
 export const PRIVATE_SESSION_CONTRACT = isAddress(privateBundled) && privateBundled !== ZeroAddress ? privateBundled : "";
-const sponsoredMatch = (target:string) => target===DEVELOPMENT_CONTRACT || target===SESSION_CONTRACT || target===PRIVATE_SESSION_CONTRACT;
-export type QuickMode = "" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "11" | "12" | "13" | "14";
-export type RoomMode = QuickMode | "ranked" | "tournament" | "lending" | "market" | "cities" | "world" | "protected" | "infrastructure" | "bundles" | "districts" | "classes" | "development" | "session" | "private-session";
-export const privateSessionMode = (mode:RoomMode) => mode==="private-session" || mode==="14";
+const lifetimeBundled = process.env.NEXT_PUBLIC_MOGUL_LIFETIME_SESSION_ADDRESS || "";
+export const LIFETIME_SESSION_CONTRACT = isAddress(lifetimeBundled) && lifetimeBundled !== ZeroAddress ? lifetimeBundled : "";
+const privateMatchContract = (target:string) => Boolean(target) && (target===PRIVATE_SESSION_CONTRACT || target===LIFETIME_SESSION_CONTRACT);
+const sponsoredMatch = (target:string) => target===DEVELOPMENT_CONTRACT || target===SESSION_CONTRACT || privateMatchContract(target);
+export type QuickMode = "" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "11" | "12" | "13" | "14" | "15";
+export type RoomMode = QuickMode | "ranked" | "tournament" | "lending" | "market" | "cities" | "world" | "protected" | "infrastructure" | "bundles" | "districts" | "classes" | "development" | "session" | "private-session" | "lifetime-session";
+export const lifetimeSessionMode = (mode:RoomMode) => mode==="lifetime-session" || mode==="15";
+export const privateSessionMode = (mode:RoomMode) => lifetimeSessionMode(mode) || mode==="private-session" || mode==="14";
 export const sessionMode = (mode:RoomMode) => privateSessionMode(mode) || mode==="session" || mode==="13";
 export const developmentMode = (mode:RoomMode) => sessionMode(mode) || mode==="development" || mode==="12";
 export const propertyClassMode = (mode:RoomMode) => developmentMode(mode) || mode==="classes" || mode==="11";
@@ -72,15 +76,15 @@ export const cityMode = (mode:RoomMode) => worldMode(mode) || mode==="cities" ||
 export const marketMode = (mode:RoomMode) => cityMode(mode) || mode==="market" || mode==="4";
 export const managedMode = (mode:RoomMode):QuickMode => mode==="1" || timedQuickMode(mode) ? mode : "";
 export function timedQuickMode(mode:RoomMode):mode is Exclude<QuickMode,""|"1"> {
-  return mode==="2" || mode==="3" || mode==="4" || mode==="5" || mode==="6" || mode==="7" || mode==="8" || mode==="9" || mode==="10" || mode==="11" || mode==="12" || mode==="13" || mode==="14";
+  return mode==="2" || mode==="3" || mode==="4" || mode==="5" || mode==="6" || mode==="7" || mode==="8" || mode==="9" || mode==="10" || mode==="11" || mode==="12" || mode==="13" || mode==="14" || mode==="15";
 }
-const namedModes = ["private-session","session","development","classes","districts","bundles","infrastructure","protected","world","cities","market","lending","tournament","ranked"] as const;
-export const roomContract = (mode:RoomMode) => privateSessionMode(mode) ? PRIVATE_SESSION_CONTRACT : sessionMode(mode) ? SESSION_CONTRACT : developmentMode(mode) ? DEVELOPMENT_CONTRACT : propertyClassMode(mode) ? CLASS_CONTRACT : districtBonusMode(mode) ? DISTRICT_CONTRACT : bundleMode(mode) ? TRADE_CONTRACT : districtMode(mode) ? INFRASTRUCTURE_CONTRACT : protectionMode(mode) ? PROTECTED_CONTRACT : worldMode(mode) ? WORLD_CONTRACT : cityMode(mode) ? CITY_CONTRACT : marketMode(mode) ? MARKET_CONTRACT : mode==="lending" || mode==="3" ? LENDING_CONTRACT : mode==="tournament" ? TOURNAMENT_CONTRACT : mode==="ranked" ? RANKED_CONTRACT : mode==="2" ? QUICK_TIMED_CONTRACT : mode==="1" ? QUICK_WAIT_CONTRACT : CONTRACT;
+const namedModes = ["lifetime-session","private-session","session","development","classes","districts","bundles","infrastructure","protected","world","cities","market","lending","tournament","ranked"] as const;
+export const roomContract = (mode:RoomMode) => lifetimeSessionMode(mode) ? LIFETIME_SESSION_CONTRACT : privateSessionMode(mode) ? PRIVATE_SESSION_CONTRACT : sessionMode(mode) ? SESSION_CONTRACT : developmentMode(mode) ? DEVELOPMENT_CONTRACT : propertyClassMode(mode) ? CLASS_CONTRACT : districtBonusMode(mode) ? DISTRICT_CONTRACT : bundleMode(mode) ? TRADE_CONTRACT : districtMode(mode) ? INFRASTRUCTURE_CONTRACT : protectionMode(mode) ? PROTECTED_CONTRACT : worldMode(mode) ? WORLD_CONTRACT : cityMode(mode) ? CITY_CONTRACT : marketMode(mode) ? MARKET_CONTRACT : mode==="lending" || mode==="3" ? LENDING_CONTRACT : mode==="tournament" ? TOURNAMENT_CONTRACT : mode==="ranked" ? RANKED_CONTRACT : mode==="2" ? QUICK_TIMED_CONTRACT : mode==="1" ? QUICK_WAIT_CONTRACT : CONTRACT;
 export const roomQuery = (id:bigint,mode:RoomMode) => `room=${id}${mode?namedModes.some(name=>name===mode)?`&${mode}=1`:`&quick=${mode}`:""}`;
 export function readRoomMode(value:string|null):RoomMode {
   const named=namedModes.find(mode=>mode===value);
   switch(value) {
-    case "1": case "2": case "3": case "4": case "5": case "6": case "7": case "8": case "9": case "10": case "11": case "12": case "13": case "14": return value;
+    case "1": case "2": case "3": case "4": case "5": case "6": case "7": case "8": case "9": case "10": case "11": case "12": case "13": case "14": case "15": return value;
     case "quick": return "1";
     default: return named??"";
   }
@@ -251,10 +255,10 @@ type MatchPermit = {grant:SessionGrant;approval:string;key:string};
 const matchPermits=new Map<string,MatchPermit>();
 
 function permitKey(game:string,relay:string,player:string,room:bigint) {
-  return `mogul-${game===PRIVATE_SESSION_CONTRACT?"private-":""}match-permit:${relay.toLowerCase()}:${player.toLowerCase()}:${room}`;
+  return `mogul-${privateMatchContract(game)?"private-":""}match-permit:${relay.toLowerCase()}:${player.toLowerCase()}:${room}`;
 }
 
-const sessionTypesFor=(game:string)=>game===PRIVATE_SESSION_CONTRACT?privateMatchSessionTypes:matchSessionTypes;
+const sessionTypesFor=(game:string)=>game===LIFETIME_SESSION_CONTRACT?matchLifetimeTypes:privateMatchContract(game)?privateMatchSessionTypes:matchSessionTypes;
 
 async function saveMatchPermit(key:string,permit:MatchPermit) {
   matchPermits.set(key,permit);
@@ -273,7 +277,7 @@ async function readMatchPermit(game:string,relay:string,player:string,room:bigin
   const key=permitKey(game,relay,player,room);
   const valid=(saved:MatchPermit|undefined)=>{
     try {
-      return saved && saved.grant.expires>Math.floor(Date.now()/1000)+90 && saved.grant.room===String(room)
+      return saved && (game===LIFETIME_SESSION_CONTRACT?saved.grant.expires===0:saved.grant.expires>Math.floor(Date.now()/1000)+90) && saved.grant.room===String(room)
         && getAddress(saved.grant.player)===player && new SessionWallet(saved.key).address===saved.grant.delegate
         && verifyTypedData(matchActionDomain(relay),sessionTypesFor(game),saved.grant,saved.approval)===player;
     } catch {return false;}
@@ -305,18 +309,32 @@ export async function matchSessionActive(game:string,address:string,room:bigint)
   return Boolean(await readMatchPermit(game,relay,player,room));
 }
 
+export async function forgetFinishedMatchSession(game:string,address:string,room:bigint) {
+  const contract=chainContract(game);
+  const [relay,match]=await Promise.all([contract.matchRelay(),contract.viewMatch(room)]);
+  if (match.phase!==6n) return;
+  const key=permitKey(game,relay,getAddress(address),room);
+  matchPermits.delete(key);
+  try {sessionStorage.removeItem(key);} catch {}
+  await deleteStoredMatchPermit(key).catch(()=>{});
+}
+
 export async function authorizeMatchSession(game:string,address:string,room:bigint,relayAddress?:string) {
   const player=getAddress(address);
   const relay=relayAddress??await chainContract(game).matchRelay() as string;
   const key=permitKey(game,relay,player,room);
   const saved=await readMatchPermit(game,relay,player,room);
   if (saved) return saved;
+  const lifetime=game===LIFETIME_SESSION_CONTRACT;
+  // A newly confirmed room may not be visible yet on the read provider.
+  const phase = lifetime ? (await chainContract(game).viewMatch(room).catch(()=>null))?.phase : undefined;
+  if (phase===6n) throw new Error("This match has ended.");
   const now=Math.floor(Date.now()/1000);
   const injected=wallet();
   if(!injected) throw new Error("Connect an Ethereum wallet first.");
   const signer=await new BrowserProvider(injected).getSigner(player);
   const session=SessionWallet.createRandom();
-  const grant={player,delegate:session.address,room:String(room),expires:now+2*60*60};
+  const grant={player,delegate:session.address,room:String(room),expires:lifetime?0:now+2*60*60};
   const approval=await signer.signTypedData(matchActionDomain(relay),sessionTypesFor(game),grant);
   const permit={grant,approval,key:session.privateKey};
   await saveMatchPermit(key,permit);
@@ -339,13 +357,13 @@ async function sponsorAction(game:string,target:string,abi:ConstructorParameters
   const observed=sponsorNonces.get(nonceKey)??0n;
   const nonce=readNonce>observed?readNonce:observed;
   let permit:MatchPermit|undefined;
-  if(game===SESSION_CONTRACT || game===PRIVATE_SESSION_CONTRACT) {
+  if(game===SESSION_CONTRACT || privateMatchContract(game)) {
     const room=name==="acceptBundle"||name==="closeOffer"
       ?(await new Contract(await chainContract(game).bundleLedger(),bundleAbi,reader).viewOffer(args[0])).room as bigint
       :BigInt(String(args[0]));
     permit=await authorizeMatchSession(game,player,room,relayAddress);
   }
-  const deadline=Math.min(Math.floor(Date.now()/1000)+5*60,permit?.grant.expires??Infinity);
+  const deadline=Math.min(Math.floor(Date.now()/1000)+5*60,permit?.grant.expires||Infinity);
   const message={player,target,inputHash:keccak256(input),nonce,deadline};
   const actor=permit?new SessionWallet(permit.key):signer;
   const signature=await actor.signTypedData(matchActionDomain(relayAddress),matchActionTypes,message);
@@ -395,7 +413,7 @@ export async function connectedAddress() {
 
 export async function findRecentRoom(address: string): Promise<PlayedRoom|null> {
   const modes: RoomMode[]=["","1","2","ranked","tournament"];
-  const contracts=[...modes,"lending" as const,"market" as const,"cities" as const,"world" as const,"protected" as const,"infrastructure" as const,"bundles" as const,"districts" as const,"classes" as const,"development" as const,"session" as const,"private-session" as const].map(mode=>({mode,target:roomContract(mode)})).filter(entry=>entry.target);
+  const contracts=[...modes,"lending" as const,"market" as const,"cities" as const,"world" as const,"protected" as const,"infrastructure" as const,"bundles" as const,"districts" as const,"classes" as const,"development" as const,"session" as const,"private-session" as const,"lifetime-session" as const].map(mode=>({mode,target:roomContract(mode)})).filter(entry=>entry.target);
   if (!contracts.length) return null;
   const event=new Interface(abi).getEvent("PlayerJoined");
   if (!event) throw new Error("Room membership events are unavailable.");
@@ -412,7 +430,7 @@ export async function findRecentRoom(address: string): Promise<PlayedRoom|null> 
   const id=BigInt(latest.topics[1]);
   if (entry.mode==="lending" || entry.mode==="market" || entry.mode==="cities" || entry.mode==="world" || entry.mode==="protected" || entry.mode==="infrastructure" || bundleMode(entry.mode)) {
     const bots=await chainContract(entry.target).quickMatchBots(id);
-    return {id,mode:bots[0]===ZeroAddress?entry.mode:privateSessionMode(entry.mode)?"14":sessionMode(entry.mode)?"13":developmentMode(entry.mode)?"12":propertyClassMode(entry.mode)?"11":districtBonusMode(entry.mode)?"10":entry.mode==="bundles"?"9":entry.mode==="infrastructure"?"8":entry.mode==="protected"?"7":entry.mode==="world"?"6":entry.mode==="cities"?"5":entry.mode==="market"?"4":"3"};
+    return {id,mode:bots[0]===ZeroAddress?entry.mode:lifetimeSessionMode(entry.mode)?"15":privateSessionMode(entry.mode)?"14":sessionMode(entry.mode)?"13":developmentMode(entry.mode)?"12":propertyClassMode(entry.mode)?"11":districtBonusMode(entry.mode)?"10":entry.mode==="bundles"?"9":entry.mode==="infrastructure"?"8":entry.mode==="protected"?"7":entry.mode==="world"?"6":entry.mode==="cities"?"5":entry.mode==="market"?"4":"3"};
   }
   return {id,mode:entry.mode};
 }
@@ -446,7 +464,7 @@ export async function reveal(handle: string, address: string, target = CONTRACT,
   if (!injected) throw new Error("Connect an Ethereum wallet first.");
   let decryptAs = getAddress(address);
   let signer: Pick<SessionWallet,"signTypedData">;
-  const privateRead = target === PRIVATE_SESSION_CONTRACT && scope;
+  const privateRead = privateMatchContract(target) && scope;
   if (privateRead) {
     const permit = await authorizeMatchSession(target,decryptAs,privateRead.room);
     const delegate = new SessionWallet(permit.key);

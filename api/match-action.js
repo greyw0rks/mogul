@@ -8,7 +8,7 @@ import loanAbi from "../lib/lending.abi.json" with {type:"json"};
 import protectionAbi from "../lib/protection.abi.json" with {type:"json"};
 import infrastructureAbi from "../lib/infrastructure.abi.json" with {type:"json"};
 import relayAbi from "../lib/match-relay.abi.json" with {type:"json"};
-import { matchActionDomain, matchActionTypes, matchSessionTypes, privateMatchSessionTypes } from "../lib/match-action.mjs";
+import { matchActionDomain, matchActionTypes, matchSessionTypes, privateMatchSessionTypes, matchLifetimeTypes } from "../lib/match-action.mjs";
 
 import { queue, topic } from "../server/quick-queue.mjs";
 
@@ -34,7 +34,8 @@ async function sponsor(request) {
   }
   const now=Math.floor(Date.now()/1000);
   if(input.deadline<now||input.deadline>now+360) throw new ActionError(400,"The match signature expired. Please sign again.");
-  const sessions=[process.env.MOGUL_QUICK_PRIVATE_SESSION_CONTRACT,process.env.MOGUL_QUICK_SESSION_CONTRACT].filter(Boolean);
+  const privateSessions=[process.env.MOGUL_QUICK_LIFETIME_SESSION_CONTRACT,process.env.MOGUL_QUICK_PRIVATE_SESSION_CONTRACT].filter(Boolean);
+  const sessions=[...privateSessions,process.env.MOGUL_QUICK_SESSION_CONTRACT].filter(Boolean);
   const active=[...sessions,process.env.MOGUL_QUICK_DEVELOPMENT_CONTRACT].filter(Boolean);
   const address=input.game
     ? active.find(candidate=>isAddress(input.game)&&getAddress(candidate)===getAddress(input.game))
@@ -48,13 +49,14 @@ async function sponsor(request) {
   const relayAddress=await game.matchRelay();
   const message={player,target,inputHash:keccak256(input.input),nonce:input.nonce,deadline:input.deadline};
   const permit=input.session;
+  const lifetime=address===process.env.MOGUL_QUICK_LIFETIME_SESSION_CONTRACT;
   const domain=matchActionDomain(relayAddress);
   try {
     let signer=player;
     if (permit) {
       if (!sessions.includes(address) || !isAddress(permit.player) || getAddress(permit.player)!==player || !isAddress(permit.delegate)
-        || !/^[1-9]\d{0,19}$/.test(permit.room) || !Number.isSafeInteger(permit.expires) || permit.expires<input.deadline || permit.expires>now+28800
-        || verifyTypedData(domain,address===process.env.MOGUL_QUICK_PRIVATE_SESSION_CONTRACT?privateMatchSessionTypes:matchSessionTypes,permit,input.approval)!==player) throw new Error();
+        || !/^[1-9]\d{0,19}$/.test(permit.room) || !Number.isSafeInteger(permit.expires) || (lifetime?permit.expires!==0:permit.expires<input.deadline || permit.expires>now+28800)
+        || verifyTypedData(domain,lifetime?matchLifetimeTypes:privateSessions.includes(address)?privateMatchSessionTypes:matchSessionTypes,permit,input.approval)!==player) throw new Error();
       signer=getAddress(permit.delegate);
     }
     if(verifyTypedData(domain,matchActionTypes,message,input.signature)!==signer) throw new Error();
@@ -68,7 +70,7 @@ async function sponsor(request) {
     const operation=gameInterface.parseTransaction({data:input.input});
     if(!operation||!matchMethods.has(operation.name)) throw new ActionError(403,"That action is not covered by the match relay.");
     privateRead=operation.name==="revealPrivate";
-    if(privateRead && (!permit || address!==process.env.MOGUL_QUICK_PRIVATE_SESSION_CONTRACT)) {
+    if(privateRead && (!permit || !privateSessions.includes(address))) {
       throw new ActionError(403,"Approve private reveals for this match.");
     }
     if(operation.name==="acceptBundle") {
@@ -89,7 +91,7 @@ async function sponsor(request) {
   }
   if (permit && BigInt(permit.room)!==room) throw new ActionError(403,"This approval is for a different match.");
   const [board,bots]=await Promise.all([game.viewMatch(room),game.quickMatchBots(room)]);
-  if(!board.players.includes(player)||board.phase===0n||(board.phase===6n&&!privateRead)) {
+  if(!board.players.includes(player)||board.phase===0n||(board.phase===6n&&(lifetime||!privateRead))) {
     throw new ActionError(403,"Connect a wallet seated in this live match.");
   }
   const wallet=new Wallet(key,provider);

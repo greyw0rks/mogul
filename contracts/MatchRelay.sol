@@ -5,6 +5,7 @@ import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 
 import {BundleLedger} from "./BundleLedger.sol";
+import {IProtectionGame} from "./ProtectionLedger.sol";
 
 interface IPrivateMatch {
     function viewMatch(uint256 room) external view returns (address[4] memory players);
@@ -17,6 +18,8 @@ contract MatchRelay is EIP712 {
     bytes32 private constant ACTION = keccak256("MatchAction(address player,address target,bytes32 inputHash,uint256 nonce,uint64 deadline)");
     bytes32 private constant SESSION = keccak256("MatchSession(address player,address delegate,uint256 room,uint64 expires)");
     bytes32 private constant PRIVATE_SESSION = keccak256("PrivateMatchSession(address player,address delegate,uint256 room,uint64 expires)");
+    bytes32 private constant MATCH_LIFETIME = keccak256("ApproveUntilMatchEnds(address player,address delegate,uint256 room)");
+    uint8 private constant COMPLETED_PHASE = 6;
     uint64 private constant SESSION_LENGTH = 8 hours;
 
     struct Session {
@@ -61,13 +64,25 @@ contract MatchRelay is EIP712 {
     }
 
     function executeSession(Session calldata session, bytes calldata approval, Action calldata action, bytes calldata signature) external {
-        if (session.delegate == address(0) || session.expires < block.timestamp || session.expires > block.timestamp + SESSION_LENGTH
-            || action.deadline > session.expires || session.room == 0) revert Unauthorized();
+        if (session.delegate == address(0) || session.room == 0) revert Unauthorized();
         bool privateRead = action.target == game && bytes4(action.input) == REVEAL;
-        bytes32 grant = _hashTypedDataV4(keccak256(abi.encode(PRIVATE_SESSION, session.player, session.delegate, session.room, session.expires)));
-        if (ECDSA.recover(grant, approval) != session.player) {
-            grant = _hashTypedDataV4(keccak256(abi.encode(SESSION, session.player, session.delegate, session.room, session.expires)));
-            if (privateRead || ECDSA.recover(grant, approval) != session.player) revert Unauthorized();
+        if (session.expires == 0) {
+            bytes32 grant = _hashTypedDataV4(keccak256(abi.encode(MATCH_LIFETIME, session.player, session.delegate, session.room)));
+            if (ECDSA.recover(grant, approval) != session.player || action.deadline > block.timestamp + 360) revert Unauthorized();
+            IProtectionGame.Board memory board = IProtectionGame(game).viewMatch(session.room);
+            if (board.phase == 0 || board.phase == COMPLETED_PHASE) revert Unauthorized();
+            bool seated;
+            for (uint8 i; i < board.seats; ++i) {
+                if (board.players[i] == session.player) seated = true;
+            }
+            if (!seated) revert Unauthorized();
+        } else {
+            if (session.expires < block.timestamp || session.expires > block.timestamp + SESSION_LENGTH || action.deadline > session.expires) revert Unauthorized();
+            bytes32 grant = _hashTypedDataV4(keccak256(abi.encode(PRIVATE_SESSION, session.player, session.delegate, session.room, session.expires)));
+            if (ECDSA.recover(grant, approval) != session.player) {
+                grant = _hashTypedDataV4(keccak256(abi.encode(SESSION, session.player, session.delegate, session.room, session.expires)));
+                if (privateRead || ECDSA.recover(grant, approval) != session.player) revert Unauthorized();
+            }
         }
         uint256 room = privateRead
             ? _privateRoom(session, action.input)

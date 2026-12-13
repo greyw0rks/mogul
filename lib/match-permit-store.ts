@@ -1,6 +1,6 @@
 type MatchPermitRecord = {
   id:string;
-  expires:number;
+  expires:number|null;
   encryptionKey:CryptoKey;
   iv:Uint8Array<ArrayBuffer>;
   ciphertext:ArrayBuffer;
@@ -25,7 +25,7 @@ async function transact<T>(operation:(store:IDBObjectStore)=>IDBRequest<T>) {
       const tx=db.transaction("approvals","readwrite");
       tx.onabort=()=>reject(tx.error);
       const store=tx.objectStore("approvals");
-      const expired=store.index("expires").openCursor(IDBKeyRange.upperBound(Math.floor(Date.now()/1000)));
+      const expired=store.index("expires").openCursor(IDBKeyRange.bound(1,Math.floor(Date.now()/1000)));
       expired.onsuccess=()=>{
         const cursor=expired.result;
         if (!cursor) return;
@@ -44,7 +44,7 @@ const encode=(value:string)=>new TextEncoder().encode(value);
 
 export async function readStoredMatchPermit(id:string):Promise<string|null> {
   const record:MatchPermitRecord|undefined=await transact(store=>store.get(id));
-  if (!record || record.expires<=Math.floor(Date.now()/1000)) return null;
+  if (!record || (record.expires!==null && record.expires<=Math.floor(Date.now()/1000))) return null;
   const value=await crypto.subtle.decrypt({name:"AES-GCM",iv:record.iv,additionalData:encode(id)},record.encryptionKey,record.ciphertext);
   return new TextDecoder().decode(value);
 }
@@ -53,6 +53,10 @@ export async function storeMatchPermit(id:string,expires:number,value:string) {
   const encryptionKey=await crypto.subtle.generateKey({name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:encode(id)},encryptionKey,encode(value));
-  const record:MatchPermitRecord={id,expires,encryptionKey,iv,ciphertext};
+  const record:MatchPermitRecord={id,expires:expires||null,encryptionKey,iv,ciphertext};
   await transact(store=>store.put(record));
+}
+
+export async function deleteStoredMatchPermit(id:string) {
+  await transact(store=>store.delete(id));
 }

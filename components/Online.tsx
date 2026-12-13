@@ -21,7 +21,7 @@ import { CityMusic, HumanTurn, LiveCityNews, TimedHumanTurn, TurnCountdown, Turn
 import { QuickPlayStatus, useQuickRunner } from "./QuickPlay";
 import { MatchTitle, PropertyPanel } from "./Practice";
 import { cash, COLORS, getCity, upgradeCost } from "../lib/board";
-import { LENDING_CONTRACT, MARKET_CONTRACT, SOCIAL_CONTRACT, cityMode, privateSessionMode, sessionMode, authorizeMatchSession, matchSessionActive, worldMode, marketMode, managedMode, timedQuickMode, roomContract, roomQuery, type RoomMode, chainContract, connectWallet, readWallet, advanceOrdinaryTurn, recoverRoomProof, rememberRoom, describe, fetchRoom, readRoom, reveal, seal, shortAddress, verifyRoom, wallet, writeAt, writeProtectionAt, fundDistrictAt, closeBundleAt, type Room, type WalletStatus } from "../lib/chain";
+import { LENDING_CONTRACT, MARKET_CONTRACT, SOCIAL_CONTRACT, cityMode, privateSessionMode, lifetimeSessionMode, sessionMode, authorizeMatchSession, matchSessionActive, forgetFinishedMatchSession, worldMode, marketMode, managedMode, timedQuickMode, roomContract, roomQuery, type RoomMode, chainContract, connectWallet, readWallet, advanceOrdinaryTurn, recoverRoomProof, rememberRoom, describe, fetchRoom, readRoom, reveal, seal, shortAddress, verifyRoom, wallet, writeAt, writeProtectionAt, fundDistrictAt, closeBundleAt, type Room, type WalletStatus } from "../lib/chain";
 
 const phases = { LOBBY:0, ROLL:1, BUY:2, MANAGE:3, AUCTION:4, SCORING:5, COMPLETE:6 };
 const jobs = ["", "Dice roll", "Property purchase", "Rent or city dues", "Development", "Auction winner", "Trade settlement", "Match winner", "Loan request", "Loan repayment", "Property payment"];
@@ -99,6 +99,8 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const mine = room?.turn===seat;
   const target = roomContract(quick);
   const privateMatch = privateSessionMode(quick);
+  const lifetime = lifetimeSessionMode(quick);
+  const approvalEnded = lifetime && room?.phase===phases.COMPLETE;
   const [approvedMatch,setApprovedMatch]=useState("");
   const approvalKey=roomId&&address?`${target}/${roomId}/${address}`:"";
   useEffect(()=>{
@@ -109,6 +111,9 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
     }).catch(()=>{});
     return ()=>{active=false;};
   },[privateMatch,target,address,roomId,approvalKey]);
+  useEffect(()=>{
+    if (approvalEnded && roomId && address) void forgetFinishedMatchSession(target,address,roomId).catch(()=>{});
+  },[approvalEnded,target,address,roomId]);
   const ranked = quick==="ranked";
   const tournament = quick==="tournament";
   const quickMode = managedMode(quick);
@@ -118,7 +123,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const held = Boolean(timed && mine && room && room.deadline===Number((1n<<64n)-1n));
   const isLive = Boolean(roomId && target);
   const timedOut = Boolean(room && (timed&&mine?now>=room.deadline:now>room.deadline));
-  const runner = useQuickRunner(ranked||tournament||quick==="lending"||quick==="market"||quick==="cities"||quick==="world"||quick==="protected"||quick==="infrastructure"||quick==="bundles"||quick==="districts"||quick==="classes"||quick==="development"||quick==="session"||quick==="private-session"?null:roomId,address,room?.phase,quickMode);
+  const runner = useQuickRunner(ranked||tournament||quick==="lending"||quick==="market"||quick==="cities"||quick==="world"||quick==="protected"||quick==="infrastructure"||quick==="bundles"||quick==="districts"||quick==="classes"||quick==="development"||quick==="session"||quick==="private-session"||quick==="lifetime-session"?null:roomId,address,room?.phase,quickMode);
   const botAt = (index: number) => runner.team.find(bot=>bot.address.toLowerCase()===room?.players[index]?.toLowerCase());
   const ownerLabel = (index: number) => index === seat ? "You" : botAt(index)?.name??`Player ${index+1}`;
   const url = (route: string) => roomId?`/app/${route}?${roomQuery(roomId,quick)}`:`/app/${route}`;
@@ -190,13 +195,14 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
     await writeAt(target,action,...args);
   },"Transaction confirmed.");
   const openHandle = (handle: string, label: string, offer?:bigint) => perform(label,async()=>{
+    if (approvalEnded) throw new Error("This match has ended.");
     const value = await reveal(handle,address,target,roomId?{room:roomId,seat:seat+1,offer}:undefined);
     setOpened(previous=>({...previous,[priceKey(handle)]:value}));
   });
   function go(value: string) {
     const id = readRoom(value.trim());
     if (!id) {setError("Enter a valid room number.");return;}
-    setError(""); setRoom(null); router.push(`/app/lobby?${roomQuery(id,quick==="market"||quick==="lending"||quick==="cities"||quick==="world"||quick==="protected"||quick==="infrastructure"||quick==="bundles"||quick==="districts"||quick==="classes"||quick==="development"||quick==="session"||quick==="private-session"?quick:"")}`);
+    setError(""); setRoom(null); router.push(`/app/lobby?${roomQuery(id,quick==="market"||quick==="lending"||quick==="cities"||quick==="world"||quick==="protected"||quick==="infrastructure"||quick==="bundles"||quick==="districts"||quick==="classes"||quick==="development"||quick==="session"||quick==="private-session"||quick==="lifetime-session"?quick:"")}`);
   }
   async function create() {
     await perform("Creating room",async()=>{
@@ -257,7 +263,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
     <section className="card panel"><h2>{room.seats} of {capacity} players</h2>
       <p>{readyToPlay ? "The match is ready. Take your seat or watch the board." : runner.known ? "Three managed bots are joining your room." : "Share the invite link with your rivals. Each player needs a different Sepolia wallet."}</p>
       <div className="player-row">{room.players.slice(0,capacity).map((p,i)=><div className="player-card card" key={i}><span className="avatar" style={{background:COLORS[i]}}>{i+1}</span><div><strong>{i<room.seats ? ownerLabel(i) : "Open seat"}</strong><small>{i<room.seats ? botAt(i)?.style??shortAddress(p) : "Open seat"}</small></div></div>)}</div>
-      {privateMatch && seat>=0 && approvedMatch!==approvalKey && room.phase!==phases.COMPLETE && <p>Approve once to play and reveal your private cash, loan balance, and trade prices. You can return to this match in this browser for up to two hours.</p>}
+      {privateMatch && seat>=0 && approvedMatch!==approvalKey && room.phase!==phases.COMPLETE && <p>Approve once to play and reveal your private cash, loan balance, and trade prices. {lifetime?"You can return in this browser until the match ends.":"You can return to this match in this browser for up to two hours."}</p>}
       <div className="actions">
         {privateMatch && seat>=0 && approvedMatch!==approvalKey && room.phase!==phases.COMPLETE &&
           <button className="button primary" disabled={Boolean(busy)} onClick={()=>void perform("Approving moves and private reveals",async()=>{
@@ -284,7 +290,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const bank = <section className="card panel vault-mini"><div className="eyeline"><Landmark size={17}/> Private Vault</div>
     <strong>{clearBalance!==undefined ? cash(clearBalance) : "••••••"}</strong>
     <p>{seat>=0 ? privateMatch ? "Your match approval covers private balance reveals." : "Authorize this wallet to view your current match balance." : "Connect the wallet for your seat to open your vault."}</p>
-    {!address ? connectButton : balanceHandle && <button className="button soft" disabled={!available} onClick={()=>{
+    {!address ? connectButton : balanceHandle && !approvalEnded && <button className="button soft" disabled={!available} onClick={()=>{
       if (clearBalance!==undefined) setMaskCash(true);
       else if (opened[priceKey(balanceHandle)]!==undefined) setMaskCash(false);
       else { setMaskCash(false); void openHandle(balanceHandle,"Opening vault"); }
@@ -299,7 +305,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const vaultLoans = lending ? <LoanPanel key={`${roomId}/${address}`} room={room} seat={seat}
     canTransact={available&&!room.job&&mine&&!timedOut&&!room.bankrupt[seat]&&room.phase>=phases.ROLL&&room.phase<=phases.MANAGE}
     canReveal={available} clearDebt={room.loan?opened[priceKey(room.loan.handle)]:undefined}
-    onReveal={()=>{if(room.loan) void openHandle(room.loan.handle,"Opening loan balance");}}
+    onReveal={()=>{if(room.loan && !approvalEnded) void openHandle(room.loan.handle,"Opening loan balance");}}
     onBorrow={(tile,amount)=>void requestLoan(amount,tile)} onRepay={amount=>void requestLoan(amount)}/>
     : (LENDING_CONTRACT||MARKET_CONTRACT) ? <LendingEntry/>:null;
   const submitProtection = (tile:number,action:ProtectionAction) => perform(
@@ -340,7 +346,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
         {canSettle && <button className="button primary" disabled={!available} onClick={()=>send("Releasing bid escrow","releaseBid",roomId)}>Release Escrow · {room.auction.refunds}/4</button>}</>}
     </section>;
   const offeredAssets = tiles.filter(t=>seat>=0 && room.owners[t.id]===seat && t.id!==room.loan?.tile);
-  const trade = room.bundles ? <BundleDealRoom room={room} seat={seat} now={now} available={available}
+  const trade = room.bundles ? <BundleDealRoom room={room} seat={seat} now={now} available={available&&!approvalEnded}
     canManage={canPlay&&room.phase===phases.MANAGE} offset={offset} page={setOffset} label={ownerLabel}
     priceOf={handle=>opened[priceKey(handle)]} reveal={(handle,offer)=>void openHandle(handle,"Revealing the total price",offer)}
     submit={(bundle,recipient,previous,total,done)=>void perform(previous?"Encrypting counteroffer":"Encrypting private bundle",async()=>{

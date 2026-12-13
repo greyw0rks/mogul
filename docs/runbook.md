@@ -231,3 +231,11 @@ Set `NEXT_PUBLIC_MOGUL_PRIVATE_SESSION_ADDRESS` for the static build and `MOGUL_
 In the private session edition, players confirm the Sepolia entry transaction and sign one `PrivateMatchSession` approval. That approval lets the browser key sign moves and request sponsored access to the seated player's current cash or loan balance and the price of a trade in that room where the player is the buyer or seller. The relay matches the ciphertext handle to the room and seat or offer, and only grants access to the approved browser key. The browser signs Zama's decryption request and opens the result locally. The server receives the signed action and ciphertext handle. It never receives the browser's private key or the amount.
 
 The approval expires after two hours. Previously granted handles can still be decrypted by the same key. Access to new handles requires a valid approval. MOGUL stores the approval and its match key in encrypted IndexedDB storage in the current browser profile. Closing a tab or browser preserves the approval until it expires. Clearing site data, using a new profile, or blocking storage can require approval again. An active approval from the older tab-only build is migrated when the updated match page opens while that tab's data is still available. Legacy rooms keep their original reveal authorization.
+
+### Approvals that last until the match ends
+
+For new Quick Play and Living World rooms, configure `NEXT_PUBLIC_MOGUL_LIFETIME_SESSION_ADDRESS` on the frontend and `MOGUL_QUICK_LIFETIME_SESSION_CONTRACT` for the sponsor and bot worker. Leave the previous deployment addresses configured for room links and verified profile history.
+
+The player's `ApproveUntilMatchEnds` signature authorizes one browser key and one room. The relay requires the player to be seated and checks the room phase on each use. Actions retain their own short signature deadline and nonce. The browser keeps the approval across restarts and clears the saved key when it confirms that the match ended. The relay stops accepting the approval at completion. Ciphertexts already shared with a browser key remain readable with that key if it was retained.
+
+The two-hour approval remains available for rooms on the earlier relay. Players can start a new room to use the match-length approval.
