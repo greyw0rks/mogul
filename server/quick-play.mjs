@@ -8,6 +8,9 @@ import marketAbi from "../lib/market.abi.json" with { type: "json" };
 import bundleAbi from "../lib/bundle.abi.json" with { type: "json" };
 import matchRelayAbi from "../lib/match-relay.abi.json" with { type: "json" };
 import developmentAbi from "../lib/development.abi.json" with { type: "json" };
+import rankedAbi from "../lib/ranked.abi.json" with { type: "json" };
+import tournamentAbi from "../lib/tournament.abi.json" with { type: "json" };
+import { competitiveTurnAction, scanRoomPage } from "./competitive-clock.mjs";
 import profiles from "../lib/bot-strategies.json" with { type: "json" };
 
 const legacyAddress = "0xFb4eE5Af42D03A8c419c34C1bBc72f5e6AA53A13";
@@ -27,6 +30,7 @@ const price = tile => blocked.has(tile) ? 0 : 300 + 55 * tile;
 const limit = 3_000_000n;
 let relayer;
 let roster;
+let sponsor;
 
 class QuickError extends Error {
   constructor(status,message) {
@@ -49,6 +53,11 @@ function bots() {
     throw new QuickError(503,"Bot signers are unavailable.");
   }
 }
+function competitiveSponsor() {
+  if (!process.env.MOGUL_MATCH_SPONSOR_KEY) throw new QuickError(503,"The competitive sponsor is unavailable.");
+  sponsor ??= {name:"MOGUL's competitive sponsor",wallet:new Wallet(process.env.MOGUL_MATCH_SPONSOR_KEY,provider)};
+  return sponsor;
+}
 function getRelayer() {
   relayer ??= createInstance({...SepoliaConfig,network:rpc}).catch(error=>{
     relayer=undefined;
@@ -61,9 +70,9 @@ function viewBots(team) {
 }
 
 function service(address,queued,timed=false,lending=false,market=false,cities=false,world=false,protection=false,infrastructure=false,bundles=false,districtBonuses=false,propertyClasses=false,developmentPaths=false,sessionKeys=false) {
-  const tournament=address===process.env.MOGUL_TOURNAMENT_ENTRY_CONTRACT;
-  const competitive=tournament||address===process.env.MOGUL_RANKED_ENTRY_CONTRACT;
-  const game=new Contract(address,competitive?[...abi,...developmentAbi]:developmentPaths?[...abi,...marketAbi,...cityAbi,...bundleAbi,...developmentAbi]:bundles?[...abi,...marketAbi,...cityAbi,...bundleAbi]:cities?[...abi,...marketAbi,...cityAbi]:market?[...abi,...marketAbi]:abi,provider);
+  const tournament=address.toLowerCase()===process.env.MOGUL_TOURNAMENT_ENTRY_CONTRACT?.toLowerCase();
+  const competitive=tournament||address.toLowerCase()===process.env.MOGUL_RANKED_ENTRY_CONTRACT?.toLowerCase();
+  const game=new Contract(address,competitive?[...abi,...developmentAbi,...(tournament?tournamentAbi:rankedAbi)]:developmentPaths?[...abi,...marketAbi,...cityAbi,...bundleAbi,...developmentAbi]:bundles?[...abi,...marketAbi,...cityAbi,...bundleAbi]:cities?[...abi,...marketAbi,...cityAbi]:market?[...abi,...marketAbi]:abi,provider);
   const locks=new Set();
   const registered=address===process.env.MOGUL_QUICK_ENTRY_SESSION_CONTRACT;
   const lifetime=registered||address===process.env.MOGUL_QUICK_LIFETIME_SESSION_CONTRACT;
@@ -239,9 +248,9 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
     return {state:"auction",message:`${bot.name} is placing a sealed bid.`,transactions:hash?[hash]:[]};
   }
 
-  async function settleProof(room,job,team) {
+  async function settleProof(room,job,signer) {
     const proof=await (await getRelayer()).publicDecrypt([job.handle]);
-    const hash=await broadcast(team[0],"resolve",[room,proof.abiEncodedClearValues,proof.decryptionProof]);
+    const hash=await broadcast(signer,"resolve",[room,proof.abiEncodedClearValues,proof.decryptionProof]);
     return {state:"proof",message:"Verifying the Zama result on Sepolia.",transactions:hash?[hash]:[]};
   }
 
@@ -266,7 +275,7 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
       return {state:"joining",message:"Confirming the three bot seats on Sepolia.",transactions:receipts.filter(Boolean)};
     }
     const job=await game.pendingJob(room);
-    if (job.kind!==0n) return settleProof(room,job,team);
+    if (job.kind!==0n) return settleProof(room,job,team[0]);
     if (view.phase===5n) {
       const hash=await broadcast(team[0],"scoreNext",[room]);
       return {state:"scoring",message:"Scoring the match on Sepolia.",transactions:hash?[hash]:[]};
@@ -307,9 +316,51 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
     }
     return {room:String(room),host,trigger,turn,contract:address,watchUntil:now+300,stopAt:now+2700};
   }
+  async function competitiveRoom(room, blockTag) {
+    const at={blockTag};
+    const member=tournament?(await game.tournamentRooms(room,at)).bracket!==0n:await game.rankedMatches(room,at);
+    return member ? game.viewMatch(room,at) : null;
+  }
+
+  async function scanCompetitiveRooms(cursor, schedule) {
+    const head=await provider.getBlock("latest");
+    if (!head) throw new Error("Sepolia head unavailable.");
+    const blockTag=head.number-2;
+    const last=await game.matchCount({blockTag});
+    if (last+1n<cursor) return 1n;
+    return scanRoomPage(cursor,last,async room=>{
+      const view=await competitiveRoom(room,blockTag);
+      if (!view || view.phase===6n) return null;
+      const pending=await game.pendingJob(room,{blockTag});
+      return {view,proofPending:pending.kind!==0n};
+    },schedule);
+  }
+
+  async function runCompetitiveTurn(job) {
+    const room=BigInt(job.room);
+    const head=await provider.getBlock("latest");
+    if (!head) throw new Error("Sepolia head unavailable.");
+    const at={blockTag:head.number};
+    const view=await competitiveRoom(room,at.blockTag);
+    if (!view || view.phase===6n || view.turns!==BigInt(job.turn)) return "done";
+    const [pending,auction]=await Promise.all([
+      game.pendingJob(room,at),view.phase===4n?game.viewAuction(room,at):null
+    ]);
+    const method=competitiveTurnAction(view,pending,auction,head.timestamp);
+    if (!method) return job.deadline===String(view.deadline) ? "wait" : "done";
+
+    const signer=competitiveSponsor();
+    if (view.players.includes(signer.wallet.address)) throw new QuickError(503,"The competitive sponsor must be separate from the players.");
+    const hash=method==="resolve"
+      ? (await settleProof(room,pending,signer)).transactions[0]
+      : await broadcast(signer,method,[room]);
+    if (hash) console.info("Competitive worker submitted",job.mode,job.room,job.turn,method,hash);
+    // Confirm the new on-chain state before attempting another action.
+    return "wait";
+  }
+
   async function runJob(job) {
     const room=BigInt(job.room);
-    const team=bots();
     if (job.trigger==="public-proof") {
       const receipt=await provider.getTransactionReceipt(job.transaction);
       if(!receipt) return "wait";
@@ -320,12 +371,14 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
       if (competitive) {
         const view=await game.viewMatch(room,{blockTag:head.number});
         if (view.phase===6n) return "done";
+        const signer=competitiveSponsor();
+        if (view.players.includes(signer.wallet.address)) return "done";
         if (pending.kind!==0n) {
-          await settleProof(room,pending,team);
+          await settleProof(room,pending,signer);
           return "wait";
         }
         if (view.phase===5n) {
-          await broadcast(team[0],"scoreNext",[room]);
+          await broadcast(signer,"scoreNext",[room]);
           return "wait";
         }
         return "done";
@@ -336,9 +389,10 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
       if(event.args.gameId!==room) return "done";
       const landingPayment=registered && event.args.kind===1n && pending.kind===3n;
       if(pending.kind===0n || (pending.handle!==event.args.handle&&!landingPayment)) return "done";
-      await settleProof(room,pending,team);
+      await settleProof(room,pending,bots()[0]);
       return "wait";
     }
+    const team=bots();
     if (job.trigger==="timeout" && job.transaction) {
       const receipt=await provider.getTransactionReceipt(job.transaction);
       if (!receipt) return "wait";
@@ -362,7 +416,7 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
         // This job is scheduled before the turn starts. It can settle a proof even
         // when the separate action handoff was lost or the player closed the tab.
         if (pending.kind!==0n) {
-          await settleProof(room,pending,team);
+          await settleProof(room,pending,team[0]);
           return "continue";
         }
         const head=await provider.getBlock("latest");
@@ -389,7 +443,7 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
     const result=await advance(room,job.host,team);
     return result.state==="human" || result.state==="complete" ? "done" : "continue";
   }
-  return {availableBots,quickStep,prepareJob,runJob};
+  return {availableBots,quickStep,prepareJob,runJob,scanCompetitiveRooms,runCompetitiveTurn};
 }
 
 const legacy=service(legacyAddress,false);
@@ -434,3 +488,6 @@ export function runJob(job) {
   return game.runJob(job);
 }
 export { QuickError };
+
+
+export const competitiveGames=Object.fromEntries(Object.entries({ranked:rankedEntry,tournament:tournamentEntry}).filter(([,entry])=>entry));

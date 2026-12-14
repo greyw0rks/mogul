@@ -412,7 +412,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
     ? <p className="alert" role="status"><span className="spinner"/> {room.job===1?"Rolling dice…":"Confirming your move…"}</p>
     : room.job!==0 && <section className="card panel proof" aria-label="Pending game proof">
     <div><strong>{automaticProof?(room.job===1?"Dice result delayed":"Confirmation delayed"):`${jobs[room.job]} verification`}</strong><small>{manualRecovery
-      ? `${ordinaryTurn&&timedOut?"The turn expired. Settle this public proof before advancing.":"The room is waiting for a public Zama proof."} ${sponsoredRoom?"MOGUL sponsors the retry for seated players.":"Any funded Sepolia wallet can verify it."}`
+      ? `${ordinaryTurn&&timedOut?"The turn expired. The pending proof must settle before play advances.":"The room is waiting for a public Zama proof."} ${sponsoredRoom?"MOGUL sponsors the retry for seated players.":"Any funded Sepolia wallet can verify it."}`
       : automaticProof?"MOGUL is still checking the result. You can retry the confirmation.":"The Zama relayer returns a public proof for the permitted game result."}</small></div>
     {canSettle ? <button className="button primary" disabled={!available} onClick={()=>{
       if(!manualRecovery) return perform("Finding and submitting proof",()=>verifyRoom(roomId,room.jobHandle,target),"Game result verified.");
@@ -430,8 +430,8 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
     </section>}
     {ordinaryTurn && !room.job && <section className="card panel room-recovery" aria-label="Turn status">
       <div><strong>{expiredTurn?"Turn expired":mine?"Your turn":`Waiting for ${ownerLabel(room.turn)}`}</strong>
-        <small>{expiredTurn?(sponsoredRoom?"Any seated player can use a sponsored action to pass this turn.":"Any funded Sepolia wallet can pass this turn and keep the match moving.")
-          :`${Math.max(0,room.deadline-now)}s left. If the active player leaves, the turn can be passed after the deadline.`}</small>
+        <small>{expiredTurn?(competitive?"MOGUL is passing this turn on Sepolia.":sponsoredRoom?"Any seated player can use a sponsored action to pass this turn.":"Any funded Sepolia wallet can pass this turn and keep the match moving.")
+          :competitive?`${Math.max(0,room.deadline-now)}s left. MOGUL passes at expiry, even with every tab closed.`:`${Math.max(0,room.deadline-now)}s left. If the active player leaves, the turn can be passed after the deadline.`}</small>
       </div>{expiredTurn&&canSettle&&<button className="button primary" disabled={!available} onClick={advanceExpired}>Advance Expired Turn</button>}
     </section>}
     {auction && !room.job && (timedOut || room.auction.resolved) && section!=="auctions" && <section className="card panel room-recovery">
