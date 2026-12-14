@@ -245,3 +245,11 @@ The two-hour approval remains available for rooms on the earlier relay. Players 
 For new rooms, set `NEXT_PUBLIC_MOGUL_ENTRY_SESSION_ADDRESS` in the static build and `MOGUL_QUICK_ENTRY_SESSION_CONTRACT` for the relayer and bot worker. The wallet calls `enterCity` or `joinRoom` on the match relay, which seats the wallet on the board and registers its browser key in one transaction. The browser saves the key before asking for confirmation so it can recover if the tab closes. Subsequent moves and reveals use the registered key, without a separate wallet signature. The relay stops accepting the key at match completion.
 
 In new Quick Play rooms, Roll Dice below the board starts the two-minute clock and requests encrypted dice randomness in the same sponsored transaction. The sponsor attaches the transaction to the timeout worker, which verifies the activation receipt and settles Zama proofs even after the tab closes. The board shows a pending roll until Sepolia confirms the result. Practice also starts a two-minute turn when the player rolls.
+
+### Ranked and tournament entry on Sepolia
+
+Configure the new ranked and tournament game addresses separately from their earlier deployments. Use `NEXT_PUBLIC_MOGUL_RANKED_ENTRY_ADDRESS` and `NEXT_PUBLIC_MOGUL_TOURNAMENT_ENTRY_ADDRESS` on the frontend and `MOGUL_RANKED_ENTRY_CONTRACT` and `MOGUL_TOURNAMENT_ENTRY_CONTRACT` on the sponsor and proof worker. Configure each game with its own MatchRelay using zero addresses for the unused bundle and property ledgers.
+
+Queue entry or tournament signup registers a browser key. Ranked seating attaches it to that room. Tournament seating attaches the same key to the entrant’s semifinal and, when they qualify, to the final. The signed actions remain scoped to the active room. The same key can withdraw an open sign-up or leave the queue without another wallet confirmation.
+
+Competitive turns start automatically and use a fixed two-minute deadline, including any auction within the turn. Seated players can pass an expired turn from the board. The queue worker handles Zama proofs, including landing payments, and runs scoring through verified results and tournament advancement. The leaderboard combines results from both ranked deployments, and earlier brackets keep their existing links.

@@ -10,7 +10,8 @@ async function main() {
     process.env.NEXT_PUBLIC_MOGUL_MARKET_ADDRESS
   ].filter(Boolean);
   if (!["Mogul","RankedMogul","TournamentMogul","LendingMogul","MarketMogul","CityMogul","WorldMogul","ProtectedMogul","InfrastructureMogul","TradeMogul","DistrictMogul","ClassMogul","DevelopmentMogul","MogulSocial"].includes(contract)) throw new Error("Choose Mogul, RankedMogul, TournamentMogul, LendingMogul, MarketMogul, CityMogul, WorldMogul, ProtectedMogul, InfrastructureMogul, TradeMogul, DistrictMogul, ClassMogul, DevelopmentMogul or MogulSocial.");
-  const relay=contract==="DevelopmentMogul"?await ethers.deployContract("MatchRelay"):null;
+  const competitive=["RankedMogul","TournamentMogul"].includes(contract);
+  const relay=contract==="DevelopmentMogul"||competitive?await ethers.deployContract("MatchRelay"):null;
   if (relay) await relay.waitForDeployment();
   const args = relay ? [await relay.getAddress()] : contract==="MogulSocial" ? [process.env.NEXT_PUBLIC_MOGUL_ADDRESS || ethers.ZeroAddress,games] : [];
   const game = await ethers.deployContract(contract,args);
@@ -23,6 +24,7 @@ async function main() {
     await (await game.configureBundleLedger(bundleLedger)).wait();
     if(relay) await (await relay.configure(await game.getAddress(),bundleLedger,await game.protectionLedger())).wait();
   }
+  if(competitive) await (await relay.configure(await game.getAddress(),ethers.ZeroAddress,ethers.ZeroAddress)).wait();
   console.log(JSON.stringify({
     network: network.name,
     contract,

@@ -21,7 +21,7 @@ import { CityMusic, HumanTurn, LiveCityNews, TimedHumanTurn, TurnCountdown, Turn
 import { QuickPlayStatus, useQuickRunner } from "./QuickPlay";
 import { MatchTitle, PropertyPanel } from "./Practice";
 import { cash, COLORS, getCity, upgradeCost } from "../lib/board";
-import { LENDING_CONTRACT, MARKET_CONTRACT, SOCIAL_CONTRACT, cityMode, privateSessionMode, lifetimeSessionMode, entrySessionMode, sessionMode, authorizeMatchSession, matchSessionActive, forgetFinishedMatchSession, worldMode, marketMode, managedMode, timedQuickMode, roomContract, roomQuery, type RoomMode, chainContract, connectWallet, readWallet, advanceOrdinaryTurn, recoverRoomProof, rememberRoom, describe, fetchRoom, readRoom, reveal, seal, shortAddress, verifyRoom, wallet, writeAt, writeProtectionAt, fundDistrictAt, closeBundleAt, type Room, type WalletStatus } from "../lib/chain";
+import { LENDING_CONTRACT, MARKET_CONTRACT, SOCIAL_CONTRACT, cityMode, rankedRoomMode, tournamentRoomMode, competitiveEntryMode, privateSessionMode, lifetimeSessionMode, entrySessionMode, sessionMode, authorizeMatchSession, matchSessionActive, forgetFinishedMatchSession, worldMode, marketMode, managedMode, timedQuickMode, roomContract, roomQuery, type RoomMode, chainContract, connectWallet, readWallet, advanceOrdinaryTurn, recoverRoomProof, rememberRoom, describe, fetchRoom, readRoom, reveal, seal, shortAddress, verifyRoom, wallet, writeAt, writeProtectionAt, fundDistrictAt, closeBundleAt, type Room, type WalletStatus } from "../lib/chain";
 
 const phases = { LOBBY:0, ROLL:1, BUY:2, MANAGE:3, AUCTION:4, SCORING:5, COMPLETE:6 };
 const jobs = ["", "Dice roll", "Property purchase", "Rent or city dues", "Development", "Auction winner", "Trade settlement", "Match winner", "Loan request", "Loan repayment", "Property payment"];
@@ -98,10 +98,11 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const clearBalance = balanceHandle && !maskCash ? opened[priceKey(balanceHandle)] : undefined;
   const mine = room?.turn===seat;
   const target = roomContract(quick);
-  const privateMatch = privateSessionMode(quick);
+  const competitive=competitiveEntryMode(quick);
+  const privateMatch = privateSessionMode(quick)||competitive;
   const entryMatch = entrySessionMode(quick);
-  const needsApproval = privateMatch && !entryMatch;
-  const lifetime = lifetimeSessionMode(quick);
+  const needsApproval = privateMatch && !entryMatch && !competitive;
+  const lifetime = lifetimeSessionMode(quick)||competitive;
   const approvalEnded = lifetime && room?.phase===phases.COMPLETE;
   const [approvedMatch,setApprovedMatch]=useState("");
   const approvalKey=roomId&&address?`${target}/${roomId}/${address}`:"";
@@ -116,8 +117,8 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   useEffect(()=>{
     if (approvalEnded && roomId && address) void forgetFinishedMatchSession(target,address,roomId).catch(()=>{});
   },[approvalEnded,target,address,roomId]);
-  const ranked = quick==="ranked";
-  const tournament = quick==="tournament";
+  const ranked = rankedRoomMode(quick);
+  const tournament = tournamentRoomMode(quick);
   const quickMode = managedMode(quick);
   const market=marketMode(quick);
   const lending = market || quick==="3" || quick==="lending";
@@ -253,7 +254,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const city=room.city;
   const {name:cityName,tiles,districts}=getCity(city,room?.classed);
   const roomLabel=`${tournament?"Tournament · Sepolia":ranked?"Ranked · Sepolia":worldMode(quick)?"Living World · Sepolia":market?"Dynamic Economy · Sepolia":lending?"City Lending · Sepolia":"Sepolia"} · Room #${roomId}`;
-  const bracketUrl=`/app/tournaments?bracket=${room.tournamentId}`;
+  const bracketUrl=`/app/tournaments?bracket=${room.tournamentId}${competitive?"&entry=1":""}`;
   const capacity=tournament&&room.seats===2&&room.phase!==phases.LOBBY?2:4;
   const readyToPlay=room.seats===capacity;
 
@@ -283,7 +284,8 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const id = selected ?? startTile ?? room.positions[room.turn];
   const landed = tiles[room.positions[room.turn]];
   const available = !busy && !readError;
-  const canSettle=Boolean(address&&(seat>=0||!room.rentDevelopments));
+  const sponsoredRoom=Boolean(room.rentDevelopments)||competitive;
+  const canSettle=Boolean(address&&(seat>=0||!sponsoredRoom));
   const canPlay = available && !room.job && mine && !held && !timedOut && !room.bankrupt[seat];
   const startClock = () => perform(entryMatch?"Rolling dice":"Starting your turn",async()=>{
     if (entryMatch) {
@@ -387,7 +389,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
           <small>{taker?`From ${ownerLabel(d.seller)}`:`To ${ownerLabel(d.buyer)}`}</small>
           <p>{quote!==undefined ? cash(quote) : "Asking price sealed"}</p>
           <div className="actions">
-            {quote===undefined && <button className="button soft" disabled={!available} onClick={()=>openHandle(d.handle,"Revealing offer price")}>View Price</button>}
+            {quote===undefined && <button className="button soft" disabled={!available||approvalEnded} onClick={()=>openHandle(d.handle,"Revealing offer price",d.id)}>View Price</button>}
             {d.state===1 && !expired && !complete && <>
               {taker && quote!==undefined && current && !room.job && !timedOut && room.phase===phases.MANAGE && <button className="button primary" disabled={!available} onClick={()=>send("Accepting offer","accept",d.id)}>Accept</button>}
               <button className="button secondary" disabled={!available} onClick={()=>send("Closing offer","closeDeal",d.id)}>{taker?"Reject":"Cancel"}</button>
@@ -404,13 +406,13 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const ordinaryTurn = manualRecovery && room.phase>=phases.ROLL && room.phase<=phases.MANAGE;
   const expiredTurn = ordinaryTurn && timedOut && !room.job;
   const advanceExpired = () => perform("Checking the Sepolia deadline",()=>advanceOrdinaryTurn(roomId,room.turns,room.deadline,target),"Expired turn advanced.");
-  const automaticProof=Boolean(room.rentDevelopments);
+  const automaticProof=sponsoredRoom;
   const showProofRecovery=!automaticProof||room.jobHandle===slowProof||Boolean(error);
   const proof = room.job!==0 && automaticProof && !showProofRecovery
     ? <p className="alert" role="status"><span className="spinner"/> {room.job===1?"Rolling dice…":"Confirming your move…"}</p>
     : room.job!==0 && <section className="card panel proof" aria-label="Pending game proof">
     <div><strong>{automaticProof?(room.job===1?"Dice result delayed":"Confirmation delayed"):`${jobs[room.job]} verification`}</strong><small>{manualRecovery
-      ? `${ordinaryTurn&&timedOut?"The turn expired. Settle this public proof before advancing.":"The room is waiting for a public Zama proof."} ${room.rentDevelopments?"Any seated player can verify with a free signature.":"Any funded Sepolia wallet can verify it."}`
+      ? `${ordinaryTurn&&timedOut?"The turn expired. Settle this public proof before advancing.":"The room is waiting for a public Zama proof."} ${sponsoredRoom?"MOGUL sponsors the retry for seated players.":"Any funded Sepolia wallet can verify it."}`
       : automaticProof?"MOGUL is still checking the result. You can retry the confirmation.":"The Zama relayer returns a public proof for the permitted game result."}</small></div>
     {canSettle ? <button className="button primary" disabled={!available} onClick={()=>{
       if(!manualRecovery) return perform("Finding and submitting proof",()=>verifyRoom(roomId,room.jobHandle,target),"Game result verified.");
@@ -428,13 +430,13 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
     </section>}
     {ordinaryTurn && !room.job && <section className="card panel room-recovery" aria-label="Turn status">
       <div><strong>{expiredTurn?"Turn expired":mine?"Your turn":`Waiting for ${ownerLabel(room.turn)}`}</strong>
-        <small>{expiredTurn?(room.rentDevelopments?"Any seated player can use a sponsored action to pass this turn.":"Any funded Sepolia wallet can pass this turn and keep the match moving.")
+        <small>{expiredTurn?(sponsoredRoom?"Any seated player can use a sponsored action to pass this turn.":"Any funded Sepolia wallet can pass this turn and keep the match moving.")
           :`${Math.max(0,room.deadline-now)}s left. If the active player leaves, the turn can be passed after the deadline.`}</small>
       </div>{expiredTurn&&canSettle&&<button className="button primary" disabled={!available} onClick={advanceExpired}>Advance Expired Turn</button>}
     </section>}
     {auction && !room.job && (timedOut || room.auction.resolved) && section!=="auctions" && <section className="card panel room-recovery">
       <div><strong>{room.auction.resolved?"Auction escrow needs releasing":"Bidding closed"}</strong>
-        <small>{room.rentDevelopments?"A seated player can finish the auction with a sponsored action.":"Any funded Sepolia wallet can finish this auction and resume play."}</small></div>
+        <small>{sponsoredRoom?"A seated player can finish the auction with a sponsored action.":"Any funded Sepolia wallet can finish this auction and resume play."}</small></div>
       <Link className="button secondary" href={url("auctions")}>Open Auction</Link>
     </section>}
   </>;
@@ -445,7 +447,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const turnClock=<TimedHumanTurn held={held} seconds={seconds} duration={turnDuration} busy={!available||room.job!==0} onStart={entryMatch?undefined:startClock}/>;
   const showQuickClock=timed&&seat===0&&mine&&!room.bankrupt[seat]&&room.phase>=phases.ROLL&&room.phase<=phases.AUCTION;
   const showOrdinaryClock=ordinaryTurn&&mine&&!room.bankrupt[seat];
-  const ordinarySeconds=Math.max(0,Math.min(180,room.deadline-now));
+  const ordinarySeconds=Math.max(0,Math.min(competitive?120:180,room.deadline-now));
   const firstTurnTip=held
     ?entryMatch?"Roll Dice starts your two-minute turn. Choose what to do when you land.":"Confirm Play Turn to start your 60 seconds. Then roll the dice and choose what to do when you land."
     :timedOut
@@ -493,7 +495,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
     {!complete&&<QuickPlayStatus runner={runner}/>}{proof}{recovery}
     {showQuickClock&&held&&(!entryMatch||section==="match")&&turnClock}
     {showQuickClock&&!held&&!firstTurn&&<div className="match-turn-clock">{turnClock}</div>}
-    {showOrdinaryClock&&<div className="match-turn-clock"><TurnCountdown seconds={ordinarySeconds} expired="Turn expired"/></div>}
+    {showOrdinaryClock&&<div className="match-turn-clock"><TurnCountdown seconds={ordinarySeconds} expired="Turn expired" label={competitive?"Two-minute turn countdown":undefined}/></div>}
     {showOrdinaryClock&&!timedOut&&<TurnReadyNotice key={room.turns}/>}
     {section==="match"&&quick==="1"&&<HumanTurn ready={mine&&!room.bankrupt[seat]&&room.phase>=phases.ROLL&&room.phase<=phases.MANAGE} turn={room.turns} busy={Boolean(busy)}/>}
     {section==="protection" ? <div className="screen-grid">{protectionPanel}<LiveCityNews room={room} label={ownerLabel} living/></div> : section==="economy" ? <><LiveCityNews room={room} label={ownerLabel} living={cityMode(quick)}/>{districtProjects}<MarketOverview city={city} classed={room.classed} rentBonuses={room.rentBonuses} rentDevelopments={room.rentDevelopments} market={room.market} forecasts={room.world} upgrades={room.upgrades} levels={room.levels}

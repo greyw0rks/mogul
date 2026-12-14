@@ -16,7 +16,7 @@ import { Community } from "./Social";
 import { Profile } from "./Profile";
 import { Practice } from "./Practice";
 import { cash, TILES } from "../lib/board";
-import { ACTIVE_ROOM_KEY, ACTIVE_ROOM_MODE_KEY, CITY_CONTRACT, WORLD_CONTRACT, PROTECTED_CONTRACT, INFRASTRUCTURE_CONTRACT, TRADE_CONTRACT, DISTRICT_CONTRACT, CLASS_CONTRACT, DEVELOPMENT_CONTRACT, SESSION_CONTRACT, PRIVATE_SESSION_CONTRACT, LIFETIME_SESSION_CONTRACT, ENTRY_SESSION_CONTRACT, CONTRACT, LENDING_CONTRACT, MARKET_CONTRACT, marketMode, queryRoomMode, readRoomMode, readRoom, roomQuery, type RoomMode } from "../lib/chain";
+import { ACTIVE_ROOM_KEY, ACTIVE_ROOM_MODE_KEY, CITY_CONTRACT, WORLD_CONTRACT, PROTECTED_CONTRACT, INFRASTRUCTURE_CONTRACT, TRADE_CONTRACT, DISTRICT_CONTRACT, CLASS_CONTRACT, DEVELOPMENT_CONTRACT, SESSION_CONTRACT, PRIVATE_SESSION_CONTRACT, LIFETIME_SESSION_CONTRACT, ENTRY_SESSION_CONTRACT, TOURNAMENT_ENTRY_CONTRACT, CONTRACT, LENDING_CONTRACT, MARKET_CONTRACT, marketMode, queryRoomMode, readRoomMode, readRoom, roomQuery, type RoomMode } from "../lib/chain";
 import { readPractice, type Match } from "../lib/practice";
 
 const destinations = [
@@ -160,6 +160,7 @@ export function Launcher({section}: {section:string}) {
   const [requestedFriend,setRequestedFriend]=useState<string|null>(null);
   const [requestedProfile,setRequestedProfile]=useState<string|null>(null);
   const [bracket,setBracket]=useState<bigint|null>(null);
+  const [entryBracket,setEntryBracket]=useState(false);
   const [newRoomMode,setNewRoomMode]=useState<RoomMode>("");
   const [practicePortfolio,setPracticePortfolio]=useState(false);
   const [startTile,setStartTile] = useState<number | undefined>(undefined);
@@ -170,7 +171,9 @@ export function Launcher({section}: {section:string}) {
     setMatch(readPractice());
     setExplicit(queryRoom);
     setNewRoomMode(params.get("entry-session")==="1"?"entry-session":params.get("lifetime-session")==="1"?"lifetime-session":params.get("private-session")==="1"?"private-session":params.get("session")==="1"?"session":params.get("development")==="1"?"development":params.get("classes")==="1"?"classes":params.get("districts")==="1"?"districts":params.get("bundles")==="1"?"bundles":params.get("infrastructure")==="1"?"infrastructure":params.get("protected")==="1"?"protected":params.get("world")==="1"?"world":params.get("cities")==="1"?"cities":params.get("market")==="1"?"market":params.get("lending")==="1"?"lending":ENTRY_SESSION_CONTRACT?"entry-session":LIFETIME_SESSION_CONTRACT?"lifetime-session":PRIVATE_SESSION_CONTRACT?"private-session":SESSION_CONTRACT?"session":DEVELOPMENT_CONTRACT?"development":CLASS_CONTRACT?"classes":DISTRICT_CONTRACT?"districts":TRADE_CONTRACT?"bundles":CITY_CONTRACT?"cities":"");
-    setBracket(readRoom(params.get("bracket")));
+    const requestedBracket=readRoom(params.get("bracket"));
+    setBracket(requestedBracket);
+    setEntryBracket(Boolean(TOURNAMENT_ENTRY_CONTRACT)&&(params.get("entry")==="1"||(!requestedBracket&&params.get("archive")!=="1")));
     setRequestedProfile(params.get("wallet"));
     setRequestedFriend(params.get("friend"));
     setPracticePortfolio(params.get("view")==="practice");
@@ -193,7 +196,7 @@ export function Launcher({section}: {section:string}) {
   const onlineMode=section==="lobby"&&!explicit?newRoomMode:quick;
   let content;
   if (section==="home") content=<Dashboard match={match}/>;
-  else if (section==="tournaments"&&ready) content=<Tournament key={String(bracket)} requested={bracket} walletState={walletState}/>;
+  else if (section==="tournaments"&&ready) content=<Tournament key={String(bracket)+entryBracket} requested={bracket} entry={entryBracket} walletState={walletState}/>;
   else if (section==="competitive") content=<Ranked walletState={walletState}/>;
   else if (section==="play") content=<Play match={match} room={room} quick={quick} walletState={walletState}/>;
   else if (section==="privacy") content=<Privacy/>;

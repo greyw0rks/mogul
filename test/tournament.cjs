@@ -9,7 +9,7 @@ describe("Sepolia tournament bracket", function() {
     const signers=await ethers.getSigners();
     players=signers.slice(0,8);
     outsider=signers[8];
-    game=await ethers.deployContract("TournamentMogul");
+    game=await ethers.deployContract("TournamentMogul",[ethers.ZeroAddress]);
     await game.waitForDeployment();
   });
 

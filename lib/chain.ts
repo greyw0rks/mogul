@@ -30,6 +30,12 @@ const rankedBundled = process.env.NEXT_PUBLIC_MOGUL_RANKED_ADDRESS || "";
 export const RANKED_CONTRACT = isAddress(rankedBundled) && rankedBundled !== ZeroAddress ? rankedBundled : "";
 const tournamentBundled = process.env.NEXT_PUBLIC_MOGUL_TOURNAMENT_ADDRESS || "";
 export const TOURNAMENT_CONTRACT = isAddress(tournamentBundled) && tournamentBundled !== ZeroAddress ? tournamentBundled : "";
+const rankedEntryBundled = process.env.NEXT_PUBLIC_MOGUL_RANKED_ENTRY_ADDRESS || "";
+export const RANKED_ENTRY_CONTRACT = isAddress(rankedEntryBundled) && rankedEntryBundled !== ZeroAddress ? rankedEntryBundled : "";
+const tournamentEntryBundled = process.env.NEXT_PUBLIC_MOGUL_TOURNAMENT_ENTRY_ADDRESS || "";
+export const TOURNAMENT_ENTRY_CONTRACT = isAddress(tournamentEntryBundled) && tournamentEntryBundled !== ZeroAddress ? tournamentEntryBundled : "";
+export const ACTIVE_RANKED_CONTRACT = RANKED_ENTRY_CONTRACT || RANKED_CONTRACT;
+export const ACTIVE_TOURNAMENT_CONTRACT = TOURNAMENT_ENTRY_CONTRACT || TOURNAMENT_CONTRACT;
 const lendingBundled = process.env.NEXT_PUBLIC_MOGUL_LENDING_ADDRESS || "";
 export const LENDING_CONTRACT = isAddress(lendingBundled) && lendingBundled !== ZeroAddress ? lendingBundled : "";
 const marketBundled = process.env.NEXT_PUBLIC_MOGUL_MARKET_ADDRESS || "";
@@ -61,9 +67,15 @@ export const LIFETIME_SESSION_CONTRACT = isAddress(lifetimeBundled) && lifetimeB
 const entryBundled = process.env.NEXT_PUBLIC_MOGUL_ENTRY_SESSION_ADDRESS || "";
 export const ENTRY_SESSION_CONTRACT = isAddress(entryBundled) && entryBundled !== ZeroAddress ? entryBundled : "";
 const privateMatchContract = (target:string) => Boolean(target) && (target===PRIVATE_SESSION_CONTRACT || target===LIFETIME_SESSION_CONTRACT || target===ENTRY_SESSION_CONTRACT);
-const sponsoredMatch = (target:string) => target===DEVELOPMENT_CONTRACT || target===SESSION_CONTRACT || privateMatchContract(target);
+const competitiveContract = (target:string) => Boolean(target) && (target===RANKED_ENTRY_CONTRACT || target===TOURNAMENT_ENTRY_CONTRACT);
+const registeredMatchContract = (target:string) => Boolean(target) && (target===ENTRY_SESSION_CONTRACT || competitiveContract(target));
+const developmentSponsoredMatch = (target:string) => Boolean(target) && (target===DEVELOPMENT_CONTRACT || target===SESSION_CONTRACT || privateMatchContract(target));
+const sponsoredMatch = (target:string) => developmentSponsoredMatch(target) || competitiveContract(target);
 export type QuickMode = "" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "11" | "12" | "13" | "14" | "15" | "16";
-export type RoomMode = QuickMode | "ranked" | "tournament" | "lending" | "market" | "cities" | "world" | "protected" | "infrastructure" | "bundles" | "districts" | "classes" | "development" | "session" | "private-session" | "lifetime-session" | "entry-session";
+export type RoomMode = QuickMode | "ranked" | "tournament" | "ranked-entry" | "tournament-entry" | "lending" | "market" | "cities" | "world" | "protected" | "infrastructure" | "bundles" | "districts" | "classes" | "development" | "session" | "private-session" | "lifetime-session" | "entry-session";
+export const rankedRoomMode = (mode:RoomMode) => mode==="ranked" || mode==="ranked-entry";
+export const tournamentRoomMode = (mode:RoomMode) => mode==="tournament" || mode==="tournament-entry";
+export const competitiveEntryMode = (mode:RoomMode) => mode==="ranked-entry" || mode==="tournament-entry";
 export const entrySessionMode = (mode:RoomMode) => mode==="entry-session" || mode==="16";
 export const lifetimeSessionMode = (mode:RoomMode) => entrySessionMode(mode) || mode==="lifetime-session" || mode==="15";
 export const privateSessionMode = (mode:RoomMode) => lifetimeSessionMode(mode) || mode==="private-session" || mode==="14";
@@ -81,8 +93,8 @@ export const managedMode = (mode:RoomMode):QuickMode => mode==="1" || timedQuick
 export function timedQuickMode(mode:RoomMode):mode is Exclude<QuickMode,""|"1"> {
   return mode==="2" || mode==="3" || mode==="4" || mode==="5" || mode==="6" || mode==="7" || mode==="8" || mode==="9" || mode==="10" || mode==="11" || mode==="12" || mode==="13" || mode==="14" || mode==="15" || mode==="16";
 }
-const namedModes = ["entry-session","lifetime-session","private-session","session","development","classes","districts","bundles","infrastructure","protected","world","cities","market","lending","tournament","ranked"] as const;
-export const roomContract = (mode:RoomMode) => entrySessionMode(mode) ? ENTRY_SESSION_CONTRACT : lifetimeSessionMode(mode) ? LIFETIME_SESSION_CONTRACT : privateSessionMode(mode) ? PRIVATE_SESSION_CONTRACT : sessionMode(mode) ? SESSION_CONTRACT : developmentMode(mode) ? DEVELOPMENT_CONTRACT : propertyClassMode(mode) ? CLASS_CONTRACT : districtBonusMode(mode) ? DISTRICT_CONTRACT : bundleMode(mode) ? TRADE_CONTRACT : districtMode(mode) ? INFRASTRUCTURE_CONTRACT : protectionMode(mode) ? PROTECTED_CONTRACT : worldMode(mode) ? WORLD_CONTRACT : cityMode(mode) ? CITY_CONTRACT : marketMode(mode) ? MARKET_CONTRACT : mode==="lending" || mode==="3" ? LENDING_CONTRACT : mode==="tournament" ? TOURNAMENT_CONTRACT : mode==="ranked" ? RANKED_CONTRACT : mode==="2" ? QUICK_TIMED_CONTRACT : mode==="1" ? QUICK_WAIT_CONTRACT : CONTRACT;
+const namedModes = ["ranked-entry","tournament-entry","entry-session","lifetime-session","private-session","session","development","classes","districts","bundles","infrastructure","protected","world","cities","market","lending","tournament","ranked"] as const;
+export const roomContract = (mode:RoomMode) => mode==="ranked-entry" ? RANKED_ENTRY_CONTRACT : mode==="tournament-entry" ? TOURNAMENT_ENTRY_CONTRACT : entrySessionMode(mode) ? ENTRY_SESSION_CONTRACT : lifetimeSessionMode(mode) ? LIFETIME_SESSION_CONTRACT : privateSessionMode(mode) ? PRIVATE_SESSION_CONTRACT : sessionMode(mode) ? SESSION_CONTRACT : developmentMode(mode) ? DEVELOPMENT_CONTRACT : propertyClassMode(mode) ? CLASS_CONTRACT : districtBonusMode(mode) ? DISTRICT_CONTRACT : bundleMode(mode) ? TRADE_CONTRACT : districtMode(mode) ? INFRASTRUCTURE_CONTRACT : protectionMode(mode) ? PROTECTED_CONTRACT : worldMode(mode) ? WORLD_CONTRACT : cityMode(mode) ? CITY_CONTRACT : marketMode(mode) ? MARKET_CONTRACT : mode==="lending" || mode==="3" ? LENDING_CONTRACT : mode==="tournament" ? TOURNAMENT_CONTRACT : mode==="ranked" ? RANKED_CONTRACT : mode==="2" ? QUICK_TIMED_CONTRACT : mode==="1" ? QUICK_WAIT_CONTRACT : CONTRACT;
 export const roomQuery = (id:bigint,mode:RoomMode) => `room=${id}${mode?namedModes.some(name=>name===mode)?`&${mode}=1`:`&quick=${mode}`:""}`;
 export function readRoomMode(value:string|null):RoomMode {
   const named=namedModes.find(mode=>mode===value);
@@ -151,7 +163,7 @@ const protectedMatchAbi = [...worldMatchAbi,...protectionAbi];
 const bundleMatchAbi = [...protectedMatchAbi,...bundleAbi];
 const districtMatchAbi = [...bundleMatchAbi,...districtAbi];
 const developmentMatchAbi = [...districtMatchAbi,...developmentAbi];
-const matchAbi = (target:string) => sponsoredMatch(target) ? developmentMatchAbi : (target===DISTRICT_CONTRACT||target===CLASS_CONTRACT) ? districtMatchAbi : target===TRADE_CONTRACT ? bundleMatchAbi : target===INFRASTRUCTURE_CONTRACT || target===PROTECTED_CONTRACT ? protectedMatchAbi : target===WORLD_CONTRACT ? worldMatchAbi : target===SOCIAL_CONTRACT ? socialAbi : target===CITY_CONTRACT ? cityMatchAbi : target===MARKET_CONTRACT ? marketMatchAbi : target===LENDING_CONTRACT ? lendingMatchAbi : target===TOURNAMENT_CONTRACT ? tournamentMatchAbi : target===RANKED_CONTRACT ? rankedMatchAbi : abi;
+const matchAbi = (target:string) => target===RANKED_ENTRY_CONTRACT && target ? [...rankedMatchAbi,...developmentAbi] : target===TOURNAMENT_ENTRY_CONTRACT && target ? [...tournamentMatchAbi,...developmentAbi] : developmentSponsoredMatch(target) ? developmentMatchAbi : (target===DISTRICT_CONTRACT||target===CLASS_CONTRACT) ? districtMatchAbi : target===TRADE_CONTRACT ? bundleMatchAbi : target===INFRASTRUCTURE_CONTRACT || target===PROTECTED_CONTRACT ? protectedMatchAbi : target===WORLD_CONTRACT ? worldMatchAbi : target===SOCIAL_CONTRACT ? socialAbi : target===CITY_CONTRACT ? cityMatchAbi : target===MARKET_CONTRACT ? marketMatchAbi : target===LENDING_CONTRACT ? lendingMatchAbi : target===TOURNAMENT_CONTRACT ? tournamentMatchAbi : target===RANKED_CONTRACT ? rankedMatchAbi : abi;
 
 type Wallet = Eip1193Provider & { on?: (event: string, listener: () => void) => void; removeListener?: (event: string, listener: () => void) => void };
 export const wallet = () => (window as Window & {ethereum?:Wallet}).ethereum;
@@ -228,6 +240,9 @@ export function chainContract(target = CONTRACT) {
 }
 
 export function writeAt(target: string, name: string, ...args: unknown[]) {
+  if (competitiveContract(target) && (name==="joinRankedQueue" || name==="signUpTournament")) {
+    return enterWithMatchKey(target,name,args);
+  }
   if (target && target===ENTRY_SESSION_CONTRACT) {
     if (name==="createCityMatch" || name==="createCityQuickMatch" || name==="joinMatch") return enterWithMatchKey(target,name,args);
     if (name==="startAndRoll") return sponsorAction(target,target,["function startAndRoll(uint256 room,uint8 turn)"],name,args);
@@ -280,6 +295,10 @@ async function enterWithMatchKey(game:string,name:string,args:unknown[]) {
     throw new Error("Allow site storage in this browser before entering. MOGUL needs it to save your match key.");
   }
   try {
+    if (competitiveContract(game)) {
+      const method=name==="joinRankedQueue"?"joinRankedWithKey":"signUpWithKey";
+      return await writeContract(game,matchAbi(game),method,...args,delegate.address);
+    }
     const receipt=name==="joinMatch"
       ?await writeContract(relay,matchRelayAbi,"joinRoom",args[0],delegate.address)
       :await writeContract(relay,matchRelayAbi,"enterCity",args[0],args[1]??[ZeroAddress,ZeroAddress,ZeroAddress],delegate.address);
@@ -306,13 +325,18 @@ async function readRegisteredMatchPermit(game:string,relay:string,player:string,
   if (cached) return cached;
   const contract=new Contract(relay,matchRelayAbi,reader);
   const delegate=await contract.registeredDelegate(room,player) as string;
+  const saved=await readEntryKey(relay,delegate);
+  const permit={grant:{player,delegate,room:String(room),expires:0},approval:"0x",key:saved};
+  matchPermits.set(key,permit);
+  return permit;
+}
+
+async function readEntryKey(relay:string,delegate:string) {
   const saved=delegate===ZeroAddress?null:await readStoredMatchPermit(entryKey(relay,delegate)).catch(()=>null);
   if (!saved || new SessionWallet(saved).address!==delegate) {
     throw new Error("Open this match in the browser profile you used to enter. Its match key is unavailable here.");
   }
-  const permit={grant:{player,delegate,room:String(room),expires:0},approval:"0x",key:saved};
-  matchPermits.set(key,permit);
-  return permit;
+  return saved;
 }
 
 const sessionTypesFor=(game:string)=>game===LIFETIME_SESSION_CONTRACT?matchLifetimeTypes:privateMatchContract(game)?privateMatchSessionTypes:matchSessionTypes;
@@ -373,7 +397,12 @@ export async function forgetFinishedMatchSession(game:string,address:string,room
   const key=permitKey(game,relay,getAddress(address),room);
   matchPermits.delete(key);
   try {sessionStorage.removeItem(key);} catch {}
-  if (game===ENTRY_SESSION_CONTRACT) {
+  if (registeredMatchContract(game)) {
+    if (game===TOURNAMENT_ENTRY_CONTRACT) {
+      const {bracket}=await contract.tournamentRooms(room);
+      const [, , result]=await contract.viewTournament(bracket);
+      if (result.winners[2]===ZeroAddress) return;
+    }
     const delegate=await new Contract(relay,matchRelayAbi,reader).registeredDelegate(room,getAddress(address));
     if (delegate!==ZeroAddress) await deleteStoredMatchPermit(entryKey(relay,delegate)).catch(()=>{});
   } else {
@@ -384,7 +413,7 @@ export async function forgetFinishedMatchSession(game:string,address:string,room
 export async function authorizeMatchSession(game:string,address:string,room:bigint,relayAddress?:string) {
   const player=getAddress(address);
   const relay=relayAddress??await chainContract(game).matchRelay() as string;
-  if (game===ENTRY_SESSION_CONTRACT) return readRegisteredMatchPermit(game,relay,player,room);
+  if (registeredMatchContract(game)) return readRegisteredMatchPermit(game,relay,player,room);
   const key=permitKey(game,relay,player,room);
   const saved=await readMatchPermit(game,relay,player,room);
   if (saved) return saved;
@@ -409,7 +438,7 @@ async function sponsorAction(game:string,target:string,abi:ConstructorParameters
   if(!injected) throw new Error("Connect an Ethereum wallet first.");
   const provider=new BrowserProvider(injected);
   if (Number((await provider.getNetwork()).chainId)!==SEPOLIA) throw new Error("Switch your wallet to Sepolia.");
-  const signer=game===ENTRY_SESSION_CONTRACT?null:await provider.getSigner();
+  const signer=registeredMatchContract(game)?null:await provider.getSigner();
   const address=signer?await signer.getAddress():await connectedAddress();
   if (!address) throw new Error("Connect your Sepolia wallet to this match.");
   const player=getAddress(address);
@@ -422,9 +451,16 @@ async function sponsorAction(game:string,target:string,abi:ConstructorParameters
   const observed=sponsorNonces.get(nonceKey)??0n;
   const nonce=readNonce>observed?readNonce:observed;
   let permit:MatchPermit|undefined;
-  if(game===SESSION_CONTRACT || privateMatchContract(game)) {
+  const cancelling=competitiveContract(game) && (name==="leaveRankedQueue" || name==="withdrawTournament");
+  if (cancelling) {
+    const scope=name==="leaveRankedQueue"?0n:BigInt(String(args[0]));
+    const delegate=await chainContract(game).entryDelegate(scope,player);
+    const key=await readEntryKey(relayAddress,delegate);
+    permit={grant:{player,delegate,room:String(scope),expires:0},approval:"0x",key};
+  } else if(game===SESSION_CONTRACT || privateMatchContract(game) || competitiveContract(game)) {
     const room=name==="acceptBundle"||name==="closeOffer"
       ?(await new Contract(await chainContract(game).bundleLedger(),bundleAbi,reader).viewOffer(args[0])).room as bigint
+      :name==="accept"||name==="closeDeal"?(await chainContract(game).viewDeal(args[0])).gameId as bigint
       :BigInt(String(args[0]));
     permit=await authorizeMatchSession(game,player,room,relayAddress);
   }
@@ -446,6 +482,7 @@ async function sponsorAction(game:string,target:string,abi:ConstructorParameters
   if (!receipt || receipt.status!==1) throw new Error("The sponsored action did not confirm. Refresh the match before retrying.");
   const latest=sponsorNonces.get(nonceKey)??0n;
   if(nonce>=latest) sponsorNonces.set(nonceKey,nonce+1n);
+  if(cancelling&&permit) await deleteStoredMatchPermit(entryKey(relayAddress,permit.grant.delegate)).catch(()=>{});
   return receipt;
 }
 
@@ -456,14 +493,14 @@ async function writeContract(target:string, contractAbi:ConstructorParameters<ty
   if (Number((await provider.getNetwork()).chainId)!==SEPOLIA) throw new Error("Switch your wallet to Sepolia.");
   const contract = new Contract(target,contractAbi,await provider.getSigner());
   const action = contract.getFunction(name);
-  const startsRooms = target===TOURNAMENT_CONTRACT && ["signUpTournament","concedeTournament","resolve","endTurn"].includes(name);
+  const startsRooms = (target===TOURNAMENT_CONTRACT || target===TOURNAMENT_ENTRY_CONTRACT) && ["signUpTournament","signUpWithKey","concedeTournament","resolve","endTurn"].includes(name);
   const lendingProof=(target===LENDING_CONTRACT||target===MARKET_CONTRACT||target===CITY_CONTRACT||target===WORLD_CONTRACT||target===PROTECTED_CONTRACT||target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||sponsoredMatch(target))) && ["borrow","repayLoan","resolve"].includes(name);
   let gasLimit:bigint|undefined;
-  if (startsRooms||lendingProof||name==="joinRoom") {
+  if (startsRooms||lendingProof||name==="joinRoom"||name==="joinRankedWithKey") {
     const estimated=await action.estimateGas(...args);
     // Another sign-up or semifinal can confirm before this transaction is mined.
     // Budget for the room initialization that may follow the ordinary action.
-    const reserve=name==="joinRoom"?100_000n:lendingProof?300_000n:name==="signUpTournament"?4_000_000n:1_500_000n;
+    const reserve=name==="joinRoom"?100_000n:name==="joinRankedWithKey"?4_000_000n:startsRooms?5_000_000n:300_000n;
     gasLimit=estimated+reserve;
   }
   const receipt = await (await action(...args,...(gasLimit?[{gasLimit}]:[]))).wait();
@@ -478,7 +515,7 @@ export async function connectedAddress() {
 }
 
 export async function findRecentRoom(address: string): Promise<PlayedRoom|null> {
-  const modes: RoomMode[]=["","1","2","ranked","tournament"];
+  const modes: RoomMode[]=["","1","2","ranked","tournament","ranked-entry","tournament-entry"];
   const contracts=[...modes,"lending" as const,"market" as const,"cities" as const,"world" as const,"protected" as const,"infrastructure" as const,"bundles" as const,"districts" as const,"classes" as const,"development" as const,"session" as const,"private-session" as const,"lifetime-session" as const,"entry-session" as const].map(mode=>({mode,target:roomContract(mode)})).filter(entry=>entry.target);
   if (!contracts.length) return null;
   const event=new Interface(abi).getEvent("PlayerJoined");
@@ -530,7 +567,7 @@ export async function reveal(handle: string, address: string, target = CONTRACT,
   if (!injected) throw new Error("Connect an Ethereum wallet first.");
   let decryptAs = getAddress(address);
   let signer: Pick<SessionWallet,"signTypedData">;
-  const privateRead = privateMatchContract(target) && scope;
+  const privateRead = (privateMatchContract(target)||competitiveContract(target)) && scope;
   if (privateRead) {
     const permit = await authorizeMatchSession(target,decryptAs,privateRead.room);
     const delegate = new SessionWallet(permit.key);
@@ -704,9 +741,9 @@ export async function fetchRoom(id: bigint, address: string, dealPage: number | 
   const blockTag = await reader.getBlockNumber();
   const at = {blockTag};
   const [view,job,ranked,tournament,market,city,world] = await Promise.all([contract.viewMatch(id,at),contract.pendingJob(id,at),
-    target===RANKED_CONTRACT?contract.rankedMatches(id,at):true,target===TOURNAMENT_CONTRACT?contract.tournamentRooms(id,at):null,
-    target===MARKET_CONTRACT||target===CITY_CONTRACT||target===WORLD_CONTRACT||target===PROTECTED_CONTRACT||target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||sponsoredMatch(target))?contract.viewMarket(id,at):null,
-    target===CITY_CONTRACT||target===WORLD_CONTRACT||target===PROTECTED_CONTRACT||target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||sponsoredMatch(target))?contract.cityOf(id,at):0,
+    (target===RANKED_CONTRACT||target===RANKED_ENTRY_CONTRACT)?contract.rankedMatches(id,at):true,(target===TOURNAMENT_CONTRACT||target===TOURNAMENT_ENTRY_CONTRACT)?contract.tournamentRooms(id,at):null,
+    target===MARKET_CONTRACT||target===CITY_CONTRACT||target===WORLD_CONTRACT||target===PROTECTED_CONTRACT||target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||developmentSponsoredMatch(target))?contract.viewMarket(id,at):null,
+    target===CITY_CONTRACT||target===WORLD_CONTRACT||target===PROTECTED_CONTRACT||target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||developmentSponsoredMatch(target))?contract.cityOf(id,at):0,
     target===WORLD_CONTRACT||target===PROTECTED_CONTRACT?contract.viewWorld(id,at):null]);
   verifyRoomMode(ranked,tournament);
   const phase = Number(view.phase);
@@ -716,13 +753,13 @@ export async function fetchRoom(id: bigint, address: string, dealPage: number | 
     phase===4 ? contract.viewAuction(id,at) : null,
     phase===2 ? contract.purchaseAttempted(id,at) : false,
     phase===5 ? contract.scoringProgress(id,at) : 0,
-    dealPage===null || target===TRADE_CONTRACT || (target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||sponsoredMatch(target)) ? [] : contract.recentDeals(id,dealPage,at),
+    dealPage===null || target===TRADE_CONTRACT || (target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||developmentSponsoredMatch(target)) ? [] : contract.recentDeals(id,dealPage,at),
     seat<0 ? undefined : contract.viewBalance(id,seat+1,at) as Promise<string>,
-    seat>=0 && (target===LENDING_CONTRACT||target===MARKET_CONTRACT||target===CITY_CONTRACT||target===WORLD_CONTRACT||target===PROTECTED_CONTRACT||target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||sponsoredMatch(target))) ? contract.viewLoan(id,seat+1,{...at,from:address}):null,
-    target===PROTECTED_CONTRACT||target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||sponsoredMatch(target))?readProtections(id,contract,at):null,
-    target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||sponsoredMatch(target))?readDistrictState(id,contract,at):null,
-    target===TRADE_CONTRACT || (target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||sponsoredMatch(target)) ? (dealPage===null ? [] : readBundles(id,contract,dealPage,at)) : null,
-    (target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||sponsoredMatch(target))?contract.districtRentBonuses(id,at):[]
+    seat>=0 && (target===LENDING_CONTRACT||target===MARKET_CONTRACT||target===CITY_CONTRACT||target===WORLD_CONTRACT||target===PROTECTED_CONTRACT||target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||developmentSponsoredMatch(target))) ? contract.viewLoan(id,seat+1,{...at,from:address}):null,
+    target===PROTECTED_CONTRACT||target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||developmentSponsoredMatch(target))?readProtections(id,contract,at):null,
+    target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||developmentSponsoredMatch(target))?readDistrictState(id,contract,at):null,
+    target===TRADE_CONTRACT || (target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||developmentSponsoredMatch(target)) ? (dealPage===null ? [] : readBundles(id,contract,dealPage,at)) : null,
+    (target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||developmentSponsoredMatch(target))?contract.districtRentBonuses(id,at):[]
   ]);
   const balanceHandles = players.map((_,i)=>i===seat ? ownHandle : undefined);
   const deals = await Promise.all((Array.from(ids) as bigint[]).map(async dealId => {
@@ -734,7 +771,7 @@ export async function fetchRoom(id: bigint, address: string, dealPage: number | 
   if (activeMarket&&protections) activeMarket.restoredTiles=repairedTiles(protections,forecasts?.at(-1),activeMarket.round);
   return {
     players, positions:Array.from(view.positions,Number),
-    bankrupt:Array.from(view.bankrupt) as boolean[], ...matchHoldings(view,sponsoredMatch(target)),
+    bankrupt:Array.from(view.bankrupt) as boolean[], ...matchHoldings(view,developmentSponsoredMatch(target)),
     seats:Number(view.seats), turn:Number(view.turn)-1,
     turns:Number(view.turns), winner:Number(view.winner)-1, dice:Number(view.lastDice), phase:Number(view.phase),
     deadline:Number(view.deadline), job:Number(job.kind), jobHandle:job.handle as string,
@@ -742,11 +779,11 @@ export async function fetchRoom(id: bigint, address: string, dealPage: number | 
       winner:Number(auction?.winner ?? 0)-1, refunds:Number(auction?.refundCursor ?? 0)},
     triedPurchase:Boolean(triedPurchase), score:Number(score), deals, bundles, balanceHandles,
     loan:loan?{tile:Number(loan.collateral)-1,handle:loan.outstanding as string,status:Number(loan.status)}:null,
-    tournamentId:(tournament?.bracket??0n) as bigint,classed:target===CLASS_CONTRACT||sponsoredMatch(target),market:activeMarket,city:Number(city),rentBonuses:Array.from(rentBonuses as bigint[],Number),world:forecasts,protections,projects:district?.projects??null,upgrades:activeDistricts(district?.projects??null,Number(view.turns))
+    tournamentId:(tournament?.bracket??0n) as bigint,classed:target===CLASS_CONTRACT||developmentSponsoredMatch(target),market:activeMarket,city:Number(city),rentBonuses:Array.from(rentBonuses as bigint[],Number),world:forecasts,protections,projects:district?.projects??null,upgrades:activeDistricts(district?.projects??null,Number(view.turns))
   };
 }
-export async function readTournament(requested:bigint|null) {
-  const [id,current,bracket]=await chainContract(TOURNAMENT_CONTRACT).viewTournament(requested??0n);
+export async function readTournament(requested:bigint|null,target=ACTIVE_TOURNAMENT_CONTRACT) {
+  const [id,current,bracket]=await chainContract(target).viewTournament(requested??0n);
   return {
     id:id as bigint,current:current as bigint,
     entrants:Array.from(bracket.entrants) as string[],signedUp:Number(bracket.signedUp),
@@ -754,14 +791,21 @@ export async function readTournament(requested:bigint|null) {
   };
 }
 
+const rankedDeployments = Array.from(new Set([ACTIVE_RANKED_CONTRACT,RANKED_CONTRACT].filter(Boolean)));
+
 export async function readRankedQueue(address:string) {
-  const [room,active,expires,waiting] = await chainContract(RANKED_CONTRACT).rankedQueue(address);
-  return {room:room as bigint,active:Boolean(active),expires:Number(expires),waiting:Number(waiting)};
+  const queues=await Promise.all(rankedDeployments.map(async target=>{
+    const [room,active,expires,waiting]=await chainContract(target).rankedQueue(address);
+    const mode:RoomMode=target===RANKED_ENTRY_CONTRACT?"ranked-entry":"ranked";
+    return {room:room as bigint,active:Boolean(active),expires:Number(expires),waiting:Number(waiting),target,mode};
+  }));
+  const current=queues.find(queue=>queue.active)??queues.find(queue=>queue.expires>0)??queues[0];
+  const last=queues.find(queue=>queue.room!==0n);
+  return {...current,lastRoom:last?.room??0n,lastMode:last?.mode??current.mode};
 }
 
-export async function readRankedLeaderboard() {
-  const contract=chainContract(RANKED_CONTRACT);
-  const blockTag=await reader.getBlockNumber();
+async function rankedEntries(target:string,blockTag:number) {
+  const contract=chainContract(target);
   const [total,first] = await contract.rankedStandings(0,{blockTag});
   const entries=[...first] as {player:string;matches:bigint;wins:bigint}[];
   const size=32;
@@ -770,6 +814,19 @@ export async function readRankedLeaderboard() {
     const replies = await Promise.all(Array.from({length:chunks},(_,i)=>contract.rankedStandings(start+i*size,{blockTag})));
     entries.push(...replies.flatMap(([,records])=>[...records]));
   }
+  return entries;
+}
+
+export async function readRankedLeaderboard() {
+  const blockTag=await reader.getBlockNumber();
+  const all=await Promise.all(rankedDeployments.map(target=>rankedEntries(target,blockTag)));
+  const merged=new Map<string,{player:string;matches:bigint;wins:bigint}>();
+  for (const record of all.flat()) {
+    const key=record.player.toLowerCase();
+    const prior=merged.get(key);
+    merged.set(key,{player:record.player,matches:record.matches+(prior?.matches??0n),wins:record.wins+(prior?.wins??0n)});
+  }
+  const entries=[...merged.values()];
   return entries.map(({player,matches,wins})=>{
     const rate=matches===0n?0:Number(wins*10_000n/matches)/100;
     return {player,matches:Number(matches),wins:Number(wins),losses:Number(matches-wins),points:Number(wins*3n),rate};

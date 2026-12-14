@@ -61,7 +61,9 @@ function viewBots(team) {
 }
 
 function service(address,queued,timed=false,lending=false,market=false,cities=false,world=false,protection=false,infrastructure=false,bundles=false,districtBonuses=false,propertyClasses=false,developmentPaths=false,sessionKeys=false) {
-  const game=new Contract(address,developmentPaths?[...abi,...marketAbi,...cityAbi,...bundleAbi,...developmentAbi]:bundles?[...abi,...marketAbi,...cityAbi,...bundleAbi]:cities?[...abi,...marketAbi,...cityAbi]:market?[...abi,...marketAbi]:abi,provider);
+  const tournament=address===process.env.MOGUL_TOURNAMENT_ENTRY_CONTRACT;
+  const competitive=tournament||address===process.env.MOGUL_RANKED_ENTRY_CONTRACT;
+  const game=new Contract(address,competitive?[...abi,...developmentAbi]:developmentPaths?[...abi,...marketAbi,...cityAbi,...bundleAbi,...developmentAbi]:bundles?[...abi,...marketAbi,...cityAbi,...bundleAbi]:cities?[...abi,...marketAbi,...cityAbi]:market?[...abi,...marketAbi]:abi,provider);
   const locks=new Set();
   const registered=address===process.env.MOGUL_QUICK_ENTRY_SESSION_CONTRACT;
   const lifetime=registered||address===process.env.MOGUL_QUICK_LIFETIME_SESSION_CONTRACT;
@@ -116,8 +118,9 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
     const data=game.interface.encodeFunctionData(method,args);
     const tx={from:wallet.address,to:address,data};
     const estimate=await provider.estimateGas(tx);
-    const gasLimit=estimate*115n/100n+(lending&&method==="resolve"?300_000n:0n);
-    if (gasLimit>limit || balance<gasLimit*fee) throw new QuickError(409,`${bot.name} cannot cover this Sepolia transaction.`);
+    const reserve=method==="resolve"?(tournament?2_000_000n:lending?300_000n:0n):0n;
+    const gasLimit=estimate*115n/100n+reserve;
+    if (gasLimit>(tournament?5_000_000n:limit) || balance<gasLimit*fee) throw new QuickError(409,`${bot.name} cannot cover this Sepolia transaction.`);
     try {
       const raw=await wallet.signTransaction({
         chainId:chain.chainId,type:2,to:address,data,nonce:latest,gasLimit,
@@ -311,13 +314,26 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
       const receipt=await provider.getTransactionReceipt(job.transaction);
       if(!receipt) return "wait";
       if(receipt.status!==1 || receipt.to?.toLowerCase()!==(await game.matchRelay()).toLowerCase()) return "done";
+      const head=await provider.getBlock("latest");
+      if(!head||head.number<receipt.blockNumber) return "wait";
+      const pending=await game.pendingJob(room,{blockTag:head.number});
+      if (competitive) {
+        const view=await game.viewMatch(room,{blockTag:head.number});
+        if (view.phase===6n) return "done";
+        if (pending.kind!==0n) {
+          await settleProof(room,pending,team);
+          return "wait";
+        }
+        if (view.phase===5n) {
+          await broadcast(team[0],"scoreNext",[room]);
+          return "wait";
+        }
+        return "done";
+      }
       const request=receipt.logs.find(log=>log.address===address&&log.topics[0]===game.interface.getEvent("ProofRequested").topicHash);
       if(!request) return "done";
       const event=game.interface.parseLog(request);
       if(event.args.gameId!==room) return "done";
-      const head=await provider.getBlock("latest");
-      if(!head||head.number<receipt.blockNumber) return "wait";
-      const pending=await game.pendingJob(room,{blockTag:head.number});
       const landingPayment=registered && event.args.kind===1n && pending.kind===3n;
       if(pending.kind===0n || (pending.handle!==event.args.handle&&!landingPayment)) return "done";
       await settleProof(room,pending,team);
@@ -384,6 +400,8 @@ function configuredService(name,timed,loans=false,market=false,cities=false,worl
 const durable=configuredService("MOGUL_QUICK_WAIT_CONTRACT",false);
 const timed=configuredService("MOGUL_QUICK_TIMED_CONTRACT",true);
 const lending=configuredService("MOGUL_QUICK_LENDING_CONTRACT",true,true);
+const rankedEntry=configuredService("MOGUL_RANKED_ENTRY_CONTRACT",false);
+const tournamentEntry=configuredService("MOGUL_TOURNAMENT_ENTRY_CONTRACT",false);
 const entrySessions=configuredService("MOGUL_QUICK_ENTRY_SESSION_CONTRACT",true,true,true,true,true,true,true,true,true,true,true,true);
 const lifetimeSessions=configuredService("MOGUL_QUICK_LIFETIME_SESSION_CONTRACT",true,true,true,true,true,true,true,true,true,true,true,true);
 const privateSessions=configuredService("MOGUL_QUICK_PRIVATE_SESSION_CONTRACT",true,true,true,true,true,true,true,true,true,true,true,true);
@@ -400,7 +418,7 @@ const market=configuredService("MOGUL_QUICK_MARKET_CONTRACT",true,true,true);
 
 function quickService(address) {
   if (!address) return durable?.game;
-  return [entrySessions,lifetimeSessions,privateSessions,sessions,development,classes,district,bundles,infrastructure,protectedWorld,world,cities,market,lending,timed,durable].find(entry=>entry?.address.toLowerCase()===String(address).toLowerCase())?.game;
+  return [rankedEntry,tournamentEntry,entrySessions,lifetimeSessions,privateSessions,sessions,development,classes,district,bundles,infrastructure,protectedWorld,world,cities,market,lending,timed,durable].find(entry=>entry?.address.toLowerCase()===String(address).toLowerCase())?.game;
 }
 
 export const availableBots=()=>(entrySessions?.game??lifetimeSessions?.game??privateSessions?.game??sessions?.game??development?.game??classes?.game??district?.game??bundles?.game??infrastructure?.game??protectedWorld?.game??world?.game??cities?.game??market?.game??lending?.game??timed?.game??durable?.game??legacy).availableBots();

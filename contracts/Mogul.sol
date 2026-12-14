@@ -246,7 +246,7 @@ contract Mogul is ZamaEthereumConfig {
         FHE.allowThis(game.auction.highest);
         game.phase = Phase.Auction;
         uint64 bidDeadline = uint64(block.timestamp) + BID_TIME;
-        if (!_quickHuman(game) || bidDeadline < game.deadline) game.deadline = bidDeadline;
+        if ((!_quickHuman(game) && !_fixedTurnClock()) || bidDeadline < game.deadline) game.deadline = bidDeadline;
         emit AuctionOpened(id, game.auction.tile, game.deadline);
     }
 
@@ -308,13 +308,14 @@ contract Mogul is ZamaEthereumConfig {
         external virtual returns (uint256 offerId)
     {
         Match storage game = _game(id);
-        uint8 seller = _seat(game, msg.sender);
+        address actor = _actor();
+        uint8 seller = _seat(game, actor);
         if (seller == 0 || buyer == 0 || buyer > 4 || buyer == seller || tile >= 24 || game.owners[tile] != seller ||
             game.bankrupt[buyer - 1] || game.phase < Phase.Roll || game.phase >= Phase.Scoring) revert InvalidAction();
         if (!_canTrade(id, tile, seller)) revert InvalidAction();
         euint32 price = _readInput(input, proof);
         FHE.allowThis(price);
-        FHE.allow(price, msg.sender);
+        FHE.allow(price, actor);
         FHE.allow(price, game.players[buyer - 1]);
         offerId = ++dealCount;
         gameDeals[id].push(offerId);
@@ -326,7 +327,7 @@ contract Mogul is ZamaEthereumConfig {
         Deal storage deal = offers[offerId];
         if (deal.state != DealState.Open) revert InvalidAction();
         Match storage game = _game(deal.gameId);
-        uint8 seat = _seat(game, msg.sender);
+        uint8 seat = _seat(game, _actor());
         if (seat != deal.seller && seat != deal.buyer && block.timestamp <= deal.expires) revert Forbidden();
         deal.state = DealState.Closed;
         emit DealClosed(deal.gameId, offerId, false);
@@ -336,7 +337,7 @@ contract Mogul is ZamaEthereumConfig {
         Deal storage deal = offers[offerId];
         if (deal.state != DealState.Open || block.timestamp > deal.expires) revert InvalidAction();
         Match storage game = _game(deal.gameId);
-        if (game.players[deal.buyer - 1] != msg.sender) revert Forbidden();
+        if (game.players[deal.buyer - 1] != _actor()) revert Forbidden();
         if (game.phase != Phase.Manage || game.pending.kind != Job.None || game.bankrupt[deal.buyer - 1] ||
             game.owners[deal.tile] != deal.seller || block.timestamp > game.deadline ||
             !_canTrade(deal.gameId, deal.tile, deal.seller)) revert InvalidAction();
@@ -604,12 +605,20 @@ contract Mogul is ZamaEthereumConfig {
         game.lastDice = 0;
         game.triedPurchase = false;
         if (_quickHuman(game)) game.deadline = type(uint64).max;
-        else _renew(game);
+        else game.deadline = uint64(block.timestamp) + _turnTime();
         emit TurnStarted(id, game.turn + 1, game.turns);
     }
 
     function _renew(Match storage game) private {
-        if (!_quickHuman(game)) game.deadline = uint64(block.timestamp) + TURN_TIME;
+        if (!_quickHuman(game) && !_fixedTurnClock()) game.deadline = uint64(block.timestamp) + _turnTime();
+    }
+
+    function _fixedTurnClock() internal view virtual returns (bool) {
+        return false;
+    }
+
+    function _turnTime() internal view virtual returns (uint64) {
+        return TURN_TIME;
     }
 
     function _quickHuman(Match storage game) private view returns (bool) {

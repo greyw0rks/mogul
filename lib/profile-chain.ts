@@ -14,7 +14,7 @@ const historyStart = Number.isSafeInteger(configuredStart) && configuredStart>0 
 const blockRange = 5000;
 const sources: {mode:RoomMode;label:string}[] = [
   {mode:"",label:"Classic"}, {mode:"1",label:"Quick Play"}, {mode:"2",label:"Quick Play"},
-  {mode:"ranked",label:"Ranked"}, {mode:"tournament",label:"Tournament"},
+  {mode:"ranked",label:"Ranked"}, {mode:"ranked-entry",label:"Ranked"}, {mode:"tournament",label:"Tournament"}, {mode:"tournament-entry",label:"Tournament"},
   {mode:"lending",label:"Lending Match"}, {mode:"market",label:"Market Match"}, {mode:"cities",label:"City Match"}, {mode:"world",label:"Living World Match"}, {mode:"protected",label:"Living World Match"}, {mode:"infrastructure",label:"Living World Match"}, {mode:"bundles",label:"Living World Match"}, {mode:"districts",label:"Living World Match"}, {mode:"classes",label:"Living World Match"}, {mode:"development",label:"Living World Match"}, {mode:"session",label:"Living World Match"}, {mode:"private-session",label:"Living World Match"}, {mode:"lifetime-session",label:"Living World Match"}, {mode:"entry-session",label:"Living World Match"}
 ];
 const deployments = new Map(sources.flatMap(source => {

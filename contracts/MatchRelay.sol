@@ -5,7 +5,13 @@ import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 
 import {BundleLedger} from "./BundleLedger.sol";
+import {Mogul} from "./Mogul.sol";
+import {euint32} from "@fhevm/solidity/lib/FHE.sol";
 import {IProtectionGame} from "./ProtectionLedger.sol";
+
+interface ICompetitiveEntry {
+    function entryDelegate(uint256 scope, address player) external view returns (address);
+}
 
 interface IPrivateMatch {
     function viewMatch(uint256 room) external view returns (address[4] memory players);
@@ -52,37 +58,62 @@ contract MatchRelay is EIP712 {
     constructor() EIP712("MOGUL Sepolia", "1") {}
 
     function configure(address matchContract, address bundles, address infrastructure) external {
-        if (msg.sender != installer || game != address(0)
-            || matchContract.code.length == 0 || bundles.code.length == 0 || infrastructure.code.length == 0) revert Unauthorized();
+        if (msg.sender != installer || game != address(0) || matchContract.code.length == 0) revert Unauthorized();
+        if ((bundles == address(0)) != (infrastructure == address(0))) revert Unauthorized();
+        if (bundles != address(0) && (bundles.code.length == 0 || infrastructure.code.length == 0)) revert Unauthorized();
         game = matchContract;
         bundleLedger = bundles;
         propertyLedger = infrastructure;
         destinations[matchContract] = true;
-        destinations[bundles] = true;
-        destinations[infrastructure] = true;
+        if (bundles != address(0)) {
+            destinations[bundles] = true;
+            destinations[infrastructure] = true;
+        }
     }
 
     function enterCity(uint8 city, address[3] calldata bots, address delegate) external returns (uint256 room) {
+        if (bundleLedger == address(0)) revert Unauthorized();
         bytes memory input = bots[0] == address(0)
             ? abi.encodeWithSignature("createCityMatch(uint8)", city)
             : abi.encodeWithSignature("createCityQuickMatch(uint8,address[3])", city, bots);
         room = abi.decode(_call(game, input, msg.sender), (uint256));
-        _register(room, delegate);
+        _register(room, msg.sender, delegate);
     }
 
     function joinRoom(uint256 room, address delegate) external {
+        if (bundleLedger == address(0)) revert Unauthorized();
         _call(game, abi.encodeWithSignature("joinMatch(uint256)", room), msg.sender);
-        _register(room, delegate);
+        _register(room, msg.sender, delegate);
     }
 
-    function _register(uint256 room, address delegate) private {
-        if (game == address(0) || delegate == address(0) || registeredDelegate[room][msg.sender] != address(0)) revert Unauthorized();
-        registeredDelegate[room][msg.sender] = delegate;
-        emit MatchKeyRegistered(room, msg.sender, delegate);
+    function registerSeatedKey(uint256 room, address player, address delegate) external {
+        if (msg.sender != game || bundleLedger != address(0)) revert Unauthorized();
+        _register(room, player, delegate);
+    }
+
+    function _register(uint256 room, address player, address delegate) private {
+        if (game == address(0) || delegate == address(0) || registeredDelegate[room][player] != address(0)) revert Unauthorized();
+        registeredDelegate[room][player] = delegate;
+        emit MatchKeyRegistered(room, player, delegate);
+    }
+
+    function cancelEntry(address player, Action calldata action, bytes calldata signature) external {
+        if (bundleLedger != address(0) || action.target != game || action.deadline > block.timestamp + 360) revert Unauthorized();
+        bytes4 selector = bytes4(action.input);
+        uint256 scope;
+        if (selector == bytes4(keccak256("withdrawTournament(uint256)")) && action.input.length == 36) {
+            scope = abi.decode(action.input[4:], (uint256));
+            if (scope == 0) revert Unauthorized();
+        } else if (selector != bytes4(keccak256("leaveRankedQueue()")) || action.input.length != 4) {
+            revert Unauthorized();
+        }
+        address delegate = ICompetitiveEntry(game).entryDelegate(scope, player);
+        if (delegate == address(0)) revert Unauthorized();
+        _execute(player, delegate, action, signature);
     }
 
     function execute(address player, address target, bytes calldata input, uint256 nonce, uint64 deadline, bytes calldata signature) external {
-        if (target == game && bytes4(input) == REVEAL) revert Unauthorized();
+        if (bundleLedger == address(0) || (target == game && bytes4(input) == REVEAL)) revert Unauthorized();
         _execute(player, player, Action(target, input, nonce, deadline), signature);
     }
 
@@ -156,7 +187,10 @@ contract MatchRelay is EIP712 {
         if (room != session.room || delegate != session.delegate || handle == bytes32(0) || seat == 0 || seat > 4) revert Unauthorized();
         IPrivateMatch matchGame = IPrivateMatch(game);
         if (matchGame.viewMatch(room)[seat - 1] != session.player) revert Unauthorized();
-        if (offerId != 0) {
+        if (offerId != 0 && bundleLedger == address(0)) {
+            Mogul.Deal memory offer = Mogul(game).viewDeal(offerId);
+            if (offer.gameId != room || euint32.unwrap(offer.price) != handle || (offer.seller != seat && offer.buyer != seat)) revert Unauthorized();
+        } else if (offerId != 0) {
             BundleLedger.Offer memory offer = BundleLedger(bundleLedger).viewOffer(offerId);
             if (offer.room != room || offer.price != handle || (offer.seller != seat && offer.buyer != seat)) revert Unauthorized();
         } else if (matchGame.viewBalance(room, seat) != handle) {
@@ -173,9 +207,15 @@ contract MatchRelay is EIP712 {
         uint256 id = abi.decode(input[4:36], (uint256));
         if (target == game) {
             if (operation == bytes4(keccak256("acceptBundle(uint256)"))) return _offerRoom(id);
+            if (bundleLedger == address(0) && (operation == bytes4(keccak256("accept(uint256)"))
+                || operation == bytes4(keccak256("closeDeal(uint256)")))) return Mogul(game).viewDeal(id).gameId;
             if (operation == START_AND_ROLL || operation == bytes4(keccak256("startQuickTurn(uint256,uint8)"))
                 || operation == bytes4(keccak256("roll(uint256)"))
                 || operation == bytes4(keccak256("buy(uint256)"))
+                || operation == bytes4(keccak256("upgrade(uint256,uint8)"))
+                || operation == bytes4(keccak256("propose(uint256,uint8,uint8,bytes32,bytes)"))
+                || operation == bytes4(keccak256("concedeRanked(uint256)"))
+                || operation == bytes4(keccak256("concedeTournament(uint256)"))
                 || operation == bytes4(keccak256("develop(uint256,uint8,bool)"))
                 || operation == bytes4(keccak256("endTurn(uint256)"))
                 || operation == bytes4(keccak256("openAuction(uint256)"))

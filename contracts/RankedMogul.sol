@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
-import {Mogul} from "./Mogul.sol";
+import {CompetitiveMogul} from "./CompetitiveMogul.sol";
 
-contract RankedMogul is Mogul {
+contract RankedMogul is CompetitiveMogul {
+    constructor(address relay) CompetitiveMogul(relay) {}
+
     uint64 public constant QUEUE_TIME = 15 minutes;
     uint256 private constant PAGE_SIZE = 32;
 
@@ -42,12 +44,21 @@ contract RankedMogul is Mogul {
     }
 
     function joinRankedQueue() external {
+        _joinRanked(address(0));
+    }
+
+    function joinRankedWithKey(address delegate) external {
+        _joinRanked(delegate);
+    }
+
+    function _joinRanked(address delegate) private {
         uint256 last = latestRankedMatch[msg.sender];
         if (last != 0 && _game(last).phase != Phase.Complete) revert InvalidAction();
 
         uint8 i;
         while (i < waitingCount) {
             if (waiting[i].expires <= block.timestamp) {
+                delete entryDelegate[0][waiting[i].player];
                 _removeEntry(i);
                 continue;
             }
@@ -55,6 +66,7 @@ contract RankedMogul is Mogul {
             i++;
         }
 
+        _recordEntry(0, msg.sender, delegate);
         if (waitingCount < 3) {
             uint64 expires = uint64(block.timestamp) + QUEUE_TIME;
             waiting[waitingCount++] = Entry(msg.sender, expires);
@@ -70,19 +82,25 @@ contract RankedMogul is Mogul {
             address player = waiting[i].player;
             latestRankedMatch[player] = id;
             _seatPlayer(id, game, player);
+            _registerSeat(0, id, player);
+            delete entryDelegate[0][player];
         }
         delete waiting;
         waitingCount = 0;
         latestRankedMatch[msg.sender] = id;
         _seatPlayer(id, game, msg.sender);
+        _registerSeat(0, id, msg.sender);
+        delete entryDelegate[0][msg.sender];
         emit RankedMatchCreated(id);
     }
 
     function leaveRankedQueue() external {
+        address player = _actor();
         for (uint8 i = 0; i < waitingCount; i++) {
-            if (waiting[i].player != msg.sender) continue;
+            if (waiting[i].player != player) continue;
             _removeEntry(i);
-            emit RankedQueueLeft(msg.sender);
+            delete entryDelegate[0][player];
+            emit RankedQueueLeft(player);
             return;
         }
         revert InvalidAction();
@@ -100,7 +118,7 @@ contract RankedMogul is Mogul {
     function concedeRanked(uint256 id) external {
         Match storage game = _game(id);
         if (!rankedMatches[id] || game.phase < Phase.Roll || game.phase > Phase.Manage ||
-            game.pending.kind != Job.None || game.players[game.turn] != msg.sender) revert InvalidAction();
+            game.pending.kind != Job.None || game.players[game.turn] != _actor()) revert InvalidAction();
         uint8 seat = game.turn + 1;
         _retire(game, seat);
         emit RankedConceded(id, seat);

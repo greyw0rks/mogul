@@ -9,7 +9,7 @@ describe("Ranked matchmaking and verified standings", function() {
     const signers=await ethers.getSigners();
     players=signers.slice(0,4);
     outsider=signers[4];
-    game=await ethers.deployContract("RankedMogul");
+    game=await ethers.deployContract("RankedMogul",[ethers.ZeroAddress]);
     await game.waitForDeployment();
   });
 

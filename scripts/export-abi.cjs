@@ -16,11 +16,11 @@ const cityNames = new Set(["createCityMatch","createCityQuickMatch","cityOf","ba
 const marketNames = new Set(["viewMarket","quoteProperty","MarketChanged"]);
 const lendingNames = new Set(["viewLoan","borrow","repayLoan","LoanOpened","LoanRepaid","LoanDefaulted","LoanDecision"]);
 const tournamentNames = new Set([
-  "viewTournament", "signUpTournament", "withdrawTournament", "tournamentRooms", "concedeTournament",
+  "signUpWithKey", "entryDelegate", "viewTournament", "signUpTournament", "withdrawTournament", "tournamentRooms", "concedeTournament",
   "TournamentSignedUp", "TournamentWithdrew", "TournamentRoomOpened", "TournamentAdvanced", "TournamentCompleted"
 ]);
 const rankedNames = new Set([
-  "rankedMatches", "rankedQueue", "rankedStandings", "joinRankedQueue", "leaveRankedQueue", "concedeRanked",
+  "joinRankedWithKey", "entryDelegate", "rankedMatches", "rankedQueue", "rankedStandings", "joinRankedQueue", "leaveRankedQueue", "concedeRanked",
   "RankedMatchCreated", "RankedResult", "RankedQueueJoined", "RankedQueueLeft", "RankedConceded"
 ]);
 
@@ -50,7 +50,7 @@ const {abi: development}=require("../artifacts/contracts/DevelopmentMogul.sol/De
 fs.writeFileSync("lib/development.abi.json",JSON.stringify(development.filter(item=>["develop","matchRelay","revealPrivate"].includes(item.name)),null,2)+"\n");
 
 const {abi: relay}=require("../artifacts/contracts/MatchRelay.sol/MatchRelay.json");
-fs.writeFileSync("lib/match-relay.abi.json",JSON.stringify(relay.filter(item=>["execute","executeSession","nonces","enterCity","joinRoom","registeredDelegate","MatchKeyRegistered"].includes(item.name)),null,2)+"\n");
+fs.writeFileSync("lib/match-relay.abi.json",JSON.stringify(relay.filter(item=>["execute","executeSession","nonces","enterCity","joinRoom","registeredDelegate","MatchKeyRegistered","cancelEntry"].includes(item.name)),null,2)+"\n");
 
 const { abi: social } = require("../artifacts/contracts/MogulSocial.sol/MogulSocial.json");
 fs.writeFileSync("lib/social.abi.json", JSON.stringify(social, null, 2) + "\n");

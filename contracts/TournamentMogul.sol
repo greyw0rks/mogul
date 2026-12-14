@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
-import {Mogul} from "./Mogul.sol";
+import {CompetitiveMogul} from "./CompetitiveMogul.sol";
 
-contract TournamentMogul is Mogul {
+contract TournamentMogul is CompetitiveMogul {
+    constructor(address relay) CompetitiveMogul(relay) {}
+
     struct Bracket {
         address[8] entrants;
         uint256[3] rooms;
@@ -34,32 +36,45 @@ contract TournamentMogul is Mogul {
     }
 
     function signUpTournament(uint256 id) external {
+        _signUp(id, address(0));
+    }
+
+    function signUpWithKey(uint256 id, address delegate) external {
+        _signUp(id, delegate);
+    }
+
+    function _signUp(uint256 id, address delegate) private {
         Bracket storage bracket = brackets[id];
         if (id != currentTournament || bracket.signedUp == 8) revert InvalidAction();
         for (uint8 i = 0; i < bracket.signedUp; i++) {
             if (bracket.entrants[i] == msg.sender) revert InvalidAction();
         }
+        _recordEntry(id, msg.sender, delegate);
         bracket.entrants[bracket.signedUp++] = msg.sender;
         emit TournamentSignedUp(id, msg.sender);
         if (bracket.signedUp == 8) {
             for (uint8 stage = 0; stage < 2; stage++) {
                 uint256 room = _reserveRoom(id, bracket, stage);
                 for (uint8 seat = 0; seat < 4; seat++) {
-                    _seatPlayer(room, games[room], bracket.entrants[stage * 4 + seat]);
+                    address player = bracket.entrants[stage * 4 + seat];
+                    _seatPlayer(room, games[room], player);
+                    _registerSeat(id, room, player);
                 }
             }
         }
     }
 
     function withdrawTournament(uint256 id) external {
+        address player = _actor();
         Bracket storage bracket = brackets[id];
         if (id != currentTournament || bracket.signedUp == 8) revert InvalidAction();
         for (uint8 i = 0; i < bracket.signedUp; i++) {
-            if (bracket.entrants[i] != msg.sender) continue;
+            if (bracket.entrants[i] != player) continue;
             uint8 last = --bracket.signedUp;
             for (; i < last; i++) bracket.entrants[i] = bracket.entrants[i + 1];
             delete bracket.entrants[last];
-            emit TournamentWithdrew(id, msg.sender);
+            delete entryDelegate[id][player];
+            emit TournamentWithdrew(id, player);
             return;
         }
         revert Forbidden();
@@ -68,7 +83,7 @@ contract TournamentMogul is Mogul {
     function concedeTournament(uint256 room) external {
         Match storage game = _game(room);
         if (tournamentRooms[room].bracket == 0 || game.phase < Phase.Roll || game.phase > Phase.Manage ||
-            game.pending.kind != Job.None || game.players[game.turn] != msg.sender) revert InvalidAction();
+            game.pending.kind != Job.None || game.players[game.turn] != _actor()) revert InvalidAction();
         _retire(game, game.turn + 1);
         _next(room, game);
     }
@@ -100,6 +115,8 @@ contract TournamentMogul is Mogul {
             finalGame.bankrupt[3] = true;
             _seatPlayer(finalRoom, finalGame, bracket.winners[0]);
             _seatPlayer(finalRoom, finalGame, bracket.winners[1]);
+            _registerSeat(entry.bracket, finalRoom, bracket.winners[0]);
+            _registerSeat(entry.bracket, finalRoom, bracket.winners[1]);
             _startTurn(finalRoom, finalGame);
         }
     }

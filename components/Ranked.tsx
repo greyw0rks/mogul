@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, ShieldCheck, Trophy, UsersRound } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { describe, RANKED_CONTRACT, TOURNAMENT_CONTRACT, readRankedLeaderboard, readRankedQueue, roomQuery, shortAddress, writeAt } from "../lib/chain";
+import { describe, ACTIVE_RANKED_CONTRACT, ACTIVE_TOURNAMENT_CONTRACT, RANKED_ENTRY_CONTRACT, readRankedLeaderboard, readRankedQueue, roomQuery, shortAddress, writeAt } from "../lib/chain";
 import { useSepoliaFunds, WalletFunding, WalletSetup, type WalletContext } from "./WalletSetup";
 
 function useRankedSnapshot<T>(load:()=>Promise<T>,interval:number) {
@@ -40,7 +40,7 @@ function RankedQueue({address}: {address:string}) {
     if (busy) return;
     setBusy(join?"Joining queue…":"Leaving queue…");
     setError("");
-    try {await writeAt(RANKED_CONTRACT,join?"joinRankedQueue":"leaveRankedQueue");}
+    try {await writeAt(join?ACTIVE_RANKED_CONTRACT:(data?.target??ACTIVE_RANKED_CONTRACT),join?"joinRankedQueue":"leaveRankedQueue");}
     catch (failure) {setError(describe(failure));}
     finally {refresh();setBusy("");}
   }
@@ -48,17 +48,17 @@ function RankedQueue({address}: {address:string}) {
     : <p role="status">Checking your ranked seat…</p>;
   if (data.active) return <>
     <p>Your four-player match is ready. Reopen it from this wallet at any time.</p>
-    <Link className="button primary" href={`/app/match?${roomQuery(data.room,"ranked")}`}>Open Ranked Match <ArrowRight size={16}/></Link>
+    <Link className="button primary" href={`/app/match?${roomQuery(data.room,data.mode)}`}>Open Ranked Match <ArrowRight size={16}/></Link>
   </>;
   return <>
     <p role="status" className="ranked-queue-count"><UsersRound size={16}/> {data.waiting} of 4 wallets waiting</p>
-    <p>{data.expires ? `You’re queued until ${new Intl.DateTimeFormat(undefined,{timeStyle:"short"}).format(data.expires*1000)}. You can close this tab and return with the same wallet.` : "Your spot stays open for 15 minutes. The fourth wallet starts the match."}</p>
+    <p>{data.expires ? `You’re queued until ${new Intl.DateTimeFormat(undefined,{timeStyle:"short"}).format(data.expires*1000)}. You can close this tab and return with the same wallet.` : "Confirm once to queue. The fourth wallet starts the match, and your browser key handles the rest. Your spot stays open for 15 minutes."}</p>
     {funds.balance===0n&&<WalletFunding address={address} state={funds}/>}
     <div className="actions">
-      <button type="button" className={`button ${data.expires?"secondary":"primary"}`} disabled={Boolean(busy)||failed||funds.balance===0n} onClick={()=>void change(!data.expires)}>
+      <button type="button" className={`button ${data.expires?"secondary":"primary"}`} disabled={Boolean(busy)||failed||(funds.balance===0n&&(!data.expires||data.target!==RANKED_ENTRY_CONTRACT))} onClick={()=>void change(!data.expires)}>
         {busy || (data.expires?"Leave Ranked Queue":"Join Ranked Queue")}
       </button>
-      {data.room!==0n&&<Link className="button secondary" href={`/app/match?${roomQuery(data.room,"ranked")}`}>Last Ranked Result</Link>}
+      {data.lastRoom!==0n&&<Link className="button secondary" href={`/app/match?${roomQuery(data.lastRoom,data.lastMode)}`}>Last Ranked Result</Link>}
     </div>
     {failed&&<p className="alert" role="status">Waiting for Sepolia to refresh the queue.</p>}
     {error&&<p className="alert error" role="alert">{error}</p>}
@@ -103,23 +103,23 @@ function Leaderboard({address}: {address:string}) {
 export function Ranked({walletState}: {walletState:WalletContext}) {
   return <main id="main" className="inner">
     <div className="page-heading"><div><h1>Competitive Arena</h1><p>Join a four-wallet ranked match on Sepolia.</p></div>
-      {TOURNAMENT_CONTRACT&&<Link href="/app/tournaments" className="button secondary"><Trophy size={17}/> Tournaments <ArrowRight size={16}/></Link>}
+      {ACTIVE_TOURNAMENT_CONTRACT&&<Link href="/app/tournaments" className="button secondary"><Trophy size={17}/> Tournaments <ArrowRight size={16}/></Link>}
     </div>
     <section className="card panel ranked-queue">
       <div>
         <div className="eyeline"><ShieldCheck size={17}/> Ranked · Sepolia</div>
         <h2>Ranked Matchmaking</h2>
-        {!RANKED_CONTRACT ? <p>Ranked matchmaking is unavailable in this build.</p> : !walletState.address ?
+        {!ACTIVE_RANKED_CONTRACT ? <p>Ranked matchmaking is unavailable in this build.</p> : !walletState.address ?
           <WalletSetup walletState={walletState}/> : <RankedQueue key={walletState.address.toLowerCase()} address={walletState.address}/>}
       </div>
       <img src="/art/ranked.webp" alt="" width={255} height={152}/>
     </section>
-    {RANKED_CONTRACT&&<Leaderboard address={walletState.address}/>}
+    {ACTIVE_RANKED_CONTRACT&&<Leaderboard address={walletState.address}/>}
   </main>;
 }
 
 export function RankedEntry() {
-  if (!RANKED_CONTRACT) return null;
+  if (!ACTIVE_RANKED_CONTRACT) return null;
   return <article className="card play-card">
     <img src="/art/ranked.webp" alt=""/>
     <div><span className="pill"><Trophy size={15}/> Ranked · Sepolia</span><h2>Ranked Matchmaking</h2>
