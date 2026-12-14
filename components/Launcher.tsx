@@ -16,7 +16,7 @@ import { Community } from "./Social";
 import { Profile } from "./Profile";
 import { Practice } from "./Practice";
 import { cash, TILES } from "../lib/board";
-import { ACTIVE_ROOM_KEY, ACTIVE_ROOM_MODE_KEY, CITY_CONTRACT, WORLD_CONTRACT, PROTECTED_CONTRACT, INFRASTRUCTURE_CONTRACT, TRADE_CONTRACT, DISTRICT_CONTRACT, CLASS_CONTRACT, DEVELOPMENT_CONTRACT, SESSION_CONTRACT, PRIVATE_SESSION_CONTRACT, LIFETIME_SESSION_CONTRACT, ENTRY_SESSION_CONTRACT, TOURNAMENT_ENTRY_CONTRACT, CONTRACT, LENDING_CONTRACT, MARKET_CONTRACT, marketMode, queryRoomMode, readRoomMode, readRoom, roomQuery, type RoomMode } from "../lib/chain";
+import { SURVIVAL_CONTRACT, STANDING_TOURNAMENT, ACTIVE_ROOM_KEY, ACTIVE_ROOM_MODE_KEY, CITY_CONTRACT, WORLD_CONTRACT, PROTECTED_CONTRACT, INFRASTRUCTURE_CONTRACT, TRADE_CONTRACT, DISTRICT_CONTRACT, CLASS_CONTRACT, DEVELOPMENT_CONTRACT, SESSION_CONTRACT, PRIVATE_SESSION_CONTRACT, LIFETIME_SESSION_CONTRACT, ENTRY_SESSION_CONTRACT, TOURNAMENT_ENTRY_CONTRACT, CONTRACT, LENDING_CONTRACT, MARKET_CONTRACT, marketMode, queryRoomMode, readRoomMode, readRoom, roomQuery, type RoomMode } from "../lib/chain";
 import { readPractice, type Match } from "../lib/practice";
 
 const destinations = [
@@ -71,7 +71,7 @@ function Heading({title,description}: {title:string;description:string}) {
   return <div className="page-heading"><div><h1>{title}</h1><p>{description}</p></div></div>;
 }
 
-const newCityLobby = ENTRY_SESSION_CONTRACT ? "/app/lobby?entry-session=1" : LIFETIME_SESSION_CONTRACT ? "/app/lobby?lifetime-session=1" : PRIVATE_SESSION_CONTRACT ? "/app/lobby?private-session=1" : SESSION_CONTRACT ? "/app/lobby?session=1" : DEVELOPMENT_CONTRACT ? "/app/lobby?development=1" : CLASS_CONTRACT ? "/app/lobby?classes=1" : DISTRICT_CONTRACT ? "/app/lobby?districts=1" : TRADE_CONTRACT ? "/app/lobby?bundles=1" : CITY_CONTRACT ? "/app/lobby?cities=1" : "/app/lobby";
+const newCityLobby = SURVIVAL_CONTRACT ? "/app/lobby?survival=1" : ENTRY_SESSION_CONTRACT ? "/app/lobby?entry-session=1" : LIFETIME_SESSION_CONTRACT ? "/app/lobby?lifetime-session=1" : PRIVATE_SESSION_CONTRACT ? "/app/lobby?private-session=1" : SESSION_CONTRACT ? "/app/lobby?session=1" : DEVELOPMENT_CONTRACT ? "/app/lobby?development=1" : CLASS_CONTRACT ? "/app/lobby?classes=1" : DISTRICT_CONTRACT ? "/app/lobby?districts=1" : TRADE_CONTRACT ? "/app/lobby?bundles=1" : CITY_CONTRACT ? "/app/lobby?cities=1" : "/app/lobby";
 
 function Play({match,room,quick,walletState}: {match:Match|null;room:bigint|null;quick:RoomMode;walletState:ReturnType<typeof useWallet>}) {
   return <main id="main" className="inner"><Heading title="Play MOGUL" description="Choose how to play."/>
@@ -92,9 +92,9 @@ function Guide() {
     [Building2,"Acquire and develop","Buy a property when you land on it. Develop it on a later Manage action to increase rent."],
     [Gavel,"Bid in secret","Send an eligible bid above the reserve, or pass. The highest bid wins and the city releases the other reservations."],
     [Handshake,"Strike a deal","Offer a property to another player for a price you choose. If they accept and can pay, the property and cash settle together."],
-    [Trophy,"Win the city","Be the last solvent player or hold the highest net worth after eight rounds."]
+    [Trophy,"Win the city","Be the last solvent player. In ranked and tournament games, three consecutive turns without rolling eliminate you."]
   ] as const;
-  return <main id="main" className="inner"><Heading title="How to Play" description="Build the most valuable empire in Emerald City."/><div className="guide-list">{steps.map(([Icon,title,copy])=><article className="card panel" key={title}><span><Icon size={23}/></span><div><h2>{title}</h2><p>{copy}</p></div></article>)}</div>
+  return <main id="main" className="inner"><Heading title="How to Play" description="Keep your empire solvent until every rival is out."/><div className="guide-list">{steps.map(([Icon,title,copy])=><article className="card panel" key={title}><span><Icon size={23}/></span><div><h2>{title}</h2><p>{copy}</p></div></article>)}</div>
     <Link className="button primary" href="/app/match">Start Practice <ArrowRight size={17}/></Link>
   </main>;
 }
@@ -160,7 +160,7 @@ export function Launcher({section}: {section:string}) {
   const [requestedFriend,setRequestedFriend]=useState<string|null>(null);
   const [requestedProfile,setRequestedProfile]=useState<string|null>(null);
   const [bracket,setBracket]=useState<bigint|null>(null);
-  const [entryBracket,setEntryBracket]=useState(false);
+  const [entryBracket,setEntryBracket]=useState<0|1|2>(0);
   const [newRoomMode,setNewRoomMode]=useState<RoomMode>("");
   const [practicePortfolio,setPracticePortfolio]=useState(false);
   const [startTile,setStartTile] = useState<number | undefined>(undefined);
@@ -170,10 +170,11 @@ export function Launcher({section}: {section:string}) {
     const queryRoom = readRoom(params.get("room"));
     setMatch(readPractice());
     setExplicit(queryRoom);
-    setNewRoomMode(params.get("entry-session")==="1"?"entry-session":params.get("lifetime-session")==="1"?"lifetime-session":params.get("private-session")==="1"?"private-session":params.get("session")==="1"?"session":params.get("development")==="1"?"development":params.get("classes")==="1"?"classes":params.get("districts")==="1"?"districts":params.get("bundles")==="1"?"bundles":params.get("infrastructure")==="1"?"infrastructure":params.get("protected")==="1"?"protected":params.get("world")==="1"?"world":params.get("cities")==="1"?"cities":params.get("market")==="1"?"market":params.get("lending")==="1"?"lending":ENTRY_SESSION_CONTRACT?"entry-session":LIFETIME_SESSION_CONTRACT?"lifetime-session":PRIVATE_SESSION_CONTRACT?"private-session":SESSION_CONTRACT?"session":DEVELOPMENT_CONTRACT?"development":CLASS_CONTRACT?"classes":DISTRICT_CONTRACT?"districts":TRADE_CONTRACT?"bundles":CITY_CONTRACT?"cities":"");
+    setNewRoomMode(params.get("survival")==="1"?"survival":params.get("entry-session")==="1"?"entry-session":params.get("lifetime-session")==="1"?"lifetime-session":params.get("private-session")==="1"?"private-session":params.get("session")==="1"?"session":params.get("development")==="1"?"development":params.get("classes")==="1"?"classes":params.get("districts")==="1"?"districts":params.get("bundles")==="1"?"bundles":params.get("infrastructure")==="1"?"infrastructure":params.get("protected")==="1"?"protected":params.get("world")==="1"?"world":params.get("cities")==="1"?"cities":params.get("market")==="1"?"market":params.get("lending")==="1"?"lending":SURVIVAL_CONTRACT?"survival":ENTRY_SESSION_CONTRACT?"entry-session":LIFETIME_SESSION_CONTRACT?"lifetime-session":PRIVATE_SESSION_CONTRACT?"private-session":SESSION_CONTRACT?"session":DEVELOPMENT_CONTRACT?"development":CLASS_CONTRACT?"classes":DISTRICT_CONTRACT?"districts":TRADE_CONTRACT?"bundles":CITY_CONTRACT?"cities":"");
     const requestedBracket=readRoom(params.get("bracket"));
     setBracket(requestedBracket);
-    setEntryBracket(Boolean(TOURNAMENT_ENTRY_CONTRACT)&&(params.get("entry")==="1"||(!requestedBracket&&params.get("archive")!=="1")));
+    const latestBracket=!requestedBracket&&params.get("archive")!=="1"&&params.get("entry")===null;
+    setEntryBracket(STANDING_TOURNAMENT&&(params.get("entry")==="2"||latestBracket)?2:TOURNAMENT_ENTRY_CONTRACT&&(params.get("entry")==="1"||latestBracket)?1:0);
     setRequestedProfile(params.get("wallet"));
     setRequestedFriend(params.get("friend"));
     setPracticePortfolio(params.get("view")==="practice");

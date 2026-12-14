@@ -16,11 +16,11 @@ const cityNames = new Set(["createCityMatch","createCityQuickMatch","cityOf","ba
 const marketNames = new Set(["viewMarket","quoteProperty","MarketChanged"]);
 const lendingNames = new Set(["viewLoan","borrow","repayLoan","LoanOpened","LoanRepaid","LoanDefaulted","LoanDecision"]);
 const tournamentNames = new Set([
-  "signUpWithKey", "entryDelegate", "viewTournament", "signUpTournament", "withdrawTournament", "tournamentRooms", "concedeTournament",
+  "missedTurns", "TurnMissed", "signUpWithKey", "entryDelegate", "viewTournament", "signUpTournament", "withdrawTournament", "tournamentRooms", "concedeTournament",
   "TournamentSignedUp", "TournamentWithdrew", "TournamentRoomOpened", "TournamentAdvanced", "TournamentCompleted"
 ]);
 const rankedNames = new Set([
-  "joinRankedWithKey", "entryDelegate", "rankedMatches", "rankedQueue", "rankedStandings", "joinRankedQueue", "leaveRankedQueue", "concedeRanked",
+  "missedTurns", "TurnMissed", "joinRankedWithKey", "entryDelegate", "rankedMatches", "rankedQueue", "rankedStandings", "joinRankedQueue", "leaveRankedQueue", "concedeRanked",
   "RankedMatchCreated", "RankedResult", "RankedQueueJoined", "RankedQueueLeft", "RankedConceded"
 ]);
 

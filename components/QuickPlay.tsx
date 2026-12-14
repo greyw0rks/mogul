@@ -6,13 +6,13 @@ import { ArrowRight, Bot, Check, Coins, Wallet, Zap } from "lucide-react";
 import { BrowserProvider, Wallet as SessionWallet } from "ethers";
 import { useCallback, useEffect, useState } from "react";
 import { CityPicker } from "./CityPicker";
-import { CITY_CONTRACT, WORLD_CONTRACT, PROTECTED_CONTRACT, INFRASTRUCTURE_CONTRACT, TRADE_CONTRACT, DISTRICT_CONTRACT, CLASS_CONTRACT, DEVELOPMENT_CONTRACT, SESSION_CONTRACT, PRIVATE_SESSION_CONTRACT, LIFETIME_SESSION_CONTRACT, ENTRY_SESSION_CONTRACT, CONTRACT, authorizeMatchSession, sessionMode, privateSessionMode, entrySessionMode, lifetimeSessionMode, cityMode, timedQuickMode, roomContract, roomQuery, type QuickMode, chainContract, connectedAddress, rememberRoom, describe, wallet, writeAt } from "../lib/chain";
+import { SURVIVAL_CONTRACT, CITY_CONTRACT, WORLD_CONTRACT, PROTECTED_CONTRACT, INFRASTRUCTURE_CONTRACT, TRADE_CONTRACT, DISTRICT_CONTRACT, CLASS_CONTRACT, DEVELOPMENT_CONTRACT, SESSION_CONTRACT, PRIVATE_SESSION_CONTRACT, LIFETIME_SESSION_CONTRACT, ENTRY_SESSION_CONTRACT, CONTRACT, authorizeMatchSession, sessionMode, privateSessionMode, entrySessionMode, lifetimeSessionMode, cityMode, timedQuickMode, roomContract, roomQuery, type QuickMode, chainContract, connectedAddress, rememberRoom, describe, wallet, writeAt } from "../lib/chain";
 import { useSepoliaFunds, WalletFunding, WalletSetup, type WalletContext } from "./WalletSetup";
 import { quickIntent } from "../lib/quick-intent.mjs";
 
 export const QUICK_PLAY = process.env.NEXT_PUBLIC_MOGUL_QUICK_PLAY==="1";
 const api="/api/quick-play";
-const modeKey=(mode:QuickMode)=>mode==="16"?"entry-session-":mode==="15"?"lifetime-session-":mode==="14"?"private-session-":mode==="13"?"session-":mode==="12"?"development-":mode==="11"?"classes-":mode==="10"?"districts-":mode==="9"?"bundles-":mode==="8"?"infrastructure-":mode==="7"?"protected-":mode==="6"?"world-":mode==="5"?"cities-":mode==="4"?"market-":mode==="3"?"lending-":mode==="2"?"timed-":mode==="1"?"wait-":"";
+const modeKey=(mode:QuickMode)=>mode==="17"?"survival-":mode==="16"?"entry-session-":mode==="15"?"lifetime-session-":mode==="14"?"private-session-":mode==="13"?"session-":mode==="12"?"development-":mode==="11"?"classes-":mode==="10"?"districts-":mode==="9"?"bundles-":mode==="8"?"infrastructure-":mode==="7"?"protected-":mode==="6"?"world-":mode==="5"?"cities-":mode==="4"?"market-":mode==="3"?"lending-":mode==="2"?"timed-":mode==="1"?"wait-":"";
 const resumeKey=(address:string,mode:QuickMode="",city=0)=>`mogul-quick-${modeKey(mode)}room-${address.toLowerCase()}${cityMode(mode)?`-${city}`:""}`;
 const sessionKey=(room:bigint,address:string,mode:QuickMode="")=>`mogul-quick-${modeKey(mode)}session-${room}-${address.toLowerCase()}`;
 const launchSteps=[[Wallet,"Connect wallet"],[Coins,"Get test ETH"],[Bot,"Start match"]] as const;
@@ -90,7 +90,7 @@ export function QuickPlayLaunch({walletState}: {walletState:WalletContext}) {
       const address=await connectedAddress();
       if (!address) throw new Error("Switch your wallet to Sepolia.");
       if (ready.bots.some(bot=>bot.address.toLowerCase()===address.toLowerCase())) throw new Error("Use a human-controlled wallet to start Quick Play.");
-      const mode:QuickMode=ready.sessionKeys?(ready.contract.toLowerCase()===ENTRY_SESSION_CONTRACT.toLowerCase()?"16":ready.contract.toLowerCase()===LIFETIME_SESSION_CONTRACT.toLowerCase()?"15":ready.contract.toLowerCase()===PRIVATE_SESSION_CONTRACT.toLowerCase()?"14":"13"):ready.developmentPaths?"12":ready.propertyClasses?"11":ready.districtBonuses?"10":ready.bundles?"9":ready.infrastructure?"8":ready.protection?"7":ready.world?"6":ready.cities?"5":ready.market?"4":ready.lending?"3":ready.timedTurns?"2":ready.waitingTurns?"1":"";
+      const mode:QuickMode=ready.sessionKeys?(ready.contract.toLowerCase()===SURVIVAL_CONTRACT.toLowerCase()?"17":ready.contract.toLowerCase()===ENTRY_SESSION_CONTRACT.toLowerCase()?"16":ready.contract.toLowerCase()===LIFETIME_SESSION_CONTRACT.toLowerCase()?"15":ready.contract.toLowerCase()===PRIVATE_SESSION_CONTRACT.toLowerCase()?"14":"13"):ready.developmentPaths?"12":ready.propertyClasses?"11":ready.districtBonuses?"10":ready.bundles?"9":ready.infrastructure?"8":ready.protection?"7":ready.world?"6":ready.cities?"5":ready.market?"4":ready.lending?"3":ready.timedTurns?"2":ready.waitingTurns?"1":"";
       const target=roomContract(mode);
       if (!target || ready.contract.toLowerCase()!==target.toLowerCase()) throw new Error("Quick Play is being updated.");
       const key=resumeKey(address,mode,city);

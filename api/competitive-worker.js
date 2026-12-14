@@ -34,8 +34,8 @@ export default competitiveQueue.handleNodeCallback(async job=>{
     await scheduleCompetitiveScan(cursors,checkedAt);
     return;
   }
-  if (job.kind!=="turn" || !["ranked","tournament"].includes(job.mode)
-    || !roomNumber.test(job.room) || !Number.isInteger(job.turn) || job.turn<0 || job.turn>32) return;
+  if (job.kind!=="turn" || !["ranked","tournament","standingRanked","standingTournament"].includes(job.mode)
+    || !roomNumber.test(job.room) || !Number.isInteger(job.turn) || job.turn<0 || job.turn>0xffffffff) return;
   const entry=competitiveGames[job.mode];
   if (!entry || job.contract!==entry.address) return;
   if (await entry.game.runCompetitiveTurn(job)==="wait") throw new AwaitingSepolia();

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, Bell, BookOpen, Building2, ChevronRight, CircleDollarSign, Clock3, Crown, Dice5, Gavel, Layers3, Play, ShieldCheck, Trophy, UsersRound } from "lucide-react";
 import { useEffect, useState } from "react";
-import { cash, ROUNDS } from "../lib/board";
+import { cash } from "../lib/board";
 import { RANKED_CONTRACT } from "../lib/chain";
 import { emptyProgress, readProgress, type Match } from "../lib/practice";
 
@@ -63,7 +63,7 @@ export function Dashboard({match}: {match: Match | null}) {
         <div className="section-header"><h2>{match?.phase === "complete" ? "Last Match" : match ? "Continue Playing" : "Start Here"}</h2></div>
         <div className="continue card">
           <img src="/art/city.webp" alt=""/>
-          <div><strong>{match ? "Emerald City — Practice" : "Your first match"}</strong><small>{match?.phase === "complete" ? match.winner === 0 ? "You won" : "Match complete" : match ? `Round ${Math.floor(match.turns/4)+1} of ${ROUNDS}` : "Learn the rules with three AI rivals"}</small></div>
+          <div><strong>{match ? "Emerald City — Practice" : "Your first match"}</strong><small>{match?.phase === "complete" ? match.winner === 0 ? "You won" : "Match complete" : match ? `Round ${Math.floor(match.turns/4)+1}` : "Learn the rules with three AI rivals"}</small></div>
           <Link className="button soft" href={match ? "/app/match" : "/app/guide"}>{match?.phase === "complete" ? "Match Details" : match ? "Resume" : "How to Play"} <ArrowRight size={16}/></Link>
         </div>
       </section>
@@ -78,7 +78,7 @@ export function Dashboard({match}: {match: Match | null}) {
         <h2>Emerald City</h2>
         <span className="pill">{mode.name}</span>
         <p>{ranked ? "Compete in four-wallet Sepolia matches and climb the leaderboard with verified wins." : mode.supported ? "Acquire properties, negotiate private deals and control key districts to build the most valuable empire." : `${mode.detail}. This mode is planned for a future release.`}</p>
-        <div className="city-facts"><div><UsersRound/><strong>4</strong><small>Players</small></div><div><Clock3/><strong>8</strong><small>Rounds</small></div><div><Layers3/><strong>24</strong><small>Tiles</small></div></div>
+        <div className="city-facts"><div><UsersRound/><strong>4</strong><small>Players</small></div><div><Clock3/><strong>2 min</strong><small>Per turn</small></div><div><Layers3/><strong>24</strong><small>Tiles</small></div></div>
         <Link className="button primary full" href={ranked?"/app/competitive":"/app/play"}>{ranked?"Join Ranked":mode.supported ? "Enter the City" : "Browse Playable Modes"} <ArrowRight size={19}/></Link>
       </section>
     </aside>

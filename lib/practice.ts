@@ -1,4 +1,4 @@
-import { COLORS, ROUNDS, START_CASH, TILES, propertyValue, tileRent, upgradeCost } from "./board.ts";
+import { COLORS, START_CASH, TILES, propertyValue, tileRent, upgradeCost } from "./board.ts";
 
 import { botProfile, pickPracticeBots, type BotId } from "./bots.ts";
 
@@ -131,6 +131,7 @@ export function act(previous: Match, action: Action): Match {
       if (owner >= 0 && owner !== game.turn) obligation(game, tileRent(landed.id, game.levels[landed.id]), owner);
       if (landed.bonus > 0) player.cash += landed.bonus;
       if (landed.bonus < 0) obligation(game, -landed.bonus);
+      if (player.out) return act(game,{type:"end"});
       break;
     }
     case "buy":
@@ -203,8 +204,8 @@ export function act(previous: Match, action: Action): Match {
         game.turn = (game.turn + 1) % 4;
         if (game.players[game.turn].out) game.turns++;
       } while (game.players[game.turn].out && remaining.length);
-      if (game.turns >= 4 * ROUNDS || remaining.length <= 1) {
-        game.winner = remaining.sort((a, b) => worth(game, b) - worth(game, a) || a - b)[0] ?? null;
+      if (remaining.length <= 1) {
+        game.winner = remaining[0] ?? null;
         game.phase = "complete";
       } else {
         game.phase = "roll";
@@ -225,13 +226,13 @@ export function botAction(game: Match): Action {
   }
   if (game.phase === "manage" && !player.out && !game.botUpgraded) {
     const profile = botProfile(player.botId, seat);
-    const roundsLeft = Math.max(0, ROUNDS - Math.floor(game.turns / 4) - 1);
+    const planningHorizon = 7;
     const options = TILES.flatMap(property => {
       const level = game.levels[property.id];
       if (game.owners[property.id] !== seat || level >= 4) return [];
       const cost = upgradeCost(property.id, level);
       if (player.cash - cost < botReserve(game, seat, property.id)) return [];
-      const expectedRent = property.rent * roundsLeft * profile.development;
+      const expectedRent = property.rent * planningHorizon * profile.development;
       return expectedRent >= cost ? [{ tile: property.id, score: expectedRent / cost }] : [];
     });
     const best = options.sort((a,b) => b.score-a.score || a.tile-b.tile)[0];

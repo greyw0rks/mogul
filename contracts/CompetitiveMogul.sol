@@ -12,6 +12,25 @@ abstract contract CompetitiveMogul is Mogul {
     address public immutable matchRelay;
     mapping(uint256 => mapping(address => address)) public entryDelegate;
 
+    mapping(uint256 => uint8[4]) public missedTurns;
+    event TurnMissed(uint256 indexed gameId, uint8 indexed seat, uint8 streak);
+
+    function _lastStanding() internal view override returns (bool) {
+        return matchRelay != address(0);
+    }
+
+    function _recordRoll(uint256 id, uint8 index) internal override {
+        delete missedTurns[id][index];
+    }
+
+    function _recordTurnEnd(uint256 id, Match storage game) internal override {
+        if (!_lastStanding() || game.phase != Phase.Roll) return;
+        uint8 streak = ++missedTurns[id][game.turn];
+        uint8 seat = game.turn + 1;
+        emit TurnMissed(id, seat, streak);
+        if (streak == 3) _retire(game, seat);
+    }
+
     constructor(address relay) {
         matchRelay = relay;
     }

@@ -12,7 +12,7 @@ interface IProtectionGame {
         uint8[24] levels;
         uint8 seats;
         uint8 turn;
-        uint8 turns;
+        uint32 turns;
         uint8 winner;
         uint8 lastDice;
         uint64 deadline;
@@ -27,10 +27,10 @@ interface IProtectionGame {
 
 contract ProtectionLedger {
     struct Protection {
-        uint8 coveredRound;
+        uint32 coveredRound;
         uint8 claimedForecast;
         uint8 repairedForecast;
-        uint8 readyRound;
+        uint32 readyRound;
     }
 
     address internal immutable game = msg.sender;
@@ -38,7 +38,7 @@ contract ProtectionLedger {
     mapping(uint256 => uint16) private hazards;
     error InvalidAction();
     error Forbidden();
-    event PropertyProtection(uint256 indexed gameId, uint8 indexed tile, uint8 indexed action, uint8 round);
+    event PropertyProtection(uint256 indexed gameId, uint8 indexed tile, uint8 indexed action, uint32 round);
 
     modifier onlyGame() {
         if (msg.sender != game) revert Forbidden();
@@ -63,7 +63,7 @@ contract ProtectionLedger {
         matchGame.applyProtection(id, tile, action, matchGame.basePriceForRoom(id, tile) * rate / 100);
     }
 
-    function _prepare(uint256 id, uint8 tile, uint8 action, uint8 round) private returns (uint8) {
+    function _prepare(uint256 id, uint8 tile, uint8 action, uint32 round) private returns (uint8) {
         Protection storage asset = protection[id][tile];
         uint16 incident = hazards[id];
         uint8 warning = uint8(incident >> 8);
@@ -84,7 +84,7 @@ contract ProtectionLedger {
         return 12;
     }
 
-    function recordPayment(uint256 id, uint8 tile, uint8 action, uint8 round) public virtual onlyGame {
+    function recordPayment(uint256 id, uint8 tile, uint8 action, uint32 round) public virtual onlyGame {
         Protection storage asset = protection[id][tile];
         if (action == 0) {
             asset.coveredRound = round;
@@ -99,12 +99,12 @@ contract ProtectionLedger {
         protection[id][tile].coveredRound = 0;
     }
 
-    function repaired(uint256 id, uint8 tile, uint8 round) public view returns (bool) {
+    function repaired(uint256 id, uint8 tile, uint32 round) public view returns (bool) {
         Protection storage asset = protection[id][tile];
         return asset.readyRound != 0 && asset.readyRound <= round;
     }
 
-    function hazardSample(uint256 id, uint8 round, uint32 sample) public onlyGame returns (uint32) {
+    function hazardSample(uint256 id, uint32 round, uint32 sample) public onlyGame returns (uint32) {
         uint8[24] memory owners = IProtectionGame(game).viewMatch(id).owners;
         uint8 occupied;
         for (uint8 tile; tile < 24; ++tile) {

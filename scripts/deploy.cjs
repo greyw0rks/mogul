@@ -9,15 +9,15 @@ async function main() {
     process.env.NEXT_PUBLIC_MOGUL_LENDING_ADDRESS,
     process.env.NEXT_PUBLIC_MOGUL_MARKET_ADDRESS
   ].filter(Boolean);
-  if (!["Mogul","RankedMogul","TournamentMogul","LendingMogul","MarketMogul","CityMogul","WorldMogul","ProtectedMogul","InfrastructureMogul","TradeMogul","DistrictMogul","ClassMogul","DevelopmentMogul","MogulSocial"].includes(contract)) throw new Error("Choose Mogul, RankedMogul, TournamentMogul, LendingMogul, MarketMogul, CityMogul, WorldMogul, ProtectedMogul, InfrastructureMogul, TradeMogul, DistrictMogul, ClassMogul, DevelopmentMogul or MogulSocial.");
+  if (!["Mogul","RankedMogul","TournamentMogul","LendingMogul","MarketMogul","CityMogul","WorldMogul","ProtectedMogul","InfrastructureMogul","TradeMogul","DistrictMogul","ClassMogul","DevelopmentMogul","SurvivalMogul","MogulSocial"].includes(contract)) throw new Error("Choose Mogul, RankedMogul, TournamentMogul, LendingMogul, MarketMogul, CityMogul, WorldMogul, ProtectedMogul, InfrastructureMogul, TradeMogul, DistrictMogul, ClassMogul, DevelopmentMogul, SurvivalMogul or MogulSocial.");
   const competitive=["RankedMogul","TournamentMogul"].includes(contract);
-  const relay=contract==="DevelopmentMogul"||competitive?await ethers.deployContract("MatchRelay"):null;
+  const relay=(contract==="DevelopmentMogul"||contract==="SurvivalMogul")||competitive?await ethers.deployContract("MatchRelay"):null;
   if (relay) await relay.waitForDeployment();
   const args = relay ? [await relay.getAddress()] : contract==="MogulSocial" ? [process.env.NEXT_PUBLIC_MOGUL_ADDRESS || ethers.ZeroAddress,games] : [];
   const game = await ethers.deployContract(contract,args);
   await game.waitForDeployment();
   let bundleLedger;
-  if (contract==="TradeMogul" || contract==="DistrictMogul" || contract==="ClassMogul" || contract==="DevelopmentMogul") {
+  if (contract==="TradeMogul" || contract==="DistrictMogul" || contract==="ClassMogul" || (contract==="DevelopmentMogul"||contract==="SurvivalMogul")) {
     const ledger = await ethers.deployContract("BundleLedger",[await game.getAddress()]);
     await ledger.waitForDeployment();
     bundleLedger = await ledger.getAddress();

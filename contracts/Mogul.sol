@@ -8,7 +8,7 @@ contract Mogul is ZamaEthereumConfig {
     enum Phase { Lobby, Roll, Buy, Manage, Auction, Scoring, Complete }
     enum Job { None, Dice, Purchase, Rent, Upgrade, Auction, Trade, Victory, LoanOpen, LoanRepay, PropertyService }
 
-    uint8 public constant ROUNDS = 8;
+    uint8 internal constant ROUNDS = 8;
     uint32 public constant START_CASH = 3500;
     uint64 public constant TURN_TIME = 180;
     uint64 public constant QUICK_TURN_TIME = 120;
@@ -28,7 +28,7 @@ contract Mogul is ZamaEthereumConfig {
         uint8[24] levels;
         uint8 seats;
         uint8 turn;
-        uint8 turns;
+        uint32 turns;
         uint8 winner;
         uint8 lastDice;
         bool triedPurchase;
@@ -78,8 +78,8 @@ contract Mogul is ZamaEthereumConfig {
 
     event MatchCreated(uint256 indexed gameId, address indexed creator);
     event PlayerJoined(uint256 indexed gameId, address indexed player, uint8 seat);
-    event QuickTurnActivated(uint256 indexed gameId, uint8 indexed turns, uint64 deadline);
-    event TurnStarted(uint256 indexed gameId, uint8 indexed seat, uint8 turns);
+    event QuickTurnActivated(uint256 indexed gameId, uint32 indexed turns, uint64 deadline);
+    event TurnStarted(uint256 indexed gameId, uint8 indexed seat, uint32 turns);
     event Rolled(uint256 indexed gameId, uint8 indexed seat, uint8 total, uint8 tile);
     event ProofRequested(uint256 indexed gameId, Job kind, bytes32 handle);
     event AffordabilityResolved(uint256 indexed gameId, Job kind, bool approved);
@@ -151,7 +151,7 @@ contract Mogul is ZamaEthereumConfig {
     function viewMatch(uint256 id) external view returns (
         address[4] memory players, uint8[4] memory positions, bool[4] memory bankrupt,
         uint8[24] memory owners, uint8[24] memory levels, uint8 seats, uint8 turn,
-        uint8 turns, uint8 winner, uint8 lastDice, uint64 deadline, Phase phase
+        uint32 turns, uint8 winner, uint8 lastDice, uint64 deadline, Phase phase
     ) {
         Match storage game = _game(id);
         return (game.players, game.positions, game.bankrupt, game.owners, game.levels, game.seats,
@@ -196,7 +196,7 @@ contract Mogul is ZamaEthereumConfig {
         return _game(id).scoringCursor;
     }
 
-    function startQuickTurn(uint256 id, uint8 expectedTurn) external {
+    function startQuickTurn(uint256 id, uint32 expectedTurn) external {
         Match storage game = _game(id);
         if (_actor() != game.players[0]) revert Forbidden();
         if (!_quickHuman(game) || game.phase != Phase.Roll || game.pending.kind != Job.None ||
@@ -209,10 +209,13 @@ contract Mogul is ZamaEthereumConfig {
         Match storage game = _active(id, Phase.Roll);
         // Six equiprobable outcomes are derived from each of two independent 16-bit
         // draws by rejection sampling in resolve. Only a randomness sample is opened.
+        _recordRoll(id, game.turn);
         euint32 random = FHE.randEuint32();
         FHE.makePubliclyDecryptable(random);
         _request(id, game, Job.Dice, FHE.toBytes32(random), 0, 0, 0, 0);
     }
+
+    function _recordRoll(uint256, uint8) internal virtual {}
 
     function buy(uint256 id) external {
         Match storage game = _active(id, Phase.Buy);
@@ -235,8 +238,11 @@ contract Mogul is ZamaEthereumConfig {
         if (block.timestamp <= game.deadline) {
             if (game.phase == Phase.Roll || game.players[game.turn] != _actor()) revert Forbidden();
         }
+        _recordTurnEnd(id, game);
         _next(id, game);
     }
+
+    function _recordTurnEnd(uint256, Match storage) internal virtual {}
 
     function openAuction(uint256 id) external {
         Match storage game = _active(id, Phase.Buy);
@@ -347,7 +353,7 @@ contract Mogul is ZamaEthereumConfig {
         _request(deal.gameId, game, Job.Trade, FHE.toBytes32(affordable), deal.tile, deal.seller, 0, offerId);
     }
 
-    function scoreNext(uint256 id) external {
+    function scoreNext(uint256 id) external virtual {
         Match storage game = _game(id);
         if (game.phase != Phase.Scoring || game.pending.kind != Job.None) revert InvalidAction();
         if (game.scoringCursor == 4) {
@@ -416,6 +422,10 @@ contract Mogul is ZamaEthereumConfig {
                 _retire(game, actor);
                 _onBankruptcy(id, actor);
                 emit Bankrupt(id, actor);
+                if (_lastStanding()) {
+                    _next(id, game);
+                    return;
+                }
             }
         } else if (work.kind == Job.Trade) {
             _settleTrade(id, game, work, approved);
@@ -495,7 +505,7 @@ contract Mogul is ZamaEthereumConfig {
             game.turns++;
             game.turn = (game.turn + 1) % 4;
         } while (game.bankrupt[game.turn]);
-        if (game.turns >= 4 * ROUNDS) {
+        if (!_lastStanding() && game.turns >= 4 * ROUNDS) {
             game.phase = Phase.Scoring;
             game.bestScore = FHE.asEuint32(0);
             FHE.allowThis(game.bestScore);
@@ -611,6 +621,10 @@ contract Mogul is ZamaEthereumConfig {
 
     function _renew(Match storage game) private {
         if (!_quickHuman(game) && !_fixedTurnClock()) game.deadline = uint64(block.timestamp) + _turnTime();
+    }
+
+    function _lastStanding() internal view virtual returns (bool) {
+        return false;
     }
 
     function _fixedTurnClock() internal view virtual returns (bool) {

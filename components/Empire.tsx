@@ -116,7 +116,7 @@ function LivePortfolio({address,explicit,saved}: {address:string;explicit:Destin
   return <>
     <section className="card panel portfolio-overview">
       <div><div className="eyeline"><MapPin size={16}/> Sepolia · Room #{String(destination.id)}</div>
-        <h2>{getCity(data.city).name}</h2><p>{data.phase===6?"Match complete":data.phase===0?"Waiting for players":`Round ${data.round} of 8`}</p></div>
+        <h2>{getCity(data.city).name}</h2><p>{data.phase===6?"Match complete":data.phase===0?"Waiting for players":`Round ${data.round}`}</p></div>
       <div className="actions"><Link className="button primary" href={`/app/match?${query}`}>Open Match <ArrowRight size={16}/></Link>
         <Link className="button secondary" href={`/app/empire/deals?${query}`}>Deal Room</Link>
         <Link className="button secondary" href={`/app/bank?${query}`}><LockKeyhole size={16}/> Private Vault</Link>

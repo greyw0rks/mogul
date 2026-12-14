@@ -35,9 +35,9 @@
       },
       {
         "indexed": false,
-        "internalType": "uint8",
+        "internalType": "uint32",
         "name": "round",
-        "type": "uint8"
+        "type": "uint32"
       }
     ],
     "name": "PropertyProtection",
@@ -79,9 +79,9 @@
       {
         "components": [
           {
-            "internalType": "uint8",
+            "internalType": "uint32",
             "name": "coveredRound",
-            "type": "uint8"
+            "type": "uint32"
           },
           {
             "internalType": "uint8",
@@ -94,9 +94,9 @@
             "type": "uint8"
           },
           {
-            "internalType": "uint8",
+            "internalType": "uint32",
             "name": "readyRound",
-            "type": "uint8"
+            "type": "uint32"
           }
         ],
         "internalType": "struct ProtectionLedger.Protection[24]",

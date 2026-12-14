@@ -52,10 +52,10 @@ function RankedQueue({address}: {address:string}) {
   </>;
   return <>
     <p role="status" className="ranked-queue-count"><UsersRound size={16}/> {data.waiting} of 4 wallets waiting</p>
-    <p>{data.expires ? `You’re queued until ${new Intl.DateTimeFormat(undefined,{timeStyle:"short"}).format(data.expires*1000)}. You can close this tab and return with the same wallet.` : "Confirm once to queue. The fourth wallet starts the match, and your browser key handles the rest. Your spot stays open for 15 minutes."}</p>
+    <p>{data.expires ? `You’re queued until ${new Intl.DateTimeFormat(undefined,{timeStyle:"short"}).format(data.expires*1000)}. You can close this tab and return with the same wallet.` : "Confirm once to queue. The fourth wallet starts the match, and your browser key handles the rest. Your spot stays open for 15 minutes. The last player standing wins. Miss three consecutive rolls and you’re eliminated."}</p>
     {funds.balance===0n&&<WalletFunding address={address} state={funds}/>}
     <div className="actions">
-      <button type="button" className={`button ${data.expires?"secondary":"primary"}`} disabled={Boolean(busy)||failed||(funds.balance===0n&&(!data.expires||data.target!==RANKED_ENTRY_CONTRACT))} onClick={()=>void change(!data.expires)}>
+      <button type="button" className={`button ${data.expires?"secondary":"primary"}`} disabled={Boolean(busy)||failed||(funds.balance===0n&&(!data.expires||data.target!==RANKED_ENTRY_CONTRACT&&data.target!==ACTIVE_RANKED_CONTRACT))} onClick={()=>void change(!data.expires)}>
         {busy || (data.expires?"Leave Ranked Queue":"Join Ranked Queue")}
       </button>
       {data.lastRoom!==0n&&<Link className="button secondary" href={`/app/match?${roomQuery(data.lastRoom,data.lastMode)}`}>Last Ranked Result</Link>}

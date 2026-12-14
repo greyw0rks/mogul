@@ -20,7 +20,7 @@ interface IPrivateMatch {
 }
 
 contract MatchRelay is EIP712 {
-    bytes4 private constant START_AND_ROLL = bytes4(keccak256("startAndRoll(uint256,uint8)"));
+    bytes4 private constant START_AND_ROLL = bytes4(keccak256("startAndRoll(uint256,uint32)"));
     bytes4 private constant REVEAL = bytes4(keccak256("revealPrivate(uint256,uint8,uint256,bytes32,address)"));
     bytes32 private constant ACTION = keccak256("MatchAction(address player,address target,bytes32 inputHash,uint256 nonce,uint64 deadline)");
     bytes32 private constant SESSION = keccak256("MatchSession(address player,address delegate,uint256 room,uint64 expires)");
@@ -164,8 +164,8 @@ contract MatchRelay is EIP712 {
                 room := mload(add(input, 36))
                 turn := mload(add(input, 68))
             }
-            if (turn > type(uint8).max) revert Unauthorized();
-            _call(game, abi.encodeWithSignature("startQuickTurn(uint256,uint8)", room, uint8(turn)), player);
+            if (turn > type(uint32).max) revert Unauthorized();
+            _call(game, abi.encodeWithSignature("startQuickTurn(uint256,uint32)", room, uint32(turn)), player);
             _call(game, abi.encodeWithSignature("roll(uint256)", room), player);
         } else {
             _call(action.target, action.input, player);
@@ -209,7 +209,7 @@ contract MatchRelay is EIP712 {
             if (operation == bytes4(keccak256("acceptBundle(uint256)"))) return _offerRoom(id);
             if (bundleLedger == address(0) && (operation == bytes4(keccak256("accept(uint256)"))
                 || operation == bytes4(keccak256("closeDeal(uint256)")))) return Mogul(game).viewDeal(id).gameId;
-            if (operation == START_AND_ROLL || operation == bytes4(keccak256("startQuickTurn(uint256,uint8)"))
+            if (operation == START_AND_ROLL || operation == bytes4(keccak256("startQuickTurn(uint256,uint32)"))
                 || operation == bytes4(keccak256("roll(uint256)"))
                 || operation == bytes4(keccak256("buy(uint256)"))
                 || operation == bytes4(keccak256("upgrade(uint256,uint8)"))

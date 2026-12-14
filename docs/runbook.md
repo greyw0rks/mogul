@@ -255,3 +255,11 @@ Queue entry or tournament signup registers a browser key. Ranked seating attache
 Competitive turns start automatically and use a fixed two-minute deadline, including any auction within the turn. A server worker discovers seated matches, schedules each two-minute expiry, and passes expired turns even when every player is offline. Pending Zama proofs and auction escrow settle before the pass. The same worker handles scoring and tournament advancement. A seated player can still retry a delayed pass from the board. The leaderboard combines results from both ranked deployments, and earlier brackets keep their existing links.
 
 Set a production `CRON_SECRET` for `/api/competitive-sweep`. After a rollout, send this endpoint on the production alias an authenticated GET to start its recurring queue scan. Vercel's daily schedule also restarts a missing scan. Only the live production deployment keeps scanning. The worker uses the funded `MOGUL_MATCH_SPONSOR_KEY` for pass and proof transactions. Keep that wallet separate from player seats.
+
+## Last player standing
+
+New Practice, Classic, Quick Play, ranked, and tournament matches continue until one player remains. Round numbers track progress. An unaffordable rent or city payment eliminates the debtor and immediately advances play.
+
+Ranked and tournament seats have two minutes to roll. Expiring in the roll phase counts one miss. Requesting a roll resets the streak, and the server waits for any pending proof before passing. A third consecutive missed turn eliminates the seat. Each tournament final begins with fresh counts.
+
+Deploy SurvivalMogul, RankedMogul and TournamentMogul with their own MatchRelay instances. Pair the three game addresses with the SURVIVAL, STANDING_RANKED and STANDING_TOURNAMENT settings in .env.example. Keep earlier addresses configured for active rooms and match history.

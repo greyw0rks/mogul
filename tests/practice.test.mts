@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { act, botAction, newMatch, worth, type Match } from "../lib/practice.ts";
-import { ROUNDS, START_CASH, TILES, tileRent, upgradeCost } from "../lib/board.ts";
+import { act, botAction, newMatch, type Match } from "../lib/practice.ts";
+import { START_CASH, TILES, tileRent, upgradeCost } from "../lib/board.ts";
 import { botProfile } from "../lib/bots.ts";
 
 test("the original board has 24 unique tiles and buys, upgrades, and charges upgraded rent", () => {
@@ -59,15 +59,17 @@ test("mandatory dues consume remaining cash and release the bankrupt player's pr
   assert.equal(after.levels[6],0);
 });
 
-test("eight full rounds resolve one winner with deterministic tie-breaking", () => {
+test("practice continues past round eight until the last opponent goes bankrupt", () => {
   let game: Match = newMatch();
-  for (let i=0;i<4*ROUNDS;i++) {
-    game=act(act(game,{type:"roll",dice:[1,1]}),{type:"end"});
-  }
+  for (let i=0;i<40;i++) game=act(act(game,{type:"roll",dice:[1,1]}),{type:"end"});
+  assert.equal(game.phase,"roll");
+  assert.equal(game.winner,null);
+  game.players[2].out=game.players[3].out=true;
+  game.players[0].cash=1;
+  game.players[0].position=6;
+  game=act(game,{type:"roll",dice:[1,2]});
   assert.equal(game.phase,"complete");
-  assert.equal(game.turns,4*ROUNDS);
-  assert.equal(game.winner,0);
-  assert.equal(worth(game,0),worth(game,1));
+  assert.equal(game.winner,1);
   assert.equal(act(game,{type:"roll",dice:[1,1]}),game);
 });
 

@@ -1,4 +1,4 @@
-import { Contract, JsonRpcProvider, Wallet, getAddress, hexlify, isAddress, parseEther, verifyMessage, verifyTypedData } from "ethers";
+import { Interface, Contract, JsonRpcProvider, Wallet, getAddress, hexlify, isAddress, parseEther, verifyMessage, verifyTypedData } from "ethers";
 import { createInstance, SepoliaConfig } from "@zama-fhe/relayer-sdk/node";
 import { matchActionDomain, matchSessionTypes, privateMatchSessionTypes, matchLifetimeTypes } from "../lib/match-action.mjs";
 import { quickIntent } from "../lib/quick-intent.mjs";
@@ -70,11 +70,12 @@ function viewBots(team) {
 }
 
 function service(address,queued,timed=false,lending=false,market=false,cities=false,world=false,protection=false,infrastructure=false,bundles=false,districtBonuses=false,propertyClasses=false,developmentPaths=false,sessionKeys=false) {
-  const tournament=address.toLowerCase()===process.env.MOGUL_TOURNAMENT_ENTRY_CONTRACT?.toLowerCase();
-  const competitive=tournament||address.toLowerCase()===process.env.MOGUL_RANKED_ENTRY_CONTRACT?.toLowerCase();
+  const tournament=[process.env.MOGUL_STANDING_TOURNAMENT_CONTRACT,process.env.MOGUL_TOURNAMENT_ENTRY_CONTRACT].some(target=>target?.toLowerCase()===address.toLowerCase());
+  const survival=address.toLowerCase()===process.env.MOGUL_SURVIVAL_CONTRACT?.toLowerCase();
+  const competitive=tournament||address.toLowerCase()===process.env.MOGUL_STANDING_RANKED_CONTRACT?.toLowerCase()||address.toLowerCase()===process.env.MOGUL_RANKED_ENTRY_CONTRACT?.toLowerCase();
   const game=new Contract(address,competitive?[...abi,...developmentAbi,...(tournament?tournamentAbi:rankedAbi)]:developmentPaths?[...abi,...marketAbi,...cityAbi,...bundleAbi,...developmentAbi]:bundles?[...abi,...marketAbi,...cityAbi,...bundleAbi]:cities?[...abi,...marketAbi,...cityAbi]:market?[...abi,...marketAbi]:abi,provider);
   const locks=new Set();
-  const registered=address===process.env.MOGUL_QUICK_ENTRY_SESSION_CONTRACT;
+  const registered=survival||address===process.env.MOGUL_QUICK_ENTRY_SESSION_CONTRACT;
   const lifetime=registered||address===process.env.MOGUL_QUICK_LIFETIME_SESSION_CONTRACT;
   async function requireIntent(input,origin,now) {
     if (!input || typeof input !== "object" || typeof input.room !== "string" || !/^[1-9]\d{0,18}$/.test(input.room) ||
@@ -127,7 +128,7 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
     const data=game.interface.encodeFunctionData(method,args);
     const tx={from:wallet.address,to:address,data};
     const estimate=await provider.estimateGas(tx);
-    const reserve=method==="resolve"?(tournament?2_000_000n:lending?300_000n:0n):0n;
+    const reserve=tournament && (method==="endTurn"||method==="resolve") ? 2_000_000n : lending&&method==="resolve" ? 300_000n : 0n;
     const gasLimit=estimate*115n/100n+reserve;
     if (gasLimit>(tournament?5_000_000n:limit) || balance<gasLimit*fee) throw new QuickError(409,`${bot.name} cannot cover this Sepolia transaction.`);
     try {
@@ -207,9 +208,9 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
     if (phase===3 && Number(view.owners[tile])===seat && view.levels[tile]===0n) {
       const basePrice=cities?Number(await game.basePriceForRoom(room,tile)):price(tile);
       const cost=Math.floor(basePrice/2);
-      const roundsLeft=8-Math.floor(Number(view.turns)/4)-1;
+      const planningHorizon=survival?7:8-Math.floor(Number(view.turns)/4)-1;
       const property=await quote(room,tile,0);
-      const rentalReturn=property.rent*roundsLeft*profile.development;
+      const rentalReturn=property.rent*planningHorizon*profile.development;
       if (rentalReturn>=cost || (developmentPaths&&property.value*.75>=cost)) {
         const cash=await openOwn(room,seat,bot,head);
         if (cash-cost>=reserve(view,seat,tile,profile)) {
@@ -303,7 +304,7 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
     const {room,host}=await requireIntent(input,origin,now);
     const {trigger,turn}=input;
     const start=trigger==="start";
-    if (!["start","end","proof","auction","bid",...(timed?["timeout"]:[])].includes(trigger) || !Number.isInteger(turn) || turn<0 || turn>32) {
+    if (!["start","end","proof","auction","bid",...(timed?["timeout"]:[])].includes(trigger) || !Number.isInteger(turn) || turn<0 || turn>0xffffffff) {
       throw new QuickError(400,"Invalid Quick Play handoff.");
     }
     const team=bots();
@@ -397,10 +398,11 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
       const receipt=await provider.getTransactionReceipt(job.transaction);
       if (!receipt) return "wait";
       if (receipt.status!==1 || receipt.to?.toLowerCase()!==(await game.matchRelay()).toLowerCase()) return "done";
-      const topic=game.interface.getEvent("QuickTurnActivated").topicHash;
+      const events=survival?game.interface:new Interface(["event QuickTurnActivated(uint256 indexed gameId,uint8 indexed turns,uint64 deadline)"]);
+      const topic=events.getEvent("QuickTurnActivated").topicHash;
       const activation=receipt.logs.find(log=>log.address===address&&log.topics[0]===topic);
       if (!activation) return "done";
-      const event=game.interface.parseLog(activation);
+      const event=events.parseLog(activation);
       if (event.args.gameId!==room || Number(event.args.turns)!==job.turn) return "done";
     }
     const view=await game.viewMatch(room);
@@ -454,6 +456,9 @@ function configuredService(name,timed,loans=false,market=false,cities=false,worl
 const durable=configuredService("MOGUL_QUICK_WAIT_CONTRACT",false);
 const timed=configuredService("MOGUL_QUICK_TIMED_CONTRACT",true);
 const lending=configuredService("MOGUL_QUICK_LENDING_CONTRACT",true,true);
+const standingRanked=configuredService("MOGUL_STANDING_RANKED_CONTRACT",false);
+const standingTournament=configuredService("MOGUL_STANDING_TOURNAMENT_CONTRACT",false);
+const survivalRooms=configuredService("MOGUL_SURVIVAL_CONTRACT",true,true,true,true,true,true,true,true,true,true,true,true);
 const rankedEntry=configuredService("MOGUL_RANKED_ENTRY_CONTRACT",false);
 const tournamentEntry=configuredService("MOGUL_TOURNAMENT_ENTRY_CONTRACT",false);
 const entrySessions=configuredService("MOGUL_QUICK_ENTRY_SESSION_CONTRACT",true,true,true,true,true,true,true,true,true,true,true,true);
@@ -472,10 +477,10 @@ const market=configuredService("MOGUL_QUICK_MARKET_CONTRACT",true,true,true);
 
 function quickService(address) {
   if (!address) return durable?.game;
-  return [rankedEntry,tournamentEntry,entrySessions,lifetimeSessions,privateSessions,sessions,development,classes,district,bundles,infrastructure,protectedWorld,world,cities,market,lending,timed,durable].find(entry=>entry?.address.toLowerCase()===String(address).toLowerCase())?.game;
+  return [standingRanked,standingTournament,survivalRooms,rankedEntry,tournamentEntry,entrySessions,lifetimeSessions,privateSessions,sessions,development,classes,district,bundles,infrastructure,protectedWorld,world,cities,market,lending,timed,durable].find(entry=>entry?.address.toLowerCase()===String(address).toLowerCase())?.game;
 }
 
-export const availableBots=()=>(entrySessions?.game??lifetimeSessions?.game??privateSessions?.game??sessions?.game??development?.game??classes?.game??district?.game??bundles?.game??infrastructure?.game??protectedWorld?.game??world?.game??cities?.game??market?.game??lending?.game??timed?.game??durable?.game??legacy).availableBots();
+export const availableBots=()=>(survivalRooms?.game??entrySessions?.game??lifetimeSessions?.game??privateSessions?.game??sessions?.game??development?.game??classes?.game??district?.game??bundles?.game??infrastructure?.game??protectedWorld?.game??world?.game??cities?.game??market?.game??lending?.game??timed?.game??durable?.game??legacy).availableBots();
 export const quickStep=(input,origin)=>legacy.quickStep(input,origin);
 export function prepareJob(input,origin) {
   const game=quickService(input?.contract);
@@ -490,4 +495,4 @@ export function runJob(job) {
 export { QuickError };
 
 
-export const competitiveGames=Object.fromEntries(Object.entries({ranked:rankedEntry,tournament:tournamentEntry}).filter(([,entry])=>entry));
+export const competitiveGames=Object.fromEntries(Object.entries({ranked:rankedEntry,tournament:tournamentEntry,standingRanked,standingTournament}).filter(([,entry])=>entry));

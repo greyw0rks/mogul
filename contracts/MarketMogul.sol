@@ -31,7 +31,7 @@ contract MarketMogul is LendingMogul {
     }
 
     function _onVerifiedRoll(uint256 id, Match storage game, uint32 sample) internal virtual override {
-        uint8 round = game.turns / 4 + 1;
+        uint8 round = uint8(game.turns / 4 + 1);
         Market memory previous = markets[id];
         if (previous.round == round) return;
 

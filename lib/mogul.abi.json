@@ -378,9 +378,9 @@
       },
       {
         "indexed": true,
-        "internalType": "uint8",
+        "internalType": "uint32",
         "name": "turns",
-        "type": "uint8"
+        "type": "uint32"
       },
       {
         "indexed": false,
@@ -440,9 +440,9 @@
       },
       {
         "indexed": false,
-        "internalType": "uint8",
+        "internalType": "uint32",
         "name": "turns",
-        "type": "uint8"
+        "type": "uint32"
       }
     ],
     "name": "TurnStarted",
@@ -482,19 +482,6 @@
         "internalType": "uint64",
         "name": "",
         "type": "uint64"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "ROUNDS",
-    "outputs": [
-      {
-        "internalType": "uint8",
-        "name": "",
-        "type": "uint8"
       }
     ],
     "stateMutability": "view",
@@ -925,9 +912,9 @@
         "type": "uint256"
       },
       {
-        "internalType": "uint8",
+        "internalType": "uint32",
         "name": "expectedTurn",
-        "type": "uint8"
+        "type": "uint32"
       }
     ],
     "name": "startQuickTurn",
@@ -1137,9 +1124,9 @@
         "type": "uint8"
       },
       {
-        "internalType": "uint8",
+        "internalType": "uint32",
         "name": "turns",
-        "type": "uint8"
+        "type": "uint32"
       },
       {
         "internalType": "uint8",

@@ -14,7 +14,7 @@ contract WorldMogul is CityMogul {
     }
 
     function _onVerifiedRoll(uint256 id, Match storage game, uint32 sample) internal virtual override {
-        uint8 round = game.turns / 4 + 1;
+        uint8 round = uint8(game.turns / 4 + 1);
         // Leave time for the impact and both recovery rounds before scoring.
         if (round > ROUNDS - 3) return;
         Market[] storage history = forecasts[id];
@@ -34,7 +34,7 @@ contract WorldMogul is CityMogul {
         Market[] storage history = forecasts[id];
         if (history.length == 0) return active;
         Market storage forecast = history[history.length - 1];
-        uint8 round = _game(id).turns / 4 + 1;
+        uint8 round = uint8(_game(id).turns / 4 + 1);
         uint8 elapsed = round - forecast.round;
         if (elapsed == 0 || elapsed >= 4) return active;
         uint16 denominator = uint16(1 << (elapsed - 1));

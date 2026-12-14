@@ -20,9 +20,9 @@ export function DistrictProjects({room,seat,available,fund}:{
         <h3>{districts[id].name}</h3>
         {project.opensRound
           ? <small>{round>=project.opensRound?`Open since round ${project.opensRound}`:`Funded · opens in round ${project.opensRound}`}</small>
-          : owns&&room.phase<5&&round<8
+          : owns&&room.phase<5&&(room.unlimited||round<8)
           ? <button type="button" className="button primary" disabled={!available} onClick={()=>fund(id)}>Fund upgrade · {cash(DISTRICT_COST)}</button>
-          : <small>{room.phase>=5||round>=8?"Funding closed":seat<0?"Connect a seated wallet to fund upgrades.":"Own a property here to fund this upgrade."}</small>}
+          : <small>{room.phase>=5||(!room.unlimited&&round>=8)?"Funding closed":seat<0?"Connect a seated wallet to fund upgrades.":"Own a property here to fund this upgrade."}</small>}
       </li>;
     })}</ul>
   </section>;

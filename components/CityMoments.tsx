@@ -125,7 +125,7 @@ function DistrictTimeline({forecast,round,city,closed}: {forecast:MarketEvent;ro
     <p>{worldEvent(forecast).detail}</p>
     <ol aria-label={`District event timeline for ${worldEvent(forecast).name}`}>
       {districtTimeline(forecast).map(step=><li key={step.round} aria-current={step.round===round?"step":undefined} data-past={step.round<round}>
-        <span>{step.round===9?"Final scoring":`Round ${step.round}`}</span>
+        <span>{`Round ${step.round}`}</span>
         <div><strong>{step.name}</strong><small>{closed&&step.round>round?"Match ended":
           step.market.valueBps===10_000&&step.market.rentBps===10_000?"Baseline prices and rents":marketChanges(step.market)}</small></div>
       </li>)}

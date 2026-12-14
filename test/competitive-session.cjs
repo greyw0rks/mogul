@@ -75,4 +75,56 @@ describe("Registered competitive matches",function () {
     await (await action(7,3,"endTurn",[3])).wait();
     assert.equal((await game.viewMatch(3)).turn,2n);
   });
+
+  async function expire(game,room) {
+    const {deadline}=await game.viewMatch(room);
+    await network.provider.send("evm_setNextBlockTimestamp",[Number(deadline)+1]);
+    await (await game.endTurn(room)).wait();
+  }
+
+  it("eliminates on the third consecutive missed ranked turn and resets on a roll",async()=>{
+    const {game,players,keys}=await fixture("RankedMogul");
+    for (let i=0;i<4;i++) await game.connect(players[i]).joinRankedWithKey(keys[i].address);
+    for (let i=0;i<8;i++) await expire(game,1);
+    assert.equal(await game.missedTurns(1,0),2n);
+    await game.roll(1);
+    assert.equal(await game.missedTurns(1,0),0n);
+    while ((await game.pendingJob(1)).kind!==0n) await confirmRoll(game,1);
+    await expire(game,1);
+    for (let i=1;i<=3;i++) await expire(game,1);
+    const result=await game.viewMatch(1);
+    assert.equal(result.phase,6n);
+    assert.equal(result.winner,1n);
+    assert.equal(await game.missedTurns(1,3),3n);
+  });
+
+  it("advances abandoned semifinals into a fresh final with its own missed-turn streaks",async()=>{
+    const {game,players,keys}=await fixture("TournamentMogul");
+    for(let i=0;i<8;i++) await game.connect(players[i]).signUpWithKey(1,keys[i].address);
+    for(let i=0;i<11;i++) {
+      for (const room of [1,2]) {
+        const state=await game.viewMatch(room);
+        const latest=await ethers.provider.getBlock("latest");
+        if (state.deadline>=latest.timestamp) await network.provider.send("evm_setNextBlockTimestamp",[Number(state.deadline)+1]);
+        await game.endTurn(room);
+      }
+    }
+    assert.equal((await game.viewMatch(3)).seats,2n);
+    assert.equal(await game.missedTurns(3,0),0n);
+    for(let i=0;i<5;i++) await expire(game,3);
+    assert.equal((await game.viewMatch(3)).winner,2n);
+    assert.equal(await game.currentTournament(),2n);
+  });
+
+  it("keeps a classic room live beyond round eight and the original byte counter",async()=>{
+    const players=await ethers.getSigners();
+    const game=await ethers.deployContract("SurvivalMogul",[ethers.ZeroAddress]);
+    await game.createCityMatch(0);
+    for (const player of players.slice(1,4)) await game.connect(player).joinMatch(1);
+    for(let i=0;i<260;i++) await expire(game,1);
+    const view=await game.viewMatch(1);
+    assert.equal(view.turns,260n);
+    assert.equal(view.phase,1n);
+    assert.equal(view.winner,0n);
+  });
 });

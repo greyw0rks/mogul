@@ -19,7 +19,7 @@ contract ProtectedMogul is WorldMogul {
     }
 
     function _finishPropertyService(uint256 id, Match storage game, Pending memory work) internal override {
-        protectionLedger.recordPayment(id, work.tile, work.recipient, game.turns / 4 + 1);
+        protectionLedger.recordPayment(id, work.tile, work.recipient, uint8(game.turns / 4 + 1));
     }
 
     function _award(uint256 id, Match storage game, uint8 tile, uint8 seat) internal override {
@@ -35,7 +35,7 @@ contract ProtectedMogul is WorldMogul {
     }
 
     function _onVerifiedRoll(uint256 id, Match storage game, uint32 sample) internal override {
-        uint8 round = game.turns / 4 + 1;
+        uint8 round = uint8(game.turns / 4 + 1);
         if (round == 1 || round > ROUNDS - 3 || forecasts[id].length != 0) return;
         uint32 hazard = protectionLedger.hazardSample(id, round, sample);
         if (hazard == 0) return;

@@ -7,7 +7,7 @@ describe("Match session approvals", function () {
     const [host,guest,third,fourth,payer,delegate,guestDelegate]=await ethers.getSigners();
     const relay=await ethers.deployContract("MatchRelay");
     const relayAddress=await relay.getAddress();
-    const game=await ethers.deployContract("DevelopmentMogul",[relayAddress]);
+    const game=await ethers.deployContract("SurvivalMogul",[relayAddress]);
     const target=await game.getAddress();
     const ledger=await ethers.deployContract("BundleLedger",[target]);
     await game.configureBundleLedger(await ledger.getAddress());
@@ -27,7 +27,7 @@ describe("Match session approvals", function () {
     assert.equal(await relay.registeredDelegate(2,guest.address),guestDelegate.address);
     assert.equal((await game.viewMatch(2)).players[1],guest.address);
 
-    const combined=new ethers.Interface(["function startAndRoll(uint256,uint8)"]);
+    const combined=new ethers.Interface(["function startAndRoll(uint256,uint32)"]);
     const grant={player:host.address,delegate:delegate.address,room:1,expires:0};
     const execute=async (input,signer=delegate,session=grant)=>{
       const {timestamp}=await ethers.provider.getBlock("latest");

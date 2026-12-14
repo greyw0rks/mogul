@@ -65,9 +65,9 @@
       },
       {
         "indexed": false,
-        "internalType": "uint8",
+        "internalType": "uint32",
         "name": "opensRound",
-        "type": "uint8"
+        "type": "uint32"
       }
     ],
     "name": "DistrictFunded",
@@ -123,9 +123,9 @@
             "type": "uint8"
           },
           {
-            "internalType": "uint8",
+            "internalType": "uint32",
             "name": "opensRound",
-            "type": "uint8"
+            "type": "uint32"
           }
         ],
         "internalType": "struct InfrastructureLedger.Project[4]",

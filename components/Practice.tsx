@@ -10,9 +10,9 @@ import { cash, DISTRICTS, getCity, ROUNDS, TILES, upgradeCost } from "../lib/boa
 import { propertyQuote, type MarketEvent } from "../lib/market";
 import { act, PRACTICE_TURN_SECONDS, botAction, dice, newMatch, readPractice, storePractice, worth, type Action, type Match } from "../lib/practice";
 
-export function MatchTitle({turns, label, children, city=0}: {city?:number;turns?: number; label: string; children?: React.ReactNode}) {
+export function MatchTitle({turns, label, children, city=0, unlimited=false}: {unlimited?:boolean;city?:number;turns?: number; label: string; children?: React.ReactNode}) {
   return <div className="page-heading"><div><span className="pill">{label}</span><h1>{getCity(city).name}</h1>
-    {turns !== undefined && <p>Classic · Round {Math.min(ROUNDS, Math.floor(turns/4)+1)} of {ROUNDS}</p>}</div>{children}</div>;
+    {turns !== undefined && <p>Round {unlimited?Math.floor(turns/4)+1:`${Math.min(ROUNDS,Math.floor(turns/4)+1)} of ${ROUNDS}`}</p>}</div>{children}</div>;
 }
 
 export function PropertyPanel({id, owner, level, children, market=null, city=0, upgrades=[],rentBonuses=[],classed=false,rentDevelopment}: {
@@ -102,13 +102,13 @@ export function Practice({initial, onSave, startTile}: {initial: Match | null; o
     setGame(next);
   }
   return <main id="main" className="inner">
-    <MatchTitle turns={game.turns} label="Local practice"><div className="actions"><CityMusic/><Link className="button secondary" href="/app/play">Back to Lobby</Link></div></MatchTitle>
+    <MatchTitle unlimited turns={game.turns} label="Local practice"><div className="actions"><CityMusic/><Link className="button secondary" href="/app/play">Back to Lobby</Link></div></MatchTitle>
     {humanTurn&&<div className={held?undefined:"match-turn-clock"}><TimedHumanTurn held={held} seconds={seconds} duration={PRACTICE_TURN_SECONDS}/></div>}
     {cityUpdate&&<CityUpdateFlash key={game.id+cityUpdate} message={cityUpdate} title="City Activity"/>}
     {game.phase === "complete" ? <section className="card panel results">
       <div className="result-art"><img src="/art/ranked.webp" alt=""/><Trophy size={52}/></div>
       <div><h2>{game.winner===0 ? "You built the biggest empire!" : game.winner===null ? "The match ended in a draw" : `${game.players[game.winner].name} wins Emerald City`}</h2>
-        <p>Cash and developed property values determine the final standings.</p>
+        <p>{game.players.filter(p=>!p.out).length===1?"The last solvent player wins.":"Final net worth"}</p>
         <ol>{game.players.map((p,i) => ({p,i,value:worth(game,i)})).sort((a,b) => Number(a.p.out)-Number(b.p.out) || b.value-a.value || a.i-b.i).map(({p,value}) => <li key={p.name}><strong>{p.name}</strong><span>{p.out ? "Bankrupt" : cash(value)}</span></li>)}</ol>
         <button className="button primary" onClick={()=>{setGame(newMatch());setDetail(null);setNotice("");}}>Play Again <ArrowRight size={18}/></button>
       </div>

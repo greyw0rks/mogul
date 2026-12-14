@@ -16,7 +16,7 @@ import { queue, topic } from "../server/quick-queue.mjs";
 
 const provider=new JsonRpcProvider(process.env.SEPOLIA_RPC_URL||"https://ethereum-sepolia-rpc.publicnode.com",11155111,{staticNetwork:true,batchMaxCount:1});
 const gameAbi=[...baseAbi,...bundleAbi,...developmentAbi,...loanAbi,...protectionAbi,...rankedAbi,...tournamentAbi];
-const gameInterface=new Interface([...gameAbi,"function startAndRoll(uint256 room,uint8 turn)"]);
+const gameInterface=new Interface([...gameAbi,"function startAndRoll(uint256 room,uint8 turn)","function startAndRoll(uint256 room,uint32 turn)","function startQuickTurn(uint256,uint8)"]);
 const ledgerInterface=new Interface([...protectionAbi,...infrastructureAbi]);
 const bundleInterface=new Interface(bundleAbi);
 const matchMethods=new Set(["startQuickTurn","startAndRoll","roll","buy","upgrade","develop","endTurn","openAuction","bid","requestAuction","releaseBid",
@@ -36,8 +36,8 @@ async function sponsor(request) {
   }
   const now=Math.floor(Date.now()/1000);
   if(input.deadline<now||input.deadline>now+360) throw new ActionError(400,"The match signature expired. Please sign again.");
-  const competitiveGames=[process.env.MOGUL_RANKED_ENTRY_CONTRACT,process.env.MOGUL_TOURNAMENT_ENTRY_CONTRACT].filter(Boolean);
-  const privateSessions=[...competitiveGames,process.env.MOGUL_QUICK_ENTRY_SESSION_CONTRACT,process.env.MOGUL_QUICK_LIFETIME_SESSION_CONTRACT,process.env.MOGUL_QUICK_PRIVATE_SESSION_CONTRACT].filter(Boolean);
+  const competitiveGames=[process.env.MOGUL_STANDING_TOURNAMENT_CONTRACT,process.env.MOGUL_STANDING_RANKED_CONTRACT,process.env.MOGUL_RANKED_ENTRY_CONTRACT,process.env.MOGUL_TOURNAMENT_ENTRY_CONTRACT].filter(Boolean);
+  const privateSessions=[...competitiveGames,process.env.MOGUL_SURVIVAL_CONTRACT,process.env.MOGUL_QUICK_ENTRY_SESSION_CONTRACT,process.env.MOGUL_QUICK_LIFETIME_SESSION_CONTRACT,process.env.MOGUL_QUICK_PRIVATE_SESSION_CONTRACT].filter(Boolean);
   const sessions=[...privateSessions,process.env.MOGUL_QUICK_SESSION_CONTRACT].filter(Boolean);
   const active=[...sessions,process.env.MOGUL_QUICK_DEVELOPMENT_CONTRACT].filter(Boolean);
   const address=input.game
@@ -53,7 +53,7 @@ async function sponsor(request) {
   const message={player,target,inputHash:keccak256(input.input),nonce:input.nonce,deadline:input.deadline};
   const permit=input.session;
   const competitive=competitiveGames.includes(address);
-  const registered=competitive||address===process.env.MOGUL_QUICK_ENTRY_SESSION_CONTRACT;
+  const registered=competitive||address===process.env.MOGUL_SURVIVAL_CONTRACT||address===process.env.MOGUL_QUICK_ENTRY_SESSION_CONTRACT;
   const operation=target===gameAddress?gameInterface.parseTransaction({data:input.input}):null;
   const cancelling=competitive && (operation?.name==="leaveRankedQueue" || operation?.name==="withdrawTournament");
   const scope=cancelling?(operation.name==="leaveRankedQueue"?0n:operation.args[0]):null;
@@ -132,7 +132,7 @@ async function sponsor(request) {
     ? [permit,input.approval,action,input.signature]
     : [player,target,input.input,BigInt(input.nonce),input.deadline,input.signature];
   const estimate=await method.estimateGas(...args);
-  const finalRoomReserve=address===process.env.MOGUL_TOURNAMENT_ENTRY_CONTRACT && ["resolve","endTurn","concedeTournament"].includes(operation?.name)?2_000_000n:0n;
+  const finalRoomReserve=(address===process.env.MOGUL_STANDING_TOURNAMENT_CONTRACT||address===process.env.MOGUL_TOURNAMENT_ENTRY_CONTRACT) && ["resolve","endTurn","concedeTournament"].includes(operation?.name)?2_000_000n:0n;
   if(estimate>4_000_000n) throw new ActionError(400,"This match action exceeds the relayer transaction limit.");
   let minimumNonce=0;
   for(let attempt=0;attempt<5;attempt++){
