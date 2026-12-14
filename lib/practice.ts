@@ -98,11 +98,13 @@ function botReserve(game: Match, seat: number, tileId: number) {
   return Math.max(200, profile.reserve - neighboring * profile.district);
 }
 
+export const PRACTICE_TURN_SECONDS = 120;
+
 export function act(previous: Match, action: Action): Match {
   if (previous.phase === "complete") return previous;
   if (action.type==="startTurn") {
     if (previous.turn!==0 || previous.turnDeadline) return previous;
-    return {...previous,turnDeadline:action.now+60_000};
+    return {...previous,turnDeadline:action.now+PRACTICE_TURN_SECONDS*1000};
   }
   if (action.type==="timeout") {
     if (previous.turn!==0 || !previous.turnDeadline || action.now<previous.turnDeadline) return previous;

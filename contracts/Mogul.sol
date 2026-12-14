@@ -11,7 +11,7 @@ contract Mogul is ZamaEthereumConfig {
     uint8 public constant ROUNDS = 8;
     uint32 public constant START_CASH = 3500;
     uint64 public constant TURN_TIME = 180;
-    uint64 public constant QUICK_TURN_TIME = 60;
+    uint64 public constant QUICK_TURN_TIME = 120;
     uint64 public constant BID_TIME = 300;
     uint64 public constant OFFER_TIME = 360;
     mapping(uint256 => Match) internal games;
@@ -99,8 +99,7 @@ contract Mogul is ZamaEthereumConfig {
 
     function _createMatch() internal returns (uint256 id) {
         id = ++matchCount;
-        emit MatchCreated(id, msg.sender);
-        _join(id, games[id]);
+        _open(id, games[id], _actor());
     }
 
     function createQuickMatch(address[3] calldata bots) external returns (uint256) {
@@ -108,8 +107,9 @@ contract Mogul is ZamaEthereumConfig {
     }
 
     function _createQuickMatch(address[3] calldata bots) internal returns (uint256 id) {
+        address player = _actor();
         for (uint8 i = 0; i < 3; i++) {
-            if (bots[i] == address(0) || bots[i] == msg.sender) revert InvalidAction();
+            if (bots[i] == address(0) || bots[i] == player) revert InvalidAction();
             for (uint8 j = 0; j < i; j++) {
                 if (bots[i] == bots[j]) revert InvalidAction();
             }
@@ -117,8 +117,7 @@ contract Mogul is ZamaEthereumConfig {
         id = ++matchCount;
         Match storage game = games[id];
         game.quickBots = bots;
-        emit MatchCreated(id, msg.sender);
-        _join(id, game);
+        _open(id, game, player);
     }
 
     function quickMatchBots(uint256 id) external view returns (address[3] memory) {
@@ -127,16 +126,18 @@ contract Mogul is ZamaEthereumConfig {
 
     function joinMatch(uint256 id) external {
         Match storage game = _game(id);
-        if (game.phase != Phase.Lobby || _seat(game, msg.sender) != 0) revert InvalidAction();
+        address player = _actor();
+        if (game.phase != Phase.Lobby || _seat(game, player) != 0) revert InvalidAction();
         address[3] storage bots = game.quickBots;
-        if (bots[0] != address(0) && msg.sender != bots[0] && msg.sender != bots[1] && msg.sender != bots[2]) {
+        if (bots[0] != address(0) && player != bots[0] && player != bots[1] && player != bots[2]) {
             revert Forbidden();
         }
-        _join(id, game);
+        _seatPlayer(id, game, player);
     }
 
-    function _join(uint256 id, Match storage game) private {
-        _seatPlayer(id, game, msg.sender);
+    function _open(uint256 id, Match storage game, address player) private {
+        emit MatchCreated(id, player);
+        _seatPlayer(id, game, player);
     }
 
     function _seatPlayer(uint256 id, Match storage game, address player) internal {

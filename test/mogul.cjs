@@ -90,7 +90,7 @@ describe("MOGUL · Zama FHEVM integration", function() {
     await assert.rejects(game.resolve(1,proof.abiEncodedClearValues,proof.decryptionProof));
   });
 
-  it("holds a Quick Play turn until the human starts it, then lets anyone pass it after 60 seconds", async () => {
+  it("holds a Quick Play turn until the human starts it, then lets anyone pass it after two minutes", async () => {
     const bots=players.slice(1);
     const maxDeadline=(1n<<64n)-1n;
     await game.createQuickMatch(bots.map(bot=>bot.address));
@@ -108,11 +108,11 @@ describe("MOGUL · Zama FHEVM integration", function() {
 
     const receipt=await (await game.startQuickTurn(2,0)).wait();
     const started=await ethers.provider.getBlock(receipt.blockNumber);
-    assert.equal((await game.viewMatch(2)).deadline,BigInt(started.timestamp+60));
+    assert.equal((await game.viewMatch(2)).deadline,BigInt(started.timestamp+120));
     await assert.rejects(game.startQuickTurn(2,0));
     await assert.rejects(game.connect(outsider).endTurn(2));
 
-    await network.provider.send("evm_setNextBlockTimestamp",[started.timestamp+61]);
+    await network.provider.send("evm_setNextBlockTimestamp",[started.timestamp+121]);
     await game.connect(outsider).endTurn(2);
     const view=await game.viewMatch(2);
     assert.equal(view.turn,2n);
@@ -120,7 +120,7 @@ describe("MOGUL · Zama FHEVM integration", function() {
     assert.ok(view.deadline<maxDeadline);
   });
 
-  it("keeps the original 60-second cutoff through dice, auction settlement, and the next turn", async () => {
+  it("keeps the original two-minute cutoff through dice, auction settlement, and the next turn", async () => {
     const bots=players.slice(1);
     await game.createQuickMatch(bots.map(bot=>bot.address));
     for (const bot of bots) await game.connect(bot).joinMatch(2);

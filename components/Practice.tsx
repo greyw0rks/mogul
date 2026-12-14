@@ -8,7 +8,7 @@ import { CityMusic, CityUpdateFlash, TimedHumanTurn } from "./CityMoments";
 import { botProfile } from "../lib/bots";
 import { cash, DISTRICTS, getCity, ROUNDS, TILES, upgradeCost } from "../lib/board";
 import { propertyQuote, type MarketEvent } from "../lib/market";
-import { act, botAction, dice, newMatch, readPractice, storePractice, worth, type Action, type Match } from "../lib/practice";
+import { act, PRACTICE_TURN_SECONDS, botAction, dice, newMatch, readPractice, storePractice, worth, type Action, type Match } from "../lib/practice";
 
 export function MatchTitle({turns, label, children, city=0}: {city?:number;turns?: number; label: string; children?: React.ReactNode}) {
   return <div className="page-heading"><div><span className="pill">{label}</span><h1>{getCity(city).name}</h1>
@@ -53,7 +53,7 @@ export function Practice({initial, onSave, startTile}: {initial: Match | null; o
   const auction = game.auction;
   const humanTurn=mine&&game.phase!=="complete";
   const held=humanTurn&&!game.turnDeadline;
-  const seconds=game.turnDeadline?Math.max(0,Math.min(60,Math.ceil((game.turnDeadline-clockNow)/1000))):60;
+  const seconds=game.turnDeadline?Math.max(0,Math.min(PRACTICE_TURN_SECONDS,Math.ceil((game.turnDeadline-clockNow)/1000))):PRACTICE_TURN_SECONDS;
   const canAct=humanTurn&&!held&&seconds>0;
   const cityUpdate=game.log.find(message=>/acquired|developed|auction|private deal|bankrupt|Time expired/i.test(message));
   const reserve = auction ? Math.floor(TILES[auction.tile].price / 2) : 0;
@@ -103,11 +103,7 @@ export function Practice({initial, onSave, startTile}: {initial: Match | null; o
   }
   return <main id="main" className="inner">
     <MatchTitle turns={game.turns} label="Local practice"><div className="actions"><CityMusic/><Link className="button secondary" href="/app/play">Back to Lobby</Link></div></MatchTitle>
-    {humanTurn&&<div className={held?undefined:"match-turn-clock"}><TimedHumanTurn held={held} seconds={seconds} busy={false} onStart={()=>{
-      const now=Date.now();
-      setClockNow(now);
-      dispatch({type:"startTurn",now});
-    }}/></div>}
+    {humanTurn&&<div className={held?undefined:"match-turn-clock"}><TimedHumanTurn held={held} seconds={seconds} duration={PRACTICE_TURN_SECONDS}/></div>}
     {cityUpdate&&<CityUpdateFlash key={game.id+cityUpdate} message={cityUpdate} title="City Activity"/>}
     {game.phase === "complete" ? <section className="card panel results">
       <div className="result-art"><img src="/art/ranked.webp" alt=""/><Trophy size={52}/></div>
@@ -130,7 +126,14 @@ export function Practice({initial, onSave, startTile}: {initial: Match | null; o
               <small aria-live="polite">{game.log[0]}</small></div>
             {(rolling || game.dice) && <div aria-label={game.dice ? `Dice: ${game.dice.join(" and ")}` : "Rolling dice"} className={`dice ${rolling?"rolling":""}`}>{(game.dice || [1,1]).map((n,i)=><span key={i}>{n}</span>)}</div>}
             <div className="actions">
-              {canAct && game.phase==="roll" && <button className="button primary" disabled={rolling} onClick={()=>setRolling(true)}><Dice5 size={19}/> {rolling ? "Rolling…" : "Roll Dice"}</button>}
+              {(held || canAct) && game.phase==="roll" && <button className="button primary" disabled={rolling} onClick={()=>{
+                if (held) {
+                  const now=Date.now();
+                  setClockNow(now);
+                  dispatch({type:"startTurn",now});
+                }
+                setRolling(true);
+              }}><Dice5 size={19}/> {rolling ? "Rolling…" : "Roll Dice"}</button>}
               {canAct && game.phase==="buy" && <><button className="button primary" disabled={player.cash<landed.price} onClick={()=>dispatch({type:"buy"})}>Buy for {cash(landed.price)}</button><button className="button secondary" onClick={()=>{setAmount("");dispatch({type:"auction"});}}><Gavel size={17}/> Auction</button></>}
               {canAct && (game.phase==="buy" || game.phase==="manage") && <button className={`button ${game.phase==="manage"?"primary":"quiet"}`} onClick={()=>{dispatch({type:"end"});setDetail(null);setTrade(false);}}>{game.phase==="buy"?"Pass":"End Turn"} <ArrowRight size={16}/></button>}
             </div>

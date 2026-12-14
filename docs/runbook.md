@@ -239,3 +239,9 @@ For new Quick Play and Living World rooms, configure `NEXT_PUBLIC_MOGUL_LIFETIME
 The player's `ApproveUntilMatchEnds` signature authorizes one browser key and one room. The relay requires the player to be seated and checks the room phase on each use. Actions retain their own short signature deadline and nonce. The browser keeps the approval across restarts and clears the saved key when it confirms that the match ended. The relay stops accepting the approval at completion. Ciphertexts already shared with a browser key remain readable with that key if it was retained.
 
 The two-hour approval remains available for rooms on the earlier relay. Players can start a new room to use the match-length approval.
+
+### Entry confirmation and two-minute Quick Play turns
+
+For new rooms, set `NEXT_PUBLIC_MOGUL_ENTRY_SESSION_ADDRESS` in the static build and `MOGUL_QUICK_ENTRY_SESSION_CONTRACT` for the relayer and bot worker. The wallet calls `enterCity` or `joinRoom` on the match relay, which seats the wallet on the board and registers its browser key in one transaction. The browser saves the key before asking for confirmation so it can recover if the tab closes. Subsequent moves and reveals use the registered key, without a separate wallet signature. The relay stops accepting the key at match completion.
+
+In new Quick Play rooms, Roll Dice below the board starts the two-minute clock and requests encrypted dice randomness in the same sponsored transaction. The sponsor attaches the transaction to the timeout worker, which verifies the activation receipt and settles Zama proofs even after the tab closes. The board shows a pending roll until Sepolia confirms the result. Practice also starts a two-minute turn when the player rolls.

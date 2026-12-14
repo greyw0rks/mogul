@@ -3,6 +3,54 @@ const {ethers,fhevm,network}=require("hardhat");
 const {FhevmType}=require("@fhevm/hardhat-plugin");
 
 describe("Match session approvals", function () {
+  it("registers the create and join keys and starts the 120-second turn with one roll transaction",async function () {
+    const [host,guest,third,fourth,payer,delegate,guestDelegate]=await ethers.getSigners();
+    const relay=await ethers.deployContract("MatchRelay");
+    const relayAddress=await relay.getAddress();
+    const game=await ethers.deployContract("DevelopmentMogul",[relayAddress]);
+    const target=await game.getAddress();
+    const ledger=await ethers.deployContract("BundleLedger",[target]);
+    await game.configureBundleLedger(await ledger.getAddress());
+    await relay.configure(target,await ledger.getAddress(),await game.protectionLedger());
+    const {matchActionDomain,matchActionTypes}=await import("../lib/match-action.mjs");
+    const domain={...matchActionDomain(relayAddress),chainId:31337};
+    const bots=[guest,third,fourth];
+    await assert.rejects(relay.enterCity(2,bots.map(bot=>bot.address),ethers.ZeroAddress));
+    assert.equal(await game.matchCount(),0n);
+    await relay.enterCity(2,bots.map(bot=>bot.address),delegate.address);
+    assert.equal(await relay.registeredDelegate(1,host.address),delegate.address);
+    assert.equal((await game.viewMatch(1)).players[0],host.address);
+    for(const bot of bots) await game.connect(bot).joinMatch(1);
+    await relay.enterCity(1,[ethers.ZeroAddress,ethers.ZeroAddress,ethers.ZeroAddress],delegate.address);
+    await relay.connect(guest).joinRoom(2,guestDelegate.address);
+    await assert.rejects(relay.connect(guest).joinRoom(2,delegate.address));
+    assert.equal(await relay.registeredDelegate(2,guest.address),guestDelegate.address);
+    assert.equal((await game.viewMatch(2)).players[1],guest.address);
+
+    const combined=new ethers.Interface(["function startAndRoll(uint256,uint8)"]);
+    const grant={player:host.address,delegate:delegate.address,room:1,expires:0};
+    const execute=async (input,signer=delegate,session=grant)=>{
+      const {timestamp}=await ethers.provider.getBlock("latest");
+      const action={target,input,nonce:await relay.nonces(host.address),deadline:timestamp+300};
+      const signature=await signer.signTypedData(domain,matchActionTypes,{player:host.address,target,inputHash:ethers.keccak256(input),nonce:action.nonce,deadline:action.deadline});
+      return relay.connect(payer).executeSession(session,"0x",action,signature);
+    };
+    const roll=combined.encodeFunctionData("startAndRoll",[1,0]);
+    await assert.rejects(execute(roll,guestDelegate));
+    await assert.rejects(execute(combined.encodeFunctionData("startAndRoll",[2,0])));
+    await assert.rejects(execute(combined.encodeFunctionData("startAndRoll",[1,1])));
+    assert.equal((await game.viewMatch(1)).deadline,(1n<<64n)-1n);
+    const confirmed=await (await execute(roll)).wait();
+    const {timestamp}=await ethers.provider.getBlock(confirmed.blockNumber);
+    assert.equal((await game.viewMatch(1)).deadline,BigInt(timestamp+120));
+    assert.equal((await game.pendingJob(1)).kind,1n);
+    assert.equal(await relay.nonces(host.address),1n);
+    await assert.rejects(execute(roll));
+    const balance=await game.viewBalance(1,1);
+    await (await execute(game.interface.encodeFunctionData("revealPrivate",[1,1,0,balance,delegate.address]))).wait();
+    assert.equal(await fhevm.userDecryptEuint(FhevmType.euint32,balance,target,delegate),await game.START_CASH());
+  });
+
   it("uses timed and match-length approvals only within their authorized room and lifetime",async function () {
     const [host,visitor,third,fourth,payer,delegate]=await ethers.getSigners();
     const relay=await ethers.deployContract("MatchRelay");

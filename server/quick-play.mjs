@@ -6,6 +6,7 @@ import abi from "../lib/mogul.abi.json" with { type: "json" };
 import cityAbi from "../lib/city.abi.json" with { type: "json" };
 import marketAbi from "../lib/market.abi.json" with { type: "json" };
 import bundleAbi from "../lib/bundle.abi.json" with { type: "json" };
+import matchRelayAbi from "../lib/match-relay.abi.json" with { type: "json" };
 import developmentAbi from "../lib/development.abi.json" with { type: "json" };
 import profiles from "../lib/bot-strategies.json" with { type: "json" };
 
@@ -62,7 +63,8 @@ function viewBots(team) {
 function service(address,queued,timed=false,lending=false,market=false,cities=false,world=false,protection=false,infrastructure=false,bundles=false,districtBonuses=false,propertyClasses=false,developmentPaths=false,sessionKeys=false) {
   const game=new Contract(address,developmentPaths?[...abi,...marketAbi,...cityAbi,...bundleAbi,...developmentAbi]:bundles?[...abi,...marketAbi,...cityAbi,...bundleAbi]:cities?[...abi,...marketAbi,...cityAbi]:market?[...abi,...marketAbi]:abi,provider);
   const locks=new Set();
-  const lifetime=address===process.env.MOGUL_QUICK_LIFETIME_SESSION_CONTRACT;
+  const registered=address===process.env.MOGUL_QUICK_ENTRY_SESSION_CONTRACT;
+  const lifetime=registered||address===process.env.MOGUL_QUICK_LIFETIME_SESSION_CONTRACT;
   async function requireIntent(input,origin,now) {
     if (!input || typeof input !== "object" || typeof input.room !== "string" || !/^[1-9]\d{0,18}$/.test(input.room) ||
         typeof input.signature !== "string" || !/^0x[0-9a-f]{130}$/i.test(input.signature) ||
@@ -74,13 +76,21 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
     const host=getAddress(input.address);
     const message=quickIntent({origin, contract:address, address:host, room:input.room,expires:input.expires});
     let signer;
+    let expected=host;
     try {
-      signer=sessionKeys
-        ?verifyTypedData(matchActionDomain(await game.matchRelay()),lifetime?matchLifetimeTypes:address===process.env.MOGUL_QUICK_PRIVATE_SESSION_CONTRACT?privateMatchSessionTypes:matchSessionTypes,
-          {player:host,delegate:input.delegate,room:input.room,expires:input.expires},input.signature)
-        :verifyMessage(message,input.signature);
+      if (registered) {
+        const relay=new Contract(await game.matchRelay(),matchRelayAbi,provider);
+        expected=getAddress(input.delegate);
+        if (await relay.registeredDelegate(input.room,host)!==expected) throw new Error();
+        signer=verifyMessage(message,input.signature);
+      } else {
+        signer=sessionKeys
+          ?verifyTypedData(matchActionDomain(await game.matchRelay()),lifetime?matchLifetimeTypes:address===process.env.MOGUL_QUICK_PRIVATE_SESSION_CONTRACT?privateMatchSessionTypes:matchSessionTypes,
+            {player:host,delegate:input.delegate,room:input.room,expires:input.expires},input.signature)
+          :verifyMessage(message,input.signature);
+      }
     } catch {}
-    if (signer!==host) throw new QuickError(403,"The connected wallet did not authorize this room.");
+    if (signer!==expected) throw new QuickError(403,"The connected wallet did not authorize this room.");
     return {room:BigInt(input.room),host};
   }
   async function availableBots() {
@@ -308,9 +318,20 @@ function service(address,queued,timed=false,lending=false,market=false,cities=fa
       const head=await provider.getBlock("latest");
       if(!head||head.number<receipt.blockNumber) return "wait";
       const pending=await game.pendingJob(room,{blockTag:head.number});
-      if(pending.handle!==event.args.handle||pending.kind===0n) return "done";
+      const landingPayment=registered && event.args.kind===1n && pending.kind===3n;
+      if(pending.kind===0n || (pending.handle!==event.args.handle&&!landingPayment)) return "done";
       await settleProof(room,pending,team);
       return "wait";
+    }
+    if (job.trigger==="timeout" && job.transaction) {
+      const receipt=await provider.getTransactionReceipt(job.transaction);
+      if (!receipt) return "wait";
+      if (receipt.status!==1 || receipt.to?.toLowerCase()!==(await game.matchRelay()).toLowerCase()) return "done";
+      const topic=game.interface.getEvent("QuickTurnActivated").topicHash;
+      const activation=receipt.logs.find(log=>log.address===address&&log.topics[0]===topic);
+      if (!activation) return "done";
+      const event=game.interface.parseLog(activation);
+      if (event.args.gameId!==room || Number(event.args.turns)!==job.turn) return "done";
     }
     const view=await game.viewMatch(room);
     if (view.phase===6n || Math.floor(Date.now()/1000)>=job.stopAt) return "done";
@@ -363,6 +384,7 @@ function configuredService(name,timed,loans=false,market=false,cities=false,worl
 const durable=configuredService("MOGUL_QUICK_WAIT_CONTRACT",false);
 const timed=configuredService("MOGUL_QUICK_TIMED_CONTRACT",true);
 const lending=configuredService("MOGUL_QUICK_LENDING_CONTRACT",true,true);
+const entrySessions=configuredService("MOGUL_QUICK_ENTRY_SESSION_CONTRACT",true,true,true,true,true,true,true,true,true,true,true,true);
 const lifetimeSessions=configuredService("MOGUL_QUICK_LIFETIME_SESSION_CONTRACT",true,true,true,true,true,true,true,true,true,true,true,true);
 const privateSessions=configuredService("MOGUL_QUICK_PRIVATE_SESSION_CONTRACT",true,true,true,true,true,true,true,true,true,true,true,true);
 const sessions=configuredService("MOGUL_QUICK_SESSION_CONTRACT",true,true,true,true,true,true,true,true,true,true,true,true);
@@ -378,10 +400,10 @@ const market=configuredService("MOGUL_QUICK_MARKET_CONTRACT",true,true,true);
 
 function quickService(address) {
   if (!address) return durable?.game;
-  return [lifetimeSessions,privateSessions,sessions,development,classes,district,bundles,infrastructure,protectedWorld,world,cities,market,lending,timed,durable].find(entry=>entry?.address.toLowerCase()===String(address).toLowerCase())?.game;
+  return [entrySessions,lifetimeSessions,privateSessions,sessions,development,classes,district,bundles,infrastructure,protectedWorld,world,cities,market,lending,timed,durable].find(entry=>entry?.address.toLowerCase()===String(address).toLowerCase())?.game;
 }
 
-export const availableBots=()=>(lifetimeSessions?.game??privateSessions?.game??sessions?.game??development?.game??classes?.game??district?.game??bundles?.game??infrastructure?.game??protectedWorld?.game??world?.game??cities?.game??market?.game??lending?.game??timed?.game??durable?.game??legacy).availableBots();
+export const availableBots=()=>(entrySessions?.game??lifetimeSessions?.game??privateSessions?.game??sessions?.game??development?.game??classes?.game??district?.game??bundles?.game??infrastructure?.game??protectedWorld?.game??world?.game??cities?.game??market?.game??lending?.game??timed?.game??durable?.game??legacy).availableBots();
 export const quickStep=(input,origin)=>legacy.quickStep(input,origin);
 export function prepareJob(input,origin) {
   const game=quickService(input?.contract);

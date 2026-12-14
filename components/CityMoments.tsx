@@ -42,13 +42,13 @@ export function TurnCountdown({seconds,expired="Passing your turn…",label="Tur
   </div>;
 }
 
-export function TimedHumanTurn({held,seconds,busy,onStart}: {held:boolean;seconds:number;busy:boolean;onStart:()=>void}) {
+export function TimedHumanTurn({held,seconds,duration=60,busy=false,onStart}: {held:boolean;seconds:number;duration?:number;busy?:boolean;onStart?:()=>void}) {
   if (held) return <aside className="city-pop your-turn-pop" aria-label="Your turn">
     <span className="city-pop-icon"><Zap size={19} aria-hidden="true"/></span>
-    <div role="status"><strong>Your turn</strong><small>Play Turn starts your 60-second timer.</small></div>
-    <button type="button" className="button primary" disabled={busy} onClick={onStart}>{busy?"Starting…":"Play Turn"}</button>
+    <div role="status"><strong>Your turn</strong><small>{onStart?"Play Turn starts your 60-second timer.":"Roll the dice below the board to start your two minutes."}</small></div>
+    {onStart&&<button type="button" className="button primary" disabled={busy} onClick={onStart}>{busy?"Starting…":"Play Turn"}</button>}
   </aside>;
-  return <TurnCountdown seconds={seconds} label="60-second turn countdown"/>;
+  return <TurnCountdown seconds={seconds} label={duration===120?"Two-minute turn countdown":"60-second turn countdown"}/>;
 }
 
 export function TurnReadyNotice() {

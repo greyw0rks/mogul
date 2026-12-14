@@ -58,11 +58,14 @@ const privateBundled = process.env.NEXT_PUBLIC_MOGUL_PRIVATE_SESSION_ADDRESS || 
 export const PRIVATE_SESSION_CONTRACT = isAddress(privateBundled) && privateBundled !== ZeroAddress ? privateBundled : "";
 const lifetimeBundled = process.env.NEXT_PUBLIC_MOGUL_LIFETIME_SESSION_ADDRESS || "";
 export const LIFETIME_SESSION_CONTRACT = isAddress(lifetimeBundled) && lifetimeBundled !== ZeroAddress ? lifetimeBundled : "";
-const privateMatchContract = (target:string) => Boolean(target) && (target===PRIVATE_SESSION_CONTRACT || target===LIFETIME_SESSION_CONTRACT);
+const entryBundled = process.env.NEXT_PUBLIC_MOGUL_ENTRY_SESSION_ADDRESS || "";
+export const ENTRY_SESSION_CONTRACT = isAddress(entryBundled) && entryBundled !== ZeroAddress ? entryBundled : "";
+const privateMatchContract = (target:string) => Boolean(target) && (target===PRIVATE_SESSION_CONTRACT || target===LIFETIME_SESSION_CONTRACT || target===ENTRY_SESSION_CONTRACT);
 const sponsoredMatch = (target:string) => target===DEVELOPMENT_CONTRACT || target===SESSION_CONTRACT || privateMatchContract(target);
-export type QuickMode = "" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "11" | "12" | "13" | "14" | "15";
-export type RoomMode = QuickMode | "ranked" | "tournament" | "lending" | "market" | "cities" | "world" | "protected" | "infrastructure" | "bundles" | "districts" | "classes" | "development" | "session" | "private-session" | "lifetime-session";
-export const lifetimeSessionMode = (mode:RoomMode) => mode==="lifetime-session" || mode==="15";
+export type QuickMode = "" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "11" | "12" | "13" | "14" | "15" | "16";
+export type RoomMode = QuickMode | "ranked" | "tournament" | "lending" | "market" | "cities" | "world" | "protected" | "infrastructure" | "bundles" | "districts" | "classes" | "development" | "session" | "private-session" | "lifetime-session" | "entry-session";
+export const entrySessionMode = (mode:RoomMode) => mode==="entry-session" || mode==="16";
+export const lifetimeSessionMode = (mode:RoomMode) => entrySessionMode(mode) || mode==="lifetime-session" || mode==="15";
 export const privateSessionMode = (mode:RoomMode) => lifetimeSessionMode(mode) || mode==="private-session" || mode==="14";
 export const sessionMode = (mode:RoomMode) => privateSessionMode(mode) || mode==="session" || mode==="13";
 export const developmentMode = (mode:RoomMode) => sessionMode(mode) || mode==="development" || mode==="12";
@@ -76,15 +79,15 @@ export const cityMode = (mode:RoomMode) => worldMode(mode) || mode==="cities" ||
 export const marketMode = (mode:RoomMode) => cityMode(mode) || mode==="market" || mode==="4";
 export const managedMode = (mode:RoomMode):QuickMode => mode==="1" || timedQuickMode(mode) ? mode : "";
 export function timedQuickMode(mode:RoomMode):mode is Exclude<QuickMode,""|"1"> {
-  return mode==="2" || mode==="3" || mode==="4" || mode==="5" || mode==="6" || mode==="7" || mode==="8" || mode==="9" || mode==="10" || mode==="11" || mode==="12" || mode==="13" || mode==="14" || mode==="15";
+  return mode==="2" || mode==="3" || mode==="4" || mode==="5" || mode==="6" || mode==="7" || mode==="8" || mode==="9" || mode==="10" || mode==="11" || mode==="12" || mode==="13" || mode==="14" || mode==="15" || mode==="16";
 }
-const namedModes = ["lifetime-session","private-session","session","development","classes","districts","bundles","infrastructure","protected","world","cities","market","lending","tournament","ranked"] as const;
-export const roomContract = (mode:RoomMode) => lifetimeSessionMode(mode) ? LIFETIME_SESSION_CONTRACT : privateSessionMode(mode) ? PRIVATE_SESSION_CONTRACT : sessionMode(mode) ? SESSION_CONTRACT : developmentMode(mode) ? DEVELOPMENT_CONTRACT : propertyClassMode(mode) ? CLASS_CONTRACT : districtBonusMode(mode) ? DISTRICT_CONTRACT : bundleMode(mode) ? TRADE_CONTRACT : districtMode(mode) ? INFRASTRUCTURE_CONTRACT : protectionMode(mode) ? PROTECTED_CONTRACT : worldMode(mode) ? WORLD_CONTRACT : cityMode(mode) ? CITY_CONTRACT : marketMode(mode) ? MARKET_CONTRACT : mode==="lending" || mode==="3" ? LENDING_CONTRACT : mode==="tournament" ? TOURNAMENT_CONTRACT : mode==="ranked" ? RANKED_CONTRACT : mode==="2" ? QUICK_TIMED_CONTRACT : mode==="1" ? QUICK_WAIT_CONTRACT : CONTRACT;
+const namedModes = ["entry-session","lifetime-session","private-session","session","development","classes","districts","bundles","infrastructure","protected","world","cities","market","lending","tournament","ranked"] as const;
+export const roomContract = (mode:RoomMode) => entrySessionMode(mode) ? ENTRY_SESSION_CONTRACT : lifetimeSessionMode(mode) ? LIFETIME_SESSION_CONTRACT : privateSessionMode(mode) ? PRIVATE_SESSION_CONTRACT : sessionMode(mode) ? SESSION_CONTRACT : developmentMode(mode) ? DEVELOPMENT_CONTRACT : propertyClassMode(mode) ? CLASS_CONTRACT : districtBonusMode(mode) ? DISTRICT_CONTRACT : bundleMode(mode) ? TRADE_CONTRACT : districtMode(mode) ? INFRASTRUCTURE_CONTRACT : protectionMode(mode) ? PROTECTED_CONTRACT : worldMode(mode) ? WORLD_CONTRACT : cityMode(mode) ? CITY_CONTRACT : marketMode(mode) ? MARKET_CONTRACT : mode==="lending" || mode==="3" ? LENDING_CONTRACT : mode==="tournament" ? TOURNAMENT_CONTRACT : mode==="ranked" ? RANKED_CONTRACT : mode==="2" ? QUICK_TIMED_CONTRACT : mode==="1" ? QUICK_WAIT_CONTRACT : CONTRACT;
 export const roomQuery = (id:bigint,mode:RoomMode) => `room=${id}${mode?namedModes.some(name=>name===mode)?`&${mode}=1`:`&quick=${mode}`:""}`;
 export function readRoomMode(value:string|null):RoomMode {
   const named=namedModes.find(mode=>mode===value);
   switch(value) {
-    case "1": case "2": case "3": case "4": case "5": case "6": case "7": case "8": case "9": case "10": case "11": case "12": case "13": case "14": case "15": return value;
+    case "1": case "2": case "3": case "4": case "5": case "6": case "7": case "8": case "9": case "10": case "11": case "12": case "13": case "14": case "15": case "16": return value;
     case "quick": return "1";
     default: return named??"";
   }
@@ -225,6 +228,10 @@ export function chainContract(target = CONTRACT) {
 }
 
 export function writeAt(target: string, name: string, ...args: unknown[]) {
+  if (target && target===ENTRY_SESSION_CONTRACT) {
+    if (name==="createCityMatch" || name==="createCityQuickMatch" || name==="joinMatch") return enterWithMatchKey(target,name,args);
+    if (name==="startAndRoll") return sponsorAction(target,target,["function startAndRoll(uint256 room,uint8 turn)"],name,args);
+  }
   if (sponsoredMatch(target) && !["createMatch","createCityMatch","createQuickMatch","createCityQuickMatch","joinMatch"].includes(name)) {
     return sponsorAction(target,target,matchAbi(target),name,args);
   }
@@ -256,6 +263,56 @@ const matchPermits=new Map<string,MatchPermit>();
 
 function permitKey(game:string,relay:string,player:string,room:bigint) {
   return `mogul-${privateMatchContract(game)?"private-":""}match-permit:${relay.toLowerCase()}:${player.toLowerCase()}:${room}`;
+}
+
+function entryKey(relay:string,delegate:string) {
+  return "mogul-entry-key:"+relay.toLowerCase()+":"+delegate.toLowerCase();
+}
+
+async function enterWithMatchKey(game:string,name:string,args:unknown[]) {
+  const relay=await chainContract(game).matchRelay() as string;
+  const player=getAddress(await connectedAddress());
+  const delegate=SessionWallet.createRandom();
+  const storageKey=entryKey(relay,delegate.address);
+  try {
+    await storeMatchPermit(storageKey,0,delegate.privateKey);
+  } catch {
+    throw new Error("Allow site storage in this browser before entering. MOGUL needs it to save your match key.");
+  }
+  try {
+    const receipt=name==="joinMatch"
+      ?await writeContract(relay,matchRelayAbi,"joinRoom",args[0],delegate.address)
+      :await writeContract(relay,matchRelayAbi,"enterCity",args[0],args[1]??[ZeroAddress,ZeroAddress,ZeroAddress],delegate.address);
+    const iface=new Interface(matchRelayAbi);
+    for (const log of receipt.logs) {
+      if (log.address!==relay) continue;
+      const event=iface.parseLog(log);
+      if (event?.name!=="MatchKeyRegistered" || event.args.player!==player || event.args.delegate!==delegate.address) continue;
+      const room=event.args.room as bigint;
+      matchPermits.set(permitKey(game,relay,player,room),{grant:{player,delegate:delegate.address,room:String(room),expires:0},approval:"0x",key:delegate.privateKey});
+      break;
+    }
+    return receipt;
+  } catch (failure) {
+    // Keep the key when the transaction might still confirm after the tab closes.
+    if ((failure as {code?:string})?.code==="ACTION_REJECTED") await deleteStoredMatchPermit(storageKey).catch(()=>{});
+    throw failure;
+  }
+}
+
+async function readRegisteredMatchPermit(game:string,relay:string,player:string,room:bigint) {
+  const key=permitKey(game,relay,player,room);
+  const cached=matchPermits.get(key);
+  if (cached) return cached;
+  const contract=new Contract(relay,matchRelayAbi,reader);
+  const delegate=await contract.registeredDelegate(room,player) as string;
+  const saved=delegate===ZeroAddress?null:await readStoredMatchPermit(entryKey(relay,delegate)).catch(()=>null);
+  if (!saved || new SessionWallet(saved).address!==delegate) {
+    throw new Error("Open this match in the browser profile you used to enter. Its match key is unavailable here.");
+  }
+  const permit={grant:{player,delegate,room:String(room),expires:0},approval:"0x",key:saved};
+  matchPermits.set(key,permit);
+  return permit;
 }
 
 const sessionTypesFor=(game:string)=>game===LIFETIME_SESSION_CONTRACT?matchLifetimeTypes:privateMatchContract(game)?privateMatchSessionTypes:matchSessionTypes;
@@ -316,12 +373,18 @@ export async function forgetFinishedMatchSession(game:string,address:string,room
   const key=permitKey(game,relay,getAddress(address),room);
   matchPermits.delete(key);
   try {sessionStorage.removeItem(key);} catch {}
-  await deleteStoredMatchPermit(key).catch(()=>{});
+  if (game===ENTRY_SESSION_CONTRACT) {
+    const delegate=await new Contract(relay,matchRelayAbi,reader).registeredDelegate(room,getAddress(address));
+    if (delegate!==ZeroAddress) await deleteStoredMatchPermit(entryKey(relay,delegate)).catch(()=>{});
+  } else {
+    await deleteStoredMatchPermit(key).catch(()=>{});
+  }
 }
 
 export async function authorizeMatchSession(game:string,address:string,room:bigint,relayAddress?:string) {
   const player=getAddress(address);
   const relay=relayAddress??await chainContract(game).matchRelay() as string;
+  if (game===ENTRY_SESSION_CONTRACT) return readRegisteredMatchPermit(game,relay,player,room);
   const key=permitKey(game,relay,player,room);
   const saved=await readMatchPermit(game,relay,player,room);
   if (saved) return saved;
@@ -346,8 +409,10 @@ async function sponsorAction(game:string,target:string,abi:ConstructorParameters
   if(!injected) throw new Error("Connect an Ethereum wallet first.");
   const provider=new BrowserProvider(injected);
   if (Number((await provider.getNetwork()).chainId)!==SEPOLIA) throw new Error("Switch your wallet to Sepolia.");
-  const signer=await provider.getSigner();
-  const player=await signer.getAddress();
+  const signer=game===ENTRY_SESSION_CONTRACT?null:await provider.getSigner();
+  const address=signer?await signer.getAddress():await connectedAddress();
+  if (!address) throw new Error("Connect your Sepolia wallet to this match.");
+  const player=getAddress(address);
   const relayAddress=await chainContract(game).matchRelay();
   const relay=new Contract(relayAddress,matchRelayAbi,reader);
   const iface=abi instanceof Interface?abi:new Interface(abi);
@@ -366,6 +431,7 @@ async function sponsorAction(game:string,target:string,abi:ConstructorParameters
   const deadline=Math.min(Math.floor(Date.now()/1000)+5*60,permit?.grant.expires||Infinity);
   const message={player,target,inputHash:keccak256(input),nonce,deadline};
   const actor=permit?new SessionWallet(permit.key):signer;
+  if (!actor) throw new Error("Your browser match key is unavailable.");
   const signature=await actor.signTypedData(matchActionDomain(relayAddress),matchActionTypes,message);
   const response=await fetch("/api/match-action",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({game,player,target,input,nonce:String(nonce),deadline,signature,session:permit?.grant,approval:permit?.approval}),signal:AbortSignal.timeout(28000)});
@@ -393,11 +459,11 @@ async function writeContract(target:string, contractAbi:ConstructorParameters<ty
   const startsRooms = target===TOURNAMENT_CONTRACT && ["signUpTournament","concedeTournament","resolve","endTurn"].includes(name);
   const lendingProof=(target===LENDING_CONTRACT||target===MARKET_CONTRACT||target===CITY_CONTRACT||target===WORLD_CONTRACT||target===PROTECTED_CONTRACT||target===INFRASTRUCTURE_CONTRACT||target===TRADE_CONTRACT||(target===DISTRICT_CONTRACT||target===CLASS_CONTRACT||sponsoredMatch(target))) && ["borrow","repayLoan","resolve"].includes(name);
   let gasLimit:bigint|undefined;
-  if (startsRooms||lendingProof) {
+  if (startsRooms||lendingProof||name==="joinRoom") {
     const estimated=await action.estimateGas(...args);
     // Another sign-up or semifinal can confirm before this transaction is mined.
     // Budget for the room initialization that may follow the ordinary action.
-    const reserve=lendingProof?300_000n:name==="signUpTournament"?4_000_000n:1_500_000n;
+    const reserve=name==="joinRoom"?100_000n:lendingProof?300_000n:name==="signUpTournament"?4_000_000n:1_500_000n;
     gasLimit=estimated+reserve;
   }
   const receipt = await (await action(...args,...(gasLimit?[{gasLimit}]:[]))).wait();
@@ -413,7 +479,7 @@ export async function connectedAddress() {
 
 export async function findRecentRoom(address: string): Promise<PlayedRoom|null> {
   const modes: RoomMode[]=["","1","2","ranked","tournament"];
-  const contracts=[...modes,"lending" as const,"market" as const,"cities" as const,"world" as const,"protected" as const,"infrastructure" as const,"bundles" as const,"districts" as const,"classes" as const,"development" as const,"session" as const,"private-session" as const,"lifetime-session" as const].map(mode=>({mode,target:roomContract(mode)})).filter(entry=>entry.target);
+  const contracts=[...modes,"lending" as const,"market" as const,"cities" as const,"world" as const,"protected" as const,"infrastructure" as const,"bundles" as const,"districts" as const,"classes" as const,"development" as const,"session" as const,"private-session" as const,"lifetime-session" as const,"entry-session" as const].map(mode=>({mode,target:roomContract(mode)})).filter(entry=>entry.target);
   if (!contracts.length) return null;
   const event=new Interface(abi).getEvent("PlayerJoined");
   if (!event) throw new Error("Room membership events are unavailable.");
@@ -430,7 +496,7 @@ export async function findRecentRoom(address: string): Promise<PlayedRoom|null> 
   const id=BigInt(latest.topics[1]);
   if (entry.mode==="lending" || entry.mode==="market" || entry.mode==="cities" || entry.mode==="world" || entry.mode==="protected" || entry.mode==="infrastructure" || bundleMode(entry.mode)) {
     const bots=await chainContract(entry.target).quickMatchBots(id);
-    return {id,mode:bots[0]===ZeroAddress?entry.mode:lifetimeSessionMode(entry.mode)?"15":privateSessionMode(entry.mode)?"14":sessionMode(entry.mode)?"13":developmentMode(entry.mode)?"12":propertyClassMode(entry.mode)?"11":districtBonusMode(entry.mode)?"10":entry.mode==="bundles"?"9":entry.mode==="infrastructure"?"8":entry.mode==="protected"?"7":entry.mode==="world"?"6":entry.mode==="cities"?"5":entry.mode==="market"?"4":"3"};
+    return {id,mode:bots[0]===ZeroAddress?entry.mode:entrySessionMode(entry.mode)?"16":lifetimeSessionMode(entry.mode)?"15":privateSessionMode(entry.mode)?"14":sessionMode(entry.mode)?"13":developmentMode(entry.mode)?"12":propertyClassMode(entry.mode)?"11":districtBonusMode(entry.mode)?"10":entry.mode==="bundles"?"9":entry.mode==="infrastructure"?"8":entry.mode==="protected"?"7":entry.mode==="world"?"6":entry.mode==="cities"?"5":entry.mode==="market"?"4":"3"};
   }
   return {id,mode:entry.mode};
 }

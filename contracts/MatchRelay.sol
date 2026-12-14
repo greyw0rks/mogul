@@ -14,6 +14,7 @@ interface IPrivateMatch {
 }
 
 contract MatchRelay is EIP712 {
+    bytes4 private constant START_AND_ROLL = bytes4(keccak256("startAndRoll(uint256,uint8)"));
     bytes4 private constant REVEAL = bytes4(keccak256("revealPrivate(uint256,uint8,uint256,bytes32,address)"));
     bytes32 private constant ACTION = keccak256("MatchAction(address player,address target,bytes32 inputHash,uint256 nonce,uint64 deadline)");
     bytes32 private constant SESSION = keccak256("MatchSession(address player,address delegate,uint256 room,uint64 expires)");
@@ -42,6 +43,9 @@ contract MatchRelay is EIP712 {
     address private propertyLedger;
     mapping(address => bool) public destinations;
     mapping(address => uint256) public nonces;
+    mapping(uint256 => mapping(address => address)) public registeredDelegate;
+
+    event MatchKeyRegistered(uint256 indexed room, address indexed player, address indexed delegate);
 
     error Unauthorized();
 
@@ -58,6 +62,25 @@ contract MatchRelay is EIP712 {
         destinations[infrastructure] = true;
     }
 
+    function enterCity(uint8 city, address[3] calldata bots, address delegate) external returns (uint256 room) {
+        bytes memory input = bots[0] == address(0)
+            ? abi.encodeWithSignature("createCityMatch(uint8)", city)
+            : abi.encodeWithSignature("createCityQuickMatch(uint8,address[3])", city, bots);
+        room = abi.decode(_call(game, input, msg.sender), (uint256));
+        _register(room, delegate);
+    }
+
+    function joinRoom(uint256 room, address delegate) external {
+        _call(game, abi.encodeWithSignature("joinMatch(uint256)", room), msg.sender);
+        _register(room, delegate);
+    }
+
+    function _register(uint256 room, address delegate) private {
+        if (game == address(0) || delegate == address(0) || registeredDelegate[room][msg.sender] != address(0)) revert Unauthorized();
+        registeredDelegate[room][msg.sender] = delegate;
+        emit MatchKeyRegistered(room, msg.sender, delegate);
+    }
+
     function execute(address player, address target, bytes calldata input, uint256 nonce, uint64 deadline, bytes calldata signature) external {
         if (target == game && bytes4(input) == REVEAL) revert Unauthorized();
         _execute(player, player, Action(target, input, nonce, deadline), signature);
@@ -67,8 +90,13 @@ contract MatchRelay is EIP712 {
         if (session.delegate == address(0) || session.room == 0) revert Unauthorized();
         bool privateRead = action.target == game && bytes4(action.input) == REVEAL;
         if (session.expires == 0) {
-            bytes32 grant = _hashTypedDataV4(keccak256(abi.encode(MATCH_LIFETIME, session.player, session.delegate, session.room)));
-            if (ECDSA.recover(grant, approval) != session.player || action.deadline > block.timestamp + 360) revert Unauthorized();
+            if (action.deadline > block.timestamp + 360) revert Unauthorized();
+            if (approval.length == 0) {
+                if (registeredDelegate[session.room][session.player] != session.delegate) revert Unauthorized();
+            } else {
+                bytes32 grant = _hashTypedDataV4(keccak256(abi.encode(MATCH_LIFETIME, session.player, session.delegate, session.room)));
+                if (ECDSA.recover(grant, approval) != session.player) revert Unauthorized();
+            }
             IProtectionGame.Board memory board = IProtectionGame(game).viewMatch(session.room);
             if (board.phase == 0 || board.phase == COMPLETED_PHASE) revert Unauthorized();
             bool seated;
@@ -96,7 +124,26 @@ contract MatchRelay is EIP712 {
         bytes32 digest = _hashTypedDataV4(keccak256(abi.encode(ACTION, player, action.target, keccak256(action.input), action.nonce, action.deadline)));
         if (ECDSA.recover(digest, signature) != signer) revert Unauthorized();
         nonces[player] = action.nonce + 1;
-        (bool ok, bytes memory result) = action.target.call(abi.encodePacked(action.input, player));
+        if (action.target == game && bytes4(action.input) == START_AND_ROLL) {
+            if (action.input.length != 68) revert Unauthorized();
+            bytes memory input = action.input;
+            uint256 room;
+            uint256 turn;
+            assembly ("memory-safe") {
+                room := mload(add(input, 36))
+                turn := mload(add(input, 68))
+            }
+            if (turn > type(uint8).max) revert Unauthorized();
+            _call(game, abi.encodeWithSignature("startQuickTurn(uint256,uint8)", room, uint8(turn)), player);
+            _call(game, abi.encodeWithSignature("roll(uint256)", room), player);
+        } else {
+            _call(action.target, action.input, player);
+        }
+    }
+
+    function _call(address target, bytes memory input, address player) private returns (bytes memory result) {
+        bool ok;
+        (ok, result) = target.call(abi.encodePacked(input, player));
         if (!ok) assembly ("memory-safe") { revert(add(result, 32), mload(result)) }
     }
 
@@ -126,7 +173,7 @@ contract MatchRelay is EIP712 {
         uint256 id = abi.decode(input[4:36], (uint256));
         if (target == game) {
             if (operation == bytes4(keccak256("acceptBundle(uint256)"))) return _offerRoom(id);
-            if (operation == bytes4(keccak256("startQuickTurn(uint256,uint8)"))
+            if (operation == START_AND_ROLL || operation == bytes4(keccak256("startQuickTurn(uint256,uint8)"))
                 || operation == bytes4(keccak256("roll(uint256)"))
                 || operation == bytes4(keccak256("buy(uint256)"))
                 || operation == bytes4(keccak256("develop(uint256,uint8,bool)"))

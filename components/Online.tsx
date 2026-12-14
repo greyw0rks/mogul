@@ -21,7 +21,7 @@ import { CityMusic, HumanTurn, LiveCityNews, TimedHumanTurn, TurnCountdown, Turn
 import { QuickPlayStatus, useQuickRunner } from "./QuickPlay";
 import { MatchTitle, PropertyPanel } from "./Practice";
 import { cash, COLORS, getCity, upgradeCost } from "../lib/board";
-import { LENDING_CONTRACT, MARKET_CONTRACT, SOCIAL_CONTRACT, cityMode, privateSessionMode, lifetimeSessionMode, sessionMode, authorizeMatchSession, matchSessionActive, forgetFinishedMatchSession, worldMode, marketMode, managedMode, timedQuickMode, roomContract, roomQuery, type RoomMode, chainContract, connectWallet, readWallet, advanceOrdinaryTurn, recoverRoomProof, rememberRoom, describe, fetchRoom, readRoom, reveal, seal, shortAddress, verifyRoom, wallet, writeAt, writeProtectionAt, fundDistrictAt, closeBundleAt, type Room, type WalletStatus } from "../lib/chain";
+import { LENDING_CONTRACT, MARKET_CONTRACT, SOCIAL_CONTRACT, cityMode, privateSessionMode, lifetimeSessionMode, entrySessionMode, sessionMode, authorizeMatchSession, matchSessionActive, forgetFinishedMatchSession, worldMode, marketMode, managedMode, timedQuickMode, roomContract, roomQuery, type RoomMode, chainContract, connectWallet, readWallet, advanceOrdinaryTurn, recoverRoomProof, rememberRoom, describe, fetchRoom, readRoom, reveal, seal, shortAddress, verifyRoom, wallet, writeAt, writeProtectionAt, fundDistrictAt, closeBundleAt, type Room, type WalletStatus } from "../lib/chain";
 
 const phases = { LOBBY:0, ROLL:1, BUY:2, MANAGE:3, AUCTION:4, SCORING:5, COMPLETE:6 };
 const jobs = ["", "Dice roll", "Property purchase", "Rent or city dues", "Development", "Auction winner", "Trade settlement", "Match winner", "Loan request", "Loan repayment", "Property payment"];
@@ -99,18 +99,20 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const mine = room?.turn===seat;
   const target = roomContract(quick);
   const privateMatch = privateSessionMode(quick);
+  const entryMatch = entrySessionMode(quick);
+  const needsApproval = privateMatch && !entryMatch;
   const lifetime = lifetimeSessionMode(quick);
   const approvalEnded = lifetime && room?.phase===phases.COMPLETE;
   const [approvedMatch,setApprovedMatch]=useState("");
   const approvalKey=roomId&&address?`${target}/${roomId}/${address}`:"";
   useEffect(()=>{
-    if (!privateMatch || !roomId || !address) return;
+    if (!needsApproval || !roomId || !address) return;
     let active=true;
     matchSessionActive(target,address,roomId).then(approved=>{
       if(active && approved) setApprovedMatch(approvalKey);
     }).catch(()=>{});
     return ()=>{active=false;};
-  },[privateMatch,target,address,roomId,approvalKey]);
+  },[needsApproval,target,address,roomId,approvalKey]);
   useEffect(()=>{
     if (approvalEnded && roomId && address) void forgetFinishedMatchSession(target,address,roomId).catch(()=>{});
   },[approvalEnded,target,address,roomId]);
@@ -123,7 +125,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const held = Boolean(timed && mine && room && room.deadline===Number((1n<<64n)-1n));
   const isLive = Boolean(roomId && target);
   const timedOut = Boolean(room && (timed&&mine?now>=room.deadline:now>room.deadline));
-  const runner = useQuickRunner(ranked||tournament||quick==="lending"||quick==="market"||quick==="cities"||quick==="world"||quick==="protected"||quick==="infrastructure"||quick==="bundles"||quick==="districts"||quick==="classes"||quick==="development"||quick==="session"||quick==="private-session"||quick==="lifetime-session"?null:roomId,address,room?.phase,quickMode);
+  const runner = useQuickRunner(ranked||tournament||quick==="lending"||quick==="market"||quick==="cities"||quick==="world"||quick==="protected"||quick==="infrastructure"||quick==="bundles"||quick==="districts"||quick==="classes"||quick==="development"||quick==="session"||quick==="private-session"||quick==="lifetime-session"||quick==="entry-session"?null:roomId,address,room?.phase,quickMode);
   const botAt = (index: number) => runner.team.find(bot=>bot.address.toLowerCase()===room?.players[index]?.toLowerCase());
   const ownerLabel = (index: number) => index === seat ? "You" : botAt(index)?.name??`Player ${index+1}`;
   const url = (route: string) => roomId?`/app/${route}?${roomQuery(roomId,quick)}`:`/app/${route}`;
@@ -202,7 +204,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   function go(value: string) {
     const id = readRoom(value.trim());
     if (!id) {setError("Enter a valid room number.");return;}
-    setError(""); setRoom(null); router.push(`/app/lobby?${roomQuery(id,quick==="market"||quick==="lending"||quick==="cities"||quick==="world"||quick==="protected"||quick==="infrastructure"||quick==="bundles"||quick==="districts"||quick==="classes"||quick==="development"||quick==="session"||quick==="private-session"||quick==="lifetime-session"?quick:"")}`);
+    setError(""); setRoom(null); router.push(`/app/lobby?${roomQuery(id,quick==="market"||quick==="lending"||quick==="cities"||quick==="world"||quick==="protected"||quick==="infrastructure"||quick==="bundles"||quick==="districts"||quick==="classes"||quick==="development"||quick==="session"||quick==="private-session"||quick==="lifetime-session"||quick==="entry-session"?quick:"")}`);
   }
   async function create() {
     await perform("Creating room",async()=>{
@@ -263,14 +265,14 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
     <section className="card panel"><h2>{room.seats} of {capacity} players</h2>
       <p>{readyToPlay ? "The match is ready. Take your seat or watch the board." : runner.known ? "Three managed bots are joining your room." : "Share the invite link with your rivals. Each player needs a different Sepolia wallet."}</p>
       <div className="player-row">{room.players.slice(0,capacity).map((p,i)=><div className="player-card card" key={i}><span className="avatar" style={{background:COLORS[i]}}>{i+1}</span><div><strong>{i<room.seats ? ownerLabel(i) : "Open seat"}</strong><small>{i<room.seats ? botAt(i)?.style??shortAddress(p) : "Open seat"}</small></div></div>)}</div>
-      {privateMatch && seat>=0 && approvedMatch!==approvalKey && room.phase!==phases.COMPLETE && <p>Approve once to play and reveal your private cash, loan balance, and trade prices. {lifetime?"You can return in this browser until the match ends.":"You can return to this match in this browser for up to two hours."}</p>}
+      {needsApproval && seat>=0 && approvedMatch!==approvalKey && room.phase!==phases.COMPLETE && <p>Approve once to play and reveal your private cash, loan balance, and trade prices. {lifetime?"You can return in this browser until the match ends.":"You can return to this match in this browser for up to two hours."}</p>}
       <div className="actions">
-        {privateMatch && seat>=0 && approvedMatch!==approvalKey && room.phase!==phases.COMPLETE &&
+        {needsApproval && seat>=0 && approvedMatch!==approvalKey && room.phase!==phases.COMPLETE &&
           <button className="button primary" disabled={Boolean(busy)} onClick={()=>void perform("Approving moves and private reveals",async()=>{
             await authorizeMatchSession(target,address,roomId);
             setApprovedMatch(approvalKey);
           })}>Approve Match</button>}
-        {readyToPlay && (!privateMatch || seat<0 || approvedMatch===approvalKey || room.phase===phases.COMPLETE) ? <Link className="button primary" href={url("match")}>{seat>=0?"Open Match":"Watch Match"} <ArrowRight size={17}/></Link>
+        {readyToPlay && (!needsApproval || seat<0 || approvedMatch===approvalKey || room.phase===phases.COMPLETE) ? <Link className="button primary" href={url("match")}>{seat>=0?"Open Match":"Watch Match"} <ArrowRight size={17}/></Link>
           : !address ? connectButton : seat<0 ? <button className="button primary" disabled={Boolean(busy)} onClick={()=>send("Joining room","joinMatch",roomId)}>Join Room</button> : <span className="pill">You’ve joined</span>}
       </div>
     </section>
@@ -283,9 +285,13 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   const available = !busy && !readError;
   const canSettle=Boolean(address&&(seat>=0||!room.rentDevelopments));
   const canPlay = available && !room.job && mine && !held && !timedOut && !room.bankrupt[seat];
-  const startClock = () => perform("Starting your turn",async()=>{
-    await runner.enqueue("timeout",room.turns);
-    await writeAt(target,"startQuickTurn",roomId,room.turns);
+  const startClock = () => perform(entryMatch?"Rolling dice":"Starting your turn",async()=>{
+    if (entryMatch) {
+      await writeAt(target,"startAndRoll",roomId,room.turns);
+    } else {
+      await runner.enqueue("timeout",room.turns);
+      await writeAt(target,"startQuickTurn",roomId,room.turns);
+    }
   });
   const bank = <section className="card panel vault-mini"><div className="eyeline"><Landmark size={17}/> Private Vault</div>
     <strong>{clearBalance!==undefined ? cash(clearBalance) : "••••••"}</strong>
@@ -434,13 +440,14 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
   </>;
   const firstTurn=Boolean(section==="match"&&timed&&seat===0&&mine&&room.turns===0&&
     !room.bankrupt[seat]&&room.phase>=phases.ROLL&&room.phase<=phases.AUCTION);
-  const seconds=Math.max(0,Math.min(60,room.deadline-now));
-  const turnClock=<TimedHumanTurn held={held} seconds={seconds} busy={!available||room.job!==0} onStart={startClock}/>;
+  const turnDuration=entryMatch?120:60;
+  const seconds=Math.max(0,Math.min(turnDuration,room.deadline-now));
+  const turnClock=<TimedHumanTurn held={held} seconds={seconds} duration={turnDuration} busy={!available||room.job!==0} onStart={entryMatch?undefined:startClock}/>;
   const showQuickClock=timed&&seat===0&&mine&&!room.bankrupt[seat]&&room.phase>=phases.ROLL&&room.phase<=phases.AUCTION;
   const showOrdinaryClock=ordinaryTurn&&mine&&!room.bankrupt[seat];
   const ordinarySeconds=Math.max(0,Math.min(180,room.deadline-now));
   const firstTurnTip=held
-    ?"Confirm Play Turn to start your 60 seconds. Then roll the dice and choose what to do when you land."
+    ?entryMatch?"Roll Dice starts your two-minute turn. Choose what to do when you land.":"Confirm Play Turn to start your 60 seconds. Then roll the dice and choose what to do when you land."
     :timedOut
     ?"Time’s up. The server will finish any pending action, then hand the turn to the bots."
     :room.job
@@ -457,6 +464,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
             <small>{room.dice>0 && `Rolled ${room.dice} · ${landed.name}`}{!room.job && !auction && room.phase<=phases.MANAGE && !(quickMode&&room.turn===0) && ` · ${Math.max(0,room.deadline-now)}s left`}</small></div>
             <div className="actions">
               {canSettle && !room.job && room.phase===phases.SCORING && <button className="button primary" disabled={!available} onClick={()=>send("Scoring match","scoreNext",roomId)}>{room.score<4 ? `Score Next Player · ${room.score}/4` : "Request Winner"}</button>}
+              {entryMatch && timed && held && !room.job && <button className="button primary" disabled={!available} onClick={startClock}><Dice5 size={18}/> {busy?"Rolling…":"Roll Dice"}</button>}
               {canPlay && room.phase===phases.ROLL && <button className="button primary" onClick={()=>send("Requesting dice","roll",roomId)}><Dice5 size={18}/> Roll Dice</button>}
               {canPlay && room.phase===phases.BUY && <>{!room.triedPurchase && <button className="button primary" onClick={()=>send("Checking purchase","buy",roomId)}>Buy for {cash(propertyQuote(landed.id,0,room.market,city,room.upgrades,room.rentBonuses,room.classed).price)}</button>}
                 <button className="button secondary" onClick={()=>send("Opening auction","openAuction",roomId)}><Gavel size={17}/> Auction</button></>}
@@ -483,7 +491,7 @@ export function Online({section,walletState,roomId,quick="",startTile}: { sectio
       </div>
     </section>}
     {!complete&&<QuickPlayStatus runner={runner}/>}{proof}{recovery}
-    {showQuickClock&&held&&turnClock}
+    {showQuickClock&&held&&(!entryMatch||section==="match")&&turnClock}
     {showQuickClock&&!held&&!firstTurn&&<div className="match-turn-clock">{turnClock}</div>}
     {showOrdinaryClock&&<div className="match-turn-clock"><TurnCountdown seconds={ordinarySeconds} expired="Turn expired"/></div>}
     {showOrdinaryClock&&!timedOut&&<TurnReadyNotice key={room.turns}/>}

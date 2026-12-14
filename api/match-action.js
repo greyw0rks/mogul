@@ -14,10 +14,10 @@ import { queue, topic } from "../server/quick-queue.mjs";
 
 const provider=new JsonRpcProvider(process.env.SEPOLIA_RPC_URL||"https://ethereum-sepolia-rpc.publicnode.com",11155111,{staticNetwork:true,batchMaxCount:1});
 const gameAbi=[...baseAbi,...bundleAbi,...developmentAbi,...loanAbi,...protectionAbi];
-const gameInterface=new Interface(gameAbi);
+const gameInterface=new Interface([...gameAbi,"function startAndRoll(uint256 room,uint8 turn)"]);
 const ledgerInterface=new Interface([...protectionAbi,...infrastructureAbi]);
 const bundleInterface=new Interface(bundleAbi);
-const matchMethods=new Set(["startQuickTurn","roll","buy","develop","endTurn","openAuction","bid","requestAuction","releaseBid",
+const matchMethods=new Set(["startQuickTurn","startAndRoll","roll","buy","develop","endTurn","openAuction","bid","requestAuction","releaseBid",
   "submitBundle","acceptBundle","revealPrivate","borrow","repayLoan","scoreNext","resolve"]);
 
 class ActionError extends Error {
@@ -34,7 +34,7 @@ async function sponsor(request) {
   }
   const now=Math.floor(Date.now()/1000);
   if(input.deadline<now||input.deadline>now+360) throw new ActionError(400,"The match signature expired. Please sign again.");
-  const privateSessions=[process.env.MOGUL_QUICK_LIFETIME_SESSION_CONTRACT,process.env.MOGUL_QUICK_PRIVATE_SESSION_CONTRACT].filter(Boolean);
+  const privateSessions=[process.env.MOGUL_QUICK_ENTRY_SESSION_CONTRACT,process.env.MOGUL_QUICK_LIFETIME_SESSION_CONTRACT,process.env.MOGUL_QUICK_PRIVATE_SESSION_CONTRACT].filter(Boolean);
   const sessions=[...privateSessions,process.env.MOGUL_QUICK_SESSION_CONTRACT].filter(Boolean);
   const active=[...sessions,process.env.MOGUL_QUICK_DEVELOPMENT_CONTRACT].filter(Boolean);
   const address=input.game
@@ -49,15 +49,23 @@ async function sponsor(request) {
   const relayAddress=await game.matchRelay();
   const message={player,target,inputHash:keccak256(input.input),nonce:input.nonce,deadline:input.deadline};
   const permit=input.session;
-  const lifetime=address===process.env.MOGUL_QUICK_LIFETIME_SESSION_CONTRACT;
+  const registered=address===process.env.MOGUL_QUICK_ENTRY_SESSION_CONTRACT;
+  const lifetime=registered||address===process.env.MOGUL_QUICK_LIFETIME_SESSION_CONTRACT;
   const domain=matchActionDomain(relayAddress);
   try {
     let signer=player;
+    if (registered && !permit) throw new Error();
     if (permit) {
       if (!sessions.includes(address) || !isAddress(permit.player) || getAddress(permit.player)!==player || !isAddress(permit.delegate)
-        || !/^[1-9]\d{0,19}$/.test(permit.room) || !Number.isSafeInteger(permit.expires) || (lifetime?permit.expires!==0:permit.expires<input.deadline || permit.expires>now+28800)
-        || verifyTypedData(domain,lifetime?matchLifetimeTypes:privateSessions.includes(address)?privateMatchSessionTypes:matchSessionTypes,permit,input.approval)!==player) throw new Error();
+        || !/^[1-9]\d{0,19}$/.test(permit.room) || !Number.isSafeInteger(permit.expires) || (lifetime?permit.expires!==0:permit.expires<input.deadline || permit.expires>now+28800)) throw new Error();
       signer=getAddress(permit.delegate);
+      if (registered) {
+        const relay=new Contract(relayAddress,relayAbi,provider);
+        if (input.approval!=="0x" || signer===ZeroAddress || await relay.registeredDelegate(permit.room,player)!==signer) throw new Error();
+      } else {
+        const types=lifetime?matchLifetimeTypes:privateSessions.includes(address)?privateMatchSessionTypes:matchSessionTypes;
+        if (verifyTypedData(domain,types,permit,input.approval)!==player) throw new Error();
+      }
     }
     if(verifyTypedData(domain,matchActionTypes,message,input.signature)!==signer) throw new Error();
   } catch {
@@ -66,10 +74,15 @@ async function sponsor(request) {
 
   let room;
   let privateRead=false;
+  let combinedTurn=null;
   if(target===gameAddress) {
     const operation=gameInterface.parseTransaction({data:input.input});
     if(!operation||!matchMethods.has(operation.name)) throw new ActionError(403,"That action is not covered by the match relay.");
     privateRead=operation.name==="revealPrivate";
+    if (operation.name==="startAndRoll") {
+      if (!registered) throw new ActionError(403,"This room uses the original turn controls.");
+      combinedTurn=Number(operation.args[1]);
+    }
     if(privateRead && (!permit || !privateSessions.includes(address))) {
       throw new ActionError(403,"Approve private reveals for this match.");
     }
@@ -111,11 +124,13 @@ async function sponsor(request) {
     const nonce=Math.max(minimumNonce,pending);
     try {
       const transaction=await method(...args,{nonce,gasLimit:estimate*120n/100n});
-      if (bots[0]===ZeroAddress&&!privateRead) {
-        await queue.send(topic,{room:String(room),contract:gameAddress,host:player,trigger:"public-proof",transaction:transaction.hash},
-          {idempotencyKey:`proof:${transaction.hash}`,retentionSeconds:1800}).catch(()=>{
-            console.error("Automatic match proof enqueue failed");
-          });
+      if (combinedTurn!==null || (bots[0]===ZeroAddress&&!privateRead)) {
+        const trigger=combinedTurn===null?"public-proof":"timeout";
+        const job={room:String(room),contract:gameAddress,host:player,trigger,transaction:transaction.hash};
+        if (combinedTurn!==null) Object.assign(job,{turn:combinedTurn,watchUntil:now+300,stopAt:now+2700});
+        await queue.send(topic,job,{idempotencyKey:"proof:"+transaction.hash,retentionSeconds:3600}).catch(()=>{
+          console.error("Automatic match proof enqueue failed");
+        });
       }
       return {transaction:transaction.hash};
     } catch (failure) {

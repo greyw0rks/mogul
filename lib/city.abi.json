@@ -82,7 +82,7 @@
         "type": "uint32"
       }
     ],
-    "stateMutability": "pure",
+    "stateMutability": "view",
     "type": "function"
   },
   {
